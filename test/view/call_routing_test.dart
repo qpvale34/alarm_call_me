@@ -20,9 +20,12 @@ const _notificationChannel =
     MethodChannel('com.notecaller.app/call_notifications');
 
 class _CallNotes extends NoteDbHelper {
-  _CallNotes(this.note) : super.forTesting();
+  _CallNotes(this.note, {List<NoteModel> Function()? enabledNotesProvider})
+      : _enabledNotesProvider = enabledNotesProvider,
+        super.forTesting();
 
   final NoteModel note;
+  final List<NoteModel> Function()? _enabledNotesProvider;
 
   @override
   Future<NoteModel?> getById(String id) async => id == note.id ? note : null;
@@ -31,7 +34,8 @@ class _CallNotes extends NoteDbHelper {
   Future<List<NoteModel>> getAll() async => [note];
 
   @override
-  Future<List<NoteModel>> getEnabled() async => [];
+  Future<List<NoteModel>> getEnabled() async =>
+      _enabledNotesProvider?.call() ?? [];
 
   @override
   Future<List<NoteModel>> getAwaitingAlarmSync() async => [];
@@ -71,6 +75,7 @@ void main() {
   late NoteModel note;
   late AlarmSettings settings;
   late Set<int> nativeRingingIds;
+  late List<NoteModel> enabledDbNotes;
   Uri? initialUri;
 
   Uri openCall({String? noteId, int? alarmId}) =>
@@ -101,7 +106,12 @@ void main() {
       path: 'assets/translations',
       startLocale: const Locale('en'),
       assetLoader: _Translations(),
-      child: MyApp(noteDbHelper: _CallNotes(note)),
+      child: MyApp(
+        noteDbHelper: _CallNotes(
+          note,
+          enabledNotesProvider: () => enabledDbNotes,
+        ),
+      ),
     ));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 300));
@@ -125,6 +135,7 @@ void main() {
     NoteAlarmService.invalidateAlarmsCache();
     initialUri = null;
     nativeRingingIds = {};
+    enabledDbNotes = [];
     note = NoteModel(
       id: 'call-route',
       title: 'Scheduled call',
@@ -264,6 +275,48 @@ void main() {
     resumeApp(tester);
     await tester.pump();
 
+    expect(incoming, findsOneWidget);
+    await tester.pumpWidget(const SizedBox.shrink());
+  });
+
+  testWidgets(
+      'cold notecaller://call/open succeeds via DB fallback when AlarmStorage misses entry',
+      (tester) async {
+    enabledDbNotes = [note];
+    initialUri = openCall();
+    nativeRingingIds.add(note.alarmId);
+    await openApp(tester);
+    expect(incoming, findsOneWidget);
+    await tester.pumpWidget(const SizedBox.shrink());
+  });
+
+  testWidgets(
+      'resume recovers a live call via DB fallback when AlarmStorage misses entry',
+      (tester) async {
+    await openApp(tester);
+    pauseApp(tester);
+    enabledDbNotes = [note];
+    nativeRingingIds.add(note.alarmId);
+    resumeApp(tester);
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 50));
+    expect(incoming, findsOneWidget);
+    await tester.pumpWidget(const SizedBox.shrink());
+  });
+
+  testWidgets(
+      'warm call URI succeeds for live call whose stored dateTime is skewed into future',
+      (tester) async {
+    final skewedSettings = NoteAlarmService.buildAlarmSettings(
+      note,
+      DateTime.now().add(const Duration(minutes: 2)),
+    );
+    await openApp(tester);
+    await AlarmStorage.saveAlarm(skewedSettings);
+    nativeRingingIds.add(note.alarmId);
+    await sendOpenCall(openCall());
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 50));
     expect(incoming, findsOneWidget);
     await tester.pumpWidget(const SizedBox.shrink());
   });

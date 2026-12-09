@@ -33,6 +33,7 @@ import kotlin.math.min
  */
 class NotificationHandler(private val context: Context) {
     companion object {
+        private const val TAG = "NotificationHandler"
         private const val CHANNEL_ID = "alarm_plugin_channel"
         private const val CHANNEL_NAME = "Alarm Notification"
         private const val VISIBLE_CALL_CHANNEL_ID = "alarm_visible_call_channel"
@@ -40,6 +41,9 @@ class NotificationHandler(private val context: Context) {
         private const val AVATAR_SIZE_PX = 192
         private const val FALLBACK_AVATAR_ASSET = "flutter_assets/assets/images/manager.webp"
     }
+
+    fun buildCallOpenPendingIntent(noteId: String, alarmId: Int): PendingIntent =
+        callActivityIntent("open", noteId, alarmId, 10)
 
     init {
         createNotificationChannel()
@@ -117,6 +121,7 @@ class NotificationHandler(private val context: Context) {
                 avatar,
                 channelId,
                 priority,
+                suppressHeadsUp = suppressHeadsUp,
             )
         }
 
@@ -128,7 +133,7 @@ class NotificationHandler(private val context: Context) {
             .setCategory(NotificationCompat.CATEGORY_ALARM)
             .setAutoCancel(true)
             .setOngoing(true)
-            .setOnlyAlertOnce(true)
+            .setOnlyAlertOnce(suppressHeadsUp)
             .setContentIntent(pendingIntent)
             .setDeleteIntent(stopPendingIntent)
             .setSound(null)
@@ -159,10 +164,14 @@ class NotificationHandler(private val context: Context) {
         avatar: Bitmap?,
         channelId: String,
         priority: Int,
+        suppressHeadsUp: Boolean = false,
     ): Notification {
         val openIntent = callActivityIntent("open", noteId, alarmId, 10)
         val answerIntent = callActivityIntent("answer", noteId, alarmId, 20)
-        val personBuilder = Person.Builder().setName(settings.title).setImportant(true)
+        val callerName = settings.title.trim().ifEmpty {
+            settings.body.trim().ifEmpty { "Not Asistan" }
+        }
+        val personBuilder = Person.Builder().setName(callerName).setImportant(true)
         if (avatar != null) {
             personBuilder.setIcon(IconCompat.createWithBitmap(avatar))
         }
@@ -170,26 +179,35 @@ class NotificationHandler(private val context: Context) {
 
         val builder = NotificationCompat.Builder(context, channelId)
             .setSmallIcon(iconResId)
-            .setContentTitle(settings.title)
+            .setContentTitle(callerName)
             .setContentText(settings.body)
-            .setTicker("${settings.title} arıyor")
+            .setTicker("$callerName arıyor")
             .setCategory(NotificationCompat.CATEGORY_CALL)
             .setPriority(priority)
             .setForegroundServiceBehavior(NotificationCompat.FOREGROUND_SERVICE_IMMEDIATE)
             .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
             .setOngoing(true)
             .setAutoCancel(false)
-            .setOnlyAlertOnce(true)
+            .setOnlyAlertOnce(suppressHeadsUp)
             .setContentIntent(openIntent)
             .setDeleteIntent(declineIntent)
             .addPerson(caller)
-            // Do not colorize: several OEM skins paint an unwanted dark
-            // backing pill behind the decline CallStyle button.
-            .setStyle(
+        // Do not colorize: several OEM skins paint an unwanted dark
+        // backing pill behind the decline CallStyle button.
+        runCatching {
+            builder.setStyle(
                 NotificationCompat.CallStyle
                     .forIncomingCall(caller, declineIntent, answerIntent)
                     .setIsVideo(false)
             )
+        }.onFailure {
+            Log.w(TAG, "Falling back from CallStyle notification", it)
+            val declineLabel = settings.stopButton?.takeIf { label ->
+                label.isNotBlank()
+            } ?: "Reddet"
+            builder.addAction(0, declineLabel, declineIntent)
+            builder.addAction(0, "Yanıtla", answerIntent)
+        }
 
         if (fullScreen) {
             builder.setFullScreenIntent(openIntent, true)

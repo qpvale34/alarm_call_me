@@ -67,4 +67,70 @@ void main() {
     expect(ringingAtReschedule, isTrue);
     expect(Alarm.scheduled.value.containsId(future.id), isTrue);
   });
+
+  test(
+      'Android preserves an early-ringing skewed future alarm in checkAlarm without stopping or rescheduling it',
+      () async {
+    SharedPreferences.setMockInitialValues({});
+    await AlarmStorage.init();
+    addTearDown(AlarmStorage.dispose);
+
+    final now = DateTime.now();
+    final note = NoteModel(
+      id: 'skewed-live',
+      title: 'Early Skewed Call',
+      contactId: 'default',
+      contactName: 'Caller',
+      alarmId: 44,
+      alarmTime: now.add(const Duration(seconds: 20)),
+    );
+    final skewedCall =
+        NoteAlarmService.buildAlarmSettings(note, note.alarmTime);
+    await AlarmStorage.saveAlarm(skewedCall);
+
+    final messenger =
+        TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
+    const prefix = 'dev.flutter.pigeon.alarm.AlarmApi';
+    const codec = StandardMessageCodec();
+    var setCallCount = 0;
+    var stopCallCount = 0;
+
+    messenger.setMockDecodedMessageHandler(
+      const BasicMessageChannel<Object?>('$prefix.isRinging', codec),
+      (message) async => [(message as List).single == skewedCall.id],
+    );
+    messenger.setMockMessageHandler(
+      '$prefix.setAlarm',
+      (_) async {
+        setCallCount++;
+        return codec.encodeMessage([null]);
+      },
+    );
+    messenger.setMockMessageHandler(
+      '$prefix.stopAlarm',
+      (_) async {
+        stopCallCount++;
+        return codec.encodeMessage([null]);
+      },
+    );
+    messenger.setMockMessageHandler(
+      '$prefix.stopAll',
+      (_) async => codec.encodeMessage([null]),
+    );
+    addTearDown(() async {
+      await Alarm.stopAll();
+      messenger.setMockDecodedMessageHandler(
+        const BasicMessageChannel<Object?>('$prefix.isRinging', codec),
+        null,
+      );
+      messenger.setMockMessageHandler('$prefix.setAlarm', null);
+      messenger.setMockMessageHandler('$prefix.stopAlarm', null);
+      messenger.setMockMessageHandler('$prefix.stopAll', null);
+    });
+
+    await Alarm.checkAlarm();
+    expect(Alarm.ringing.value.containsId(skewedCall.id), isTrue);
+    expect(setCallCount, 0);
+    expect(stopCallCount, 0);
+  });
 }

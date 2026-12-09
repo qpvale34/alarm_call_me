@@ -282,6 +282,9 @@ class _NaturalQuickNoteViewState extends State<_NaturalQuickNoteContent> {
                         key: Key('natural_quick_note_image_$index'),
                         width: 76,
                         height: 76,
+                        cacheWidth:
+                            (76 * MediaQuery.devicePixelRatioOf(context))
+                                .ceil(),
                         fit: BoxFit.cover,
                         errorBuilder: (_, __, ___) => Container(
                           width: 76,

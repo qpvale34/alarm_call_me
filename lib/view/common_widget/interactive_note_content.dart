@@ -68,11 +68,13 @@ class _InteractiveNoteContentState extends State<InteractiveNoteContent> {
   final TextEditingController _quickTaskController = TextEditingController();
   final FocusNode _quickTaskFocusNode = FocusNode();
   final List<TapGestureRecognizer> _recognizers = <TapGestureRecognizer>[];
+  int _recognizerCursor = 0;
   late List<NoteBlock> _blocks;
   late NoteChecklistStats _checklistStats;
   final _inlineTokens = <String, List<NoteInlineToken>>{};
 
   void _parseContent() {
+    _disposeRecognizers();
     _blocks = InteractiveNoteParser.parseBlocks(widget.content);
     _checklistStats = InteractiveNoteParser.checklistStatsForBlocks(_blocks);
     _inlineTokens.clear();
@@ -233,8 +235,7 @@ class _InteractiveNoteContentState extends State<InteractiveNoteContent> {
     NoteTextColorPalette palette,
   ) {
     _activePalette = palette;
-    // Dispose recognizers from previous build before creating fresh ones.
-    _disposeRecognizers();
+    _recognizerCursor = 0;
 
     final blocks = _blocks;
     if (blocks.isEmpty) return const SizedBox.shrink();
@@ -339,15 +340,19 @@ class _InteractiveNoteContentState extends State<InteractiveNoteContent> {
               color: progressColor,
             ),
             const SizedBox(width: 5),
-            Text(
-              label,
-              style: TextStyle(
-                fontSize: 11.5,
-                fontWeight: FontWeight.w700,
-                color: progressColor,
+            Expanded(
+              child: Text(
+                label,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(
+                  fontSize: 11.5,
+                  fontWeight: FontWeight.w700,
+                  color: progressColor,
+                ),
               ),
             ),
-            const Spacer(),
+            const SizedBox(width: 6),
             Text(
               '${(stats.progress * 100).round()}%',
               style: TextStyle(
@@ -449,8 +454,7 @@ class _InteractiveNoteContentState extends State<InteractiveNoteContent> {
           children: [
             Padding(
               padding: const EdgeInsets.only(top: 1.5, right: 8),
-              child: AnimatedContainer(
-                duration: const Duration(milliseconds: 160),
+              child: Container(
                 width: 19,
                 height: 19,
                 decoration: BoxDecoration(
@@ -517,14 +521,17 @@ class _InteractiveNoteContentState extends State<InteractiveNoteContent> {
         case NoteInlineTokenType.url:
         case NoteInlineTokenType.email:
         case NoteInlineTokenType.phone:
-          final recognizer = TapGestureRecognizer()
-            ..onTap = () {
-              final target = token.launchValue;
-              if (target != null) {
-                _launchEntity(target);
-              }
-            };
-          _recognizers.add(recognizer);
+          final target = token.launchValue;
+          final TapGestureRecognizer recognizer;
+          if (_recognizerCursor < _recognizers.length) {
+            recognizer = _recognizers[_recognizerCursor];
+          } else {
+            recognizer = TapGestureRecognizer();
+            _recognizers.add(recognizer);
+          }
+          _recognizerCursor++;
+          recognizer.onTap =
+              target == null ? null : () => _launchEntity(target);
           spans.add(
             TextSpan(
               text: token.text,

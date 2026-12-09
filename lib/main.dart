@@ -5,6 +5,7 @@ import 'package:clock_analog/view/common_widget/premium_feature_gate.dart';
 import 'dart:async';
 import 'dart:io';
 import 'package:alarm/alarm.dart';
+import 'package:alarm/service/alarm_storage.dart';
 import 'package:clock_analog/core/security/security_guard.dart';
 import 'package:clock_analog/services/alarm_coordinator.dart';
 import 'package:clock_analog/services/call_occurrence_repository.dart';
@@ -245,7 +246,7 @@ class _MyAppState extends State<MyApp> with WidgetsBindingObserver {
     await Alarm.checkAlarm();
     if (!mounted || _alarmServicesReady) return;
     _alarmServicesReady = true;
-    unawaited(_recoverRingingAlarm());
+    await _recoverRingingAlarm();
   }
 
   Future<void> _warmNonCriticalServices() async {
@@ -501,28 +502,65 @@ class _MyAppState extends State<MyApp> with WidgetsBindingObserver {
           await NoteAlarmService.getAlarmsCached(forceRefresh: true);
       final now = DateTime.now();
 
+      final knownRingingIds = <int>{
+        ..._activeRingingAlarms.keys,
+        ...Alarm.ringing.value.alarms.map((alarm) => alarm.id),
+      };
+      final anyLiveRinging = await Alarm.isRinging();
       // [M-05] Skip sync only for notes with alarms currently ringing or due
       // within the last 2 minutes (never skip future alarms).
-      final ringingAlarms = allAlarms
-          .where(
-            (alarm) => NoteAlarmService.isAlarmCurrentlyRingingOrDue(
+      final ringingAlarms = <AlarmSettings>[];
+      for (final alarm in allAlarms) {
+        if (NoteAlarmService.isAlarmCurrentlyRingingOrDue(
               alarm,
               now,
-              activeRingingIds: _activeRingingAlarms.keys,
-            ),
-          )
-          .toList();
+              activeRingingIds: knownRingingIds,
+            ) ||
+            (anyLiveRinging &&
+                !alarm.notificationSettings.androidNotificationOnly &&
+                await Alarm.isRinging(alarm.id))) {
+          ringingAlarms.add(alarm);
+        }
+      }
 
       final ringingNoteIds = <String>{};
-      for (final alarm in ringingAlarms) {
+      for (final alarm in [
+        ...ringingAlarms,
+        ..._activeRingingAlarms.values,
+        ...Alarm.ringing.value.alarms,
+      ]) {
+        if (alarm.notificationSettings.androidNotificationOnly) continue;
         final noteId = NoteAlarmService.resolveNoteIdFromAlarmSettings(alarm);
         if (noteId != null) {
           ringingNoteIds.add(noteId);
         }
       }
-
-      await _reconcilePersistedAlarmStates(ringingNoteIds);
       final enabledNotes = await _noteDbHelper.getEnabled();
+      if (anyLiveRinging && ringingNoteIds.isEmpty) {
+        for (final note in enabledNotes) {
+          if (note.deliveryMode != NoteDeliveryMode.call) continue;
+          final candidateIds = <int>{
+            note.alarmId,
+            if (note.snoozeAlarmId != null) note.snoozeAlarmId!,
+            NoteAlarmService.dailyOccurrenceAlarmId(
+              note,
+              now.subtract(const Duration(days: 1)),
+            ),
+            NoteAlarmService.dailyOccurrenceAlarmId(note, now),
+            NoteAlarmService.dailyOccurrenceAlarmId(
+              note,
+              now.add(const Duration(days: 1)),
+            ),
+          };
+          for (final candidateId in candidateIds) {
+            if (await Alarm.isRinging(candidateId)) {
+              ringingNoteIds.add(note.id);
+              break;
+            }
+          }
+        }
+      }
+      await _reconcilePersistedAlarmStates(ringingNoteIds);
 
       _noteCache.clear();
       for (final note in enabledNotes) {
@@ -653,15 +691,65 @@ class _MyAppState extends State<MyApp> with WidgetsBindingObserver {
   Future<void> _recoverRingingAlarm() async {
     try {
       if (!await Alarm.isRinging() || !mounted) return;
+      await AlarmStorage.reload();
       final alarms = await NoteAlarmService.getAlarmsCached(forceRefresh: true);
-      final latestStart = DateTime.now().add(const Duration(seconds: 5));
+      var recoveredAny = false;
       for (final alarm in alarms) {
-        if (alarm.notificationSettings.androidNotificationOnly ||
-            alarm.dateTime.isAfter(latestStart) ||
-            Alarm.ringing.value.containsId(alarm.id)) {
-          continue;
+        if (alarm.notificationSettings.androidNotificationOnly) continue;
+        if (await Alarm.isRinging(alarm.id) && mounted) {
+          recoveredAny = true;
+          if (!Alarm.ringing.value.containsId(alarm.id)) {
+            Alarm.alarmRang(alarm);
+          } else if (!_presentedIncomingAlarmIds.contains(alarm.id) &&
+              !_presentedActiveAlarmIds.contains(alarm.id)) {
+            final note = await _resolveNoteForAlarmSettings(alarm);
+            if (note != null && mounted) {
+              unawaited(_showIncomingCallScreen(note, alarm));
+            }
+          }
         }
-        if (await Alarm.isRinging(alarm.id) && mounted) Alarm.alarmRang(alarm);
+      }
+      if (!recoveredAny && mounted) {
+        final now = DateTime.now();
+        final enabledNotes = await _noteDbHelper.getEnabled();
+        for (final note in enabledNotes) {
+          if (note.deliveryMode != NoteDeliveryMode.call) continue;
+          if (note.snoozeAlarmId != null &&
+              await Alarm.isRinging(note.snoozeAlarmId!)) {
+            Alarm.alarmRang(
+              NoteAlarmService.buildSnoozeSettings(
+                note,
+                note.snoozeUntil ?? now,
+                alarmId: note.snoozeAlarmId!,
+              ),
+            );
+            return;
+          }
+          final candidateIds = <int>{
+            note.alarmId,
+            NoteAlarmService.dailyOccurrenceAlarmId(
+              note,
+              now.subtract(const Duration(days: 1)),
+            ),
+            NoteAlarmService.dailyOccurrenceAlarmId(note, now),
+            NoteAlarmService.dailyOccurrenceAlarmId(
+              note,
+              now.add(const Duration(days: 1)),
+            ),
+          };
+          for (final candidateId in candidateIds) {
+            if (await Alarm.isRinging(candidateId) && mounted) {
+              Alarm.alarmRang(
+                NoteAlarmService.buildAlarmSettings(
+                  note,
+                  now,
+                  alarmId: candidateId,
+                ),
+              );
+              return;
+            }
+          }
+        }
       }
     } catch (error) {
       AppLogger.error('Ringing alarm recovery failed', error);
@@ -747,6 +835,7 @@ class _MyAppState extends State<MyApp> with WidgetsBindingObserver {
       _activeRingingAlarms
         ..removeWhere((id, _) => !currentRingingIds.contains(id))
         ..addEntries(ringingAlarms.map((alarm) => MapEntry(alarm.id, alarm)));
+      final hadActiveRinging = _previousRingingAlarmIds.isNotEmpty;
       final stoppedRingingIds =
           _previousRingingAlarmIds.difference(currentRingingIds);
       _previousRingingAlarmIds = currentRingingIds;
@@ -761,7 +850,8 @@ class _MyAppState extends State<MyApp> with WidgetsBindingObserver {
       }
 
       if (ringingAlarms.isEmpty) {
-        if (stoppedRingingIds.isNotEmpty &&
+        if (hadActiveRinging &&
+            stoppedRingingIds.isNotEmpty &&
             !await Alarm.isRinging() &&
             mounted &&
             _activeRingingAlarms.isEmpty) {
@@ -946,18 +1036,50 @@ class _MyAppState extends State<MyApp> with WidgetsBindingObserver {
   Future<AlarmSettings?> _validateCallNotificationAction(
     CallNotificationAction action,
   ) async {
+    if (!await Alarm.isRinging(action.alarmId)) {
+      return null;
+    }
+
     final candidate = _activeRingingAlarms[action.alarmId] ??
         await NoteAlarmService.getAlarm(action.alarmId);
-    if (candidate == null) {
-      return null;
+    if (candidate != null) {
+      return !candidate.notificationSettings.androidNotificationOnly &&
+              NoteAlarmService.resolveNoteIdFromAlarmSettings(candidate) ==
+                  action.noteId
+          ? candidate
+          : null;
     }
-    if (!NoteAlarmService.isAuthorizedCallActionTarget(
-      candidate,
-      noteId: action.noteId,
-    )) {
-      return null;
+
+    for (final active in _activeRingingAlarms.values) {
+      if (NoteAlarmService.isAuthorizedCallActionTarget(
+        active,
+        noteId: action.noteId,
+      )) {
+        return active;
+      }
     }
-    return await Alarm.isRinging(action.alarmId) ? candidate : null;
+
+    final note = await _noteDbHelper.getById(action.noteId);
+    if (note != null &&
+        note.isEnabled &&
+        note.deliveryMode == NoteDeliveryMode.call &&
+        (NoteAlarmService.ownsAlarmId(note, action.alarmId) ||
+            note.snoozeAlarmId == action.alarmId)) {
+      final now = DateTime.now();
+      return note.snoozeAlarmId == action.alarmId
+          ? NoteAlarmService.buildSnoozeSettings(
+              note,
+              note.snoozeUntil ?? now,
+              alarmId: action.alarmId,
+            )
+          : NoteAlarmService.buildAlarmSettings(
+              note,
+              now,
+              alarmId: action.alarmId,
+            );
+    }
+
+    return null;
   }
 
   Future<void> _rescheduleStoppedRepeatingAlarms(Set<int> alarmIds) async {

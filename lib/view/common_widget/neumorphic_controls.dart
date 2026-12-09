@@ -1,5 +1,43 @@
+import 'package:flutter/material.dart';
+
 import 'premium_badge.dart';
-import 'package:flutter_neumorphic_plus/flutter_neumorphic.dart';
+
+List<BoxShadow> _softDualShadows(
+  BuildContext context,
+  double depth, {
+  bool pressed = false,
+}) {
+  if (depth <= 0 && !pressed) return const <BoxShadow>[];
+  final isDark = Theme.of(context).brightness == Brightness.dark;
+  final d = depth.abs().clamp(0.5, 4.0);
+  if (pressed) {
+    return [
+      BoxShadow(
+        color: isDark
+            ? Colors.black.withValues(alpha: 0.35)
+            : Colors.black.withValues(alpha: 0.10),
+        offset: Offset(0, d * 0.5),
+        blurRadius: d * 1.5,
+      ),
+    ];
+  }
+  return [
+    BoxShadow(
+      color: isDark
+          ? Colors.white.withValues(alpha: 0.06)
+          : Colors.white.withValues(alpha: 0.85),
+      offset: Offset(-d, -d),
+      blurRadius: d * 2,
+    ),
+    BoxShadow(
+      color: isDark
+          ? Colors.black.withValues(alpha: 0.45)
+          : Colors.black.withValues(alpha: 0.14),
+      offset: Offset(d, d),
+      blurRadius: d * 2,
+    ),
+  ];
+}
 
 /// Non-interactive Neumorphic icon surface for labeled action buttons.
 class NeumorphicIconBadge extends StatelessWidget {
@@ -20,12 +58,11 @@ class NeumorphicIconBadge extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Neumorphic(
-      style: NeumorphicStyle(
-        depth: depth,
-        intensity: 0.55,
+    return DecoratedBox(
+      decoration: BoxDecoration(
         color: Theme.of(context).scaffoldBackgroundColor,
-        boxShape: const NeumorphicBoxShape.circle(),
+        shape: BoxShape.circle,
+        boxShadow: _softDualShadows(context, depth),
       ),
       child: SizedBox(
         width: size,
@@ -69,15 +106,8 @@ class NeumorphicIconButton extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final surface = Theme.of(context).colorScheme.surface;
-    final child = NeumorphicButton(
-      key: buttonKey,
-      onPressed: onPressed,
-      style: NeumorphicStyle(
-        depth: depth,
-        intensity: 0.55,
-        color: surface,
-        boxShape: NeumorphicBoxShape.roundRect(BorderRadius.circular(radius)),
-      ),
+    final borderRadius = BorderRadius.circular(radius);
+    final content = Padding(
       padding: padding,
       child: SizedBox(
         width: size,
@@ -86,6 +116,27 @@ class NeumorphicIconButton extends StatelessWidget {
           child: Icon(icon, size: iconSize, color: iconColor),
         ),
       ),
+    );
+    final interactive = onPressed == null
+        ? content
+        : Material(
+            type: MaterialType.transparency,
+            borderRadius: borderRadius,
+            clipBehavior: Clip.antiAlias,
+            child: InkWell(
+              borderRadius: borderRadius,
+              onTap: onPressed,
+              child: content,
+            ),
+          );
+    final child = DecoratedBox(
+      key: buttonKey,
+      decoration: BoxDecoration(
+        color: surface,
+        borderRadius: borderRadius,
+        boxShadow: _softDualShadows(context, depth),
+      ),
+      child: interactive,
     );
     final marked = isPremium ? PremiumMarker(child: child) : child;
     return tooltip == null ? marked : Tooltip(message: tooltip!, child: marked);
@@ -114,19 +165,7 @@ class NeumorphicColorSwatch extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final surface = Theme.of(context).scaffoldBackgroundColor;
-    final child = NeumorphicButton(
-      key: buttonKey,
-      onPressed: onTap,
-      style: NeumorphicStyle(
-        depth: selected ? -2 : 2,
-        intensity: 0.55,
-        color: surface,
-        boxShape: const NeumorphicBoxShape.circle(),
-        border: NeumorphicBorder(
-          color: color.withValues(alpha: selected ? 0.85 : 0.35),
-          width: selected ? 1.5 : 1,
-        ),
-      ),
+    final swatch = Padding(
       padding: const EdgeInsets.all(5),
       child: Container(
         width: size - 10,
@@ -140,6 +179,35 @@ class NeumorphicColorSwatch extends StatelessWidget {
             ? const Icon(Icons.check, size: 14, color: Colors.white)
             : null,
       ),
+    );
+    final interactive = onTap == null
+        ? swatch
+        : Material(
+            type: MaterialType.transparency,
+            shape: const CircleBorder(),
+            clipBehavior: Clip.antiAlias,
+            child: InkWell(
+              customBorder: const CircleBorder(),
+              onTap: onTap,
+              child: swatch,
+            ),
+          );
+    final child = DecoratedBox(
+      key: buttonKey,
+      decoration: BoxDecoration(
+        color: surface,
+        shape: BoxShape.circle,
+        border: Border.all(
+          color: color.withValues(alpha: selected ? 0.85 : 0.35),
+          width: selected ? 1.5 : 1,
+        ),
+        boxShadow: _softDualShadows(
+          context,
+          selected ? 1 : 2,
+          pressed: selected,
+        ),
+      ),
+      child: interactive,
     );
     return tooltip == null ? child : Tooltip(message: tooltip!, child: child);
   }

@@ -69,30 +69,27 @@ class Alarm {
   /// Checks if some alarms were set on previous session.
   /// If it's the case then reschedules them.
   static Future<void> checkAlarm() async {
-    final alarms = await getAlarms();
+    final alarms = await AlarmStorage.getSavedAlarms(forceReload: true);
 
     if (iOS) await stopAll();
 
-    // Recover due calls before rescheduling the rest of the Android backlog.
-    final cutoff = DateTime.now().add(const Duration(seconds: 1));
-    bool dueCall(AlarmSettings alarm) =>
-        !alarm.notificationSettings.androidNotificationOnly &&
-        !alarm.dateTime.isAfter(cutoff);
-    final ordered = android
-        ? alarms.where(dueCall).followedBy(alarms.where((a) => !dueCall(a)))
-        : alarms;
-
-    for (final alarm in ordered) {
-      final now = DateTime.now();
-      // Older Android versions of this plugin rounded down the trigger delay
-      // to whole seconds. Preserve a live ring when opening slightly early.
-      final ringingCutoff = android ? now.add(const Duration(seconds: 1)) : now;
-      if (!alarm.dateTime.isAfter(ringingCutoff) &&
-          !alarm.notificationSettings.androidNotificationOnly &&
+    // Pass 1: restore any live native ringing alarms before rescheduling future
+    // backlog, regardless of clock skew around due time.
+    final liveRingingIds = <int>{};
+    for (final alarm in alarms) {
+      if (!alarm.notificationSettings.androidNotificationOnly &&
           await Alarm.isRinging(alarm.id)) {
+        liveRingingIds.add(alarm.id);
         _ringing.add(_ringing.value.add(alarm));
         ringStream.add(alarm);
-      } else if (alarm.dateTime.isAfter(now)) {
+      }
+    }
+
+    // Pass 2: reschedule remaining future alarms and stop expired idle alarms.
+    for (final alarm in alarms) {
+      if (liveRingingIds.contains(alarm.id)) continue;
+      final now = DateTime.now();
+      if (alarm.dateTime.isAfter(now)) {
         await set(alarmSettings: alarm);
       } else {
         await stop(alarm.id);

@@ -118,20 +118,33 @@ class _SettingsViewState extends State<SettingsView> {
     required IconData icon,
     required Color accentColor,
     required Color background,
+    required bool isDark,
   }) {
-    return Neumorphic(
+    return DecoratedBox(
       key: key,
-      style: NeumorphicStyle(
-        depth: 3.5,
-        intensity: 0.72,
-        surfaceIntensity: 0.25,
-        shape: NeumorphicShape.convex,
+      decoration: BoxDecoration(
         color: background,
-        boxShape: NeumorphicBoxShape.roundRect(BorderRadius.circular(14)),
-        border: NeumorphicBorder(
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(
           color: accentColor.withValues(alpha: 0.24),
           width: 1.0,
         ),
+        boxShadow: [
+          BoxShadow(
+            color: isDark
+                ? Colors.white.withValues(alpha: 0.06)
+                : Colors.white.withValues(alpha: 0.85),
+            offset: const Offset(-2.5, -2.5),
+            blurRadius: 5,
+          ),
+          BoxShadow(
+            color: isDark
+                ? Colors.black.withValues(alpha: 0.45)
+                : Colors.black.withValues(alpha: 0.14),
+            offset: const Offset(2.5, 2.5),
+            blurRadius: 5,
+          ),
+        ],
       ),
       child: SizedBox(
         width: 48,
@@ -172,6 +185,7 @@ class _SettingsViewState extends State<SettingsView> {
     required VoidCallback onTap,
   }) {
     final bg = Theme.of(context).scaffoldBackgroundColor;
+    final isDark = Theme.of(context).brightness == Brightness.dark;
     final resolvedBadgeColor = badgeColor ?? accentColor;
     final titleLabel = Text(
       title,
@@ -186,53 +200,77 @@ class _SettingsViewState extends State<SettingsView> {
         key: key,
         onTap: onTap,
         child: RepaintBoundary(
-          child: Neumorphic(
-            style: NeumorphicStyle(
-              depth: 4,
-              intensity: 0.65,
+          child: DecoratedBox(
+            decoration: BoxDecoration(
               color: bg,
-              boxShape: NeumorphicBoxShape.roundRect(BorderRadius.circular(18)),
-            ),
-            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 16),
-            child: Row(
-              children: [
-                _buildCategoryIcon(
-                  key: Key('settings_icon_${(key as ValueKey).value}'),
-                  icon: icon,
-                  accentColor: accentColor,
-                  background: bg,
+              borderRadius: BorderRadius.circular(18),
+              border: Border.all(
+                color: isDark
+                    ? Colors.white.withValues(alpha: 0.07)
+                    : Colors.black.withValues(alpha: 0.05),
+              ),
+              boxShadow: [
+                BoxShadow(
+                  color: isDark
+                      ? Colors.white.withValues(alpha: 0.06)
+                      : Colors.white.withValues(alpha: 0.85),
+                  offset: const Offset(-3, -3),
+                  blurRadius: 6,
                 ),
-                const SizedBox(width: 14),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      isPremium ? PremiumLabel(child: titleLabel) : titleLabel,
-                      const SizedBox(height: 4),
-                      Text(
-                        subtitle,
-                        maxLines: 2,
-                        overflow: TextOverflow.ellipsis,
-                        style: TextStyle(
-                          fontSize: 12.5,
-                          height: 1.3,
-                          color: Colors.grey.shade600,
-                        ),
-                      ),
-                      if (badgeText != null) ...[
-                        const SizedBox(height: 6),
-                        _buildCategoryBadge(badgeText, resolvedBadgeColor),
-                      ],
-                    ],
-                  ),
-                ),
-                const SizedBox(width: 6),
-                Icon(
-                  Icons.chevron_right_rounded,
-                  color: Colors.grey.shade500,
-                  size: 24,
+                BoxShadow(
+                  color: isDark
+                      ? Colors.black.withValues(alpha: 0.45)
+                      : Colors.black.withValues(alpha: 0.14),
+                  offset: const Offset(3, 3),
+                  blurRadius: 6,
                 ),
               ],
+            ),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 16),
+              child: Row(
+                children: [
+                  _buildCategoryIcon(
+                    key: Key('settings_icon_${(key as ValueKey).value}'),
+                    icon: icon,
+                    accentColor: accentColor,
+                    background: bg,
+                    isDark: isDark,
+                  ),
+                  const SizedBox(width: 14),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        isPremium
+                            ? PremiumLabel(child: titleLabel)
+                            : titleLabel,
+                        const SizedBox(height: 4),
+                        Text(
+                          subtitle,
+                          maxLines: 2,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(
+                            fontSize: 12.5,
+                            height: 1.3,
+                            color: Colors.grey.shade600,
+                          ),
+                        ),
+                        if (badgeText != null) ...[
+                          const SizedBox(height: 6),
+                          _buildCategoryBadge(badgeText, resolvedBadgeColor),
+                        ],
+                      ],
+                    ),
+                  ),
+                  const SizedBox(width: 6),
+                  Icon(
+                    Icons.chevron_right_rounded,
+                    color: Colors.grey.shade500,
+                    size: 24,
+                  ),
+                ],
+              ),
             ),
           ),
         ),

@@ -81,6 +81,10 @@ class _NoteAttachmentPreviewState extends State<NoteAttachmentPreview> {
                       NoteAttachmentKind.image => InteractiveViewer(
                           child: Image.file(File(item),
                               fit: BoxFit.contain,
+                              cacheWidth: (MediaQuery.sizeOf(context).width *
+                                      MediaQuery.devicePixelRatioOf(context))
+                                  .ceil()
+                                  .clamp(600, 1920),
                               errorBuilder: (_, __, ___) =>
                                   const _Unavailable())),
                       NoteAttachmentKind.link => SingleChildScrollView(

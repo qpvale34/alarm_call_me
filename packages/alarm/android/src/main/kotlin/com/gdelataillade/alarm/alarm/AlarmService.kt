@@ -100,20 +100,52 @@ class AlarmService : Service() {
             return START_NOT_STICKY
         }
 
+        val effectiveNoteId =
+            alarmSettings.notificationSettings.androidNoteId?.takeIf { it.isNotBlank() }
+        val isCallAlarm =
+            effectiveNoteId != null &&
+                !alarmSettings.notificationSettings.androidNotificationOnly
+        val effectivePendingIntent = if (isCallAlarm) {
+            notificationHandler.buildCallOpenPendingIntent(effectiveNoteId!!, id)
+        } else {
+            pendingIntent
+        }
+        val effectiveNotificationSettings = if (isCallAlarm &&
+            !alarmSettings.notificationSettings.androidUseCallStyle
+        ) {
+            alarmSettings.notificationSettings.copy(androidUseCallStyle = true)
+        } else {
+            alarmSettings.notificationSettings
+        }
         val notification = notificationHandler.buildNotification(
-            alarmSettings.notificationSettings,
+            effectiveNotificationSettings,
             alarmSettings.androidFullScreenIntent,
-            pendingIntent,
+            effectivePendingIntent,
             id
         )
 
         // Start the service in the foreground
+        val previousAlarmId = alarmId
+        val previousRingingAlarmIds = ringingAlarmIds
+        // Ringing is independent of playback, including silent and vibration-only calls.
+        alarmId = id
+        ringingAlarmIds = (ringingAlarmIds + id).distinct()
+
+        if (alarmSettings.androidFullScreenIntent) {
+            AlarmRingingLiveData.instance.update(true)
+        }
         try {
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
                 try {
                     startAlarmService(id, notification)
                 } catch (e: ForegroundServiceStartNotAllowedException) {
                     Log.e(TAG, "Foreground service start not allowed", e)
+                    alarmId = previousAlarmId
+                    ringingAlarmIds = previousRingingAlarmIds
+                    if (ringingAlarmIds.isEmpty()) {
+                        AlarmRingingLiveData.instance.update(false)
+                    }
+                    stopSelf()
                     return START_NOT_STICKY
                 }
             } else {
@@ -121,15 +153,13 @@ class AlarmService : Service() {
             }
         } catch (e: Exception) {
             Log.e(TAG, "Exception while starting foreground service: ${e.message}", e)
+            alarmId = previousAlarmId
+            ringingAlarmIds = previousRingingAlarmIds
+            if (ringingAlarmIds.isEmpty()) {
+                AlarmRingingLiveData.instance.update(false)
+            }
+            stopSelf()
             return START_NOT_STICKY
-        }
-
-        // Ringing is independent of playback, including silent and vibration-only calls.
-        alarmId = id
-        ringingAlarmIds = (ringingAlarmIds + id).distinct()
-
-        if (alarmSettings.androidFullScreenIntent) {
-            AlarmRingingLiveData.instance.update(true)
         }
 
         // Notify the plugin about the alarm ringing

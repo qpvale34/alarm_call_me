@@ -47,6 +47,14 @@ class AlarmStorage {
     _initialized = true;
   }
 
+  /// Reloads shared preferences from the platform store so alarms saved by
+  /// background isolates or native code become visible immediately.
+  static Future<void> reload() async {
+    await _waitUntilInitialized();
+    await _prefs.reload();
+    _scheduleEntries.clear();
+  }
+
   static Future<void> _waitUntilInitialized() async {
     while (!_initialized) {
       await Future<void>.delayed(const Duration(milliseconds: 100));
@@ -99,15 +107,24 @@ class AlarmStorage {
 
   /// Returns all alarms info from local storage in the case app is terminated
   /// and we need to restore previously scheduled alarms.
-  static Future<List<AlarmSettings>> getSavedAlarms() async {
-    await _waitUntilInitialized();
+  static Future<List<AlarmSettings>> getSavedAlarms({
+    bool forceReload = false,
+  }) async {
+    if (forceReload) {
+      await reload();
+    } else {
+      await _waitUntilInitialized();
+    }
 
     final alarms = <AlarmSettings>[];
     final keys = _prefs.getKeys();
 
     for (final key in keys) {
       if (key.startsWith(prefix)) {
-        alarms.add(_decodeAlarm(key, _prefs.getString(key)!));
+        final raw = _prefs.getString(key);
+        if (raw != null) {
+          alarms.add(_decodeAlarm(key, raw));
+        }
       }
     }
 
@@ -159,7 +176,11 @@ class AlarmStorage {
   static Future<AlarmSettings?> getSavedAlarm(int id) async {
     await _waitUntilInitialized();
     final key = '$prefix$id';
-    final value = _prefs.getString(key);
+    var value = _prefs.getString(key);
+    if (value == null) {
+      await reload();
+      value = _prefs.getString(key);
+    }
     if (value == null) return null;
     final alarm = _decodeAlarm(key, value);
     return alarm.id == id ? alarm : null;

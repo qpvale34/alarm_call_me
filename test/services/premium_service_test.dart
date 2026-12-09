@@ -135,6 +135,22 @@ void main() {
     expect(unconfigured.unlocked, isFalse);
   });
 
+  test('default dev owner code 123456 unlocks and rejects invalid codes',
+      () async {
+    final defaultService = PremiumService(
+      purchaseProductId: '',
+      publishEntitlement: (unlocked) async => widgetUpdates.add(unlocked),
+    );
+    addTearDown(defaultService.dispose);
+
+    await defaultService.initialize();
+    expect(defaultService.ownerCodeAvailable, isTrue);
+    expect(await defaultService.unlockWithOwnerCode('000000'), isFalse);
+    expect(defaultService.unlocked, isFalse);
+    expect(await defaultService.unlockWithOwnerCode('123456'), isTrue);
+    expect(defaultService.unlocked, isTrue);
+  });
+
   test('wrong code preserves lock, demo code persists and refreshes widgets',
       () async {
     await premium.initialize();

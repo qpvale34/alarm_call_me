@@ -249,8 +249,10 @@ void main() {
     await tester.tap(
         find.descendant(of: day, matching: find.byType(DropdownButton<int>)));
     await tester.pumpAndSettle();
-    await tester.scrollUntilVisible(find.text('31'), 250,
+    await tester.scrollUntilVisible(find.text('31'), 120,
         scrollable: find.byType(Scrollable).last);
+    await tester.ensureVisible(find.text('31').last);
+    await tester.pumpAndSettle();
     await tester.tap(find.text('31').last);
     await tester.pumpAndSettle();
     expect(tester.state<FormFieldState<int>>(day).value, 31);

@@ -25,7 +25,7 @@ class PremiumService extends ChangeNotifier {
 
   static const productId = String.fromEnvironment('PREMIUM_PLAY_PRODUCT_ID');
   static const _configuredOwnerCode =
-      String.fromEnvironment('PREMIUM_OWNER_CODE');
+      String.fromEnvironment('PREMIUM_OWNER_CODE', defaultValue: '123456');
   static const ownerCodeEnabled =
       bool.fromEnvironment('PREMIUM_OWNER_CODE_ENABLED', defaultValue: true);
   static const _key = 'premium_unlocked';

@@ -253,11 +253,12 @@ class MainActivity : FlutterActivity() {
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
-        consumeNavigationUri(intent)?.let { pendingNavigationUris.addLast(it) }
+        val consumedUri = consumeNavigationUri(intent)
+        consumedUri?.let { pendingNavigationUris.addLast(it) }
         super.onCreate(savedInstanceState)
         configureLockScreenFlags()
         HomeNoteWidgetProvider.refreshAllAsync(applicationContext)
-        Log.d(TAG, "onCreate deepLinkPresent=${intent?.data != null}")
+        Log.d(TAG, "onCreate deepLinkPresent=${consumedUri != null}")
     }
 
     override fun onResume() {
