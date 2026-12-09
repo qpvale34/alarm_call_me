@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources xmlns:tools="http://schemas.android.com/tools"
+    tools:keep="
+        @layout/widget_layout,
+        @layout/widget_list_item,
+        @layout/widget_loading,
+        @xml/widget_info,
+        @drawable/widget_*,
+        @drawable/neu_*,
+        @drawable/*widget*,
+        @drawable/ic_tab_*,
+        @drawable/ic_ref_*,
+        @drawable/btn_quick_action_circle,
+        @mipmap/*,
+        @string/widget_*,
+        @string/app_name
+    "
+    tools:shrinkMode="safe" />

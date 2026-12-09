@@ -1,0 +1,5 @@
+<resources>
+    <string name="note_reminders_channel">Not hatırlatmaları</string>
+    <string name="note_reminder_generic_title">Not Asistanı hatırlatması</string>
+    <string name="note_reminder_generic_body">Bir hatırlatıcınız var.</string>
+</resources>

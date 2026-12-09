@@ -1,0 +1,46 @@
+<?xml version="1.0" encoding="utf-8"?>
+<layer-list xmlns:android="http://schemas.android.com/apk/res/android">
+
+    <!-- 1. Base background - same as flat surface -->
+    <item>
+        <shape android:shape="rectangle">
+            <solid android:color="#DDE1E7" />
+            <corners android:radius="999dp" />
+        </shape>
+    </item>
+
+    <!-- 2. Outer dark shadow layer (top-left = shadow, bottom-right = light)
+         Gradient from dark top-left to bright bottom-right to simulate concavity -->
+    <item>
+        <shape android:shape="rectangle">
+            <gradient
+                android:angle="135"
+                android:startColor="#B8C2CC"
+                android:endColor="#FFFFFF"
+                android:type="linear"/>
+            <corners android:radius="999dp" />
+        </shape>
+    </item>
+
+    <!-- 3. Inner fill - slightly inset to reveal gradient as a "lip" border -->
+    <item android:top="2dp" android:left="2dp" android:bottom="2dp" android:right="2dp">
+        <shape android:shape="rectangle">
+            <solid android:color="#D8DDE5" />
+            <corners android:radius="999dp" />
+        </shape>
+    </item>
+
+    <!-- 4. Inner concave gradient - dark top-left, light bottom-right -->
+    <item android:top="2dp" android:left="2dp" android:bottom="2dp" android:right="2dp">
+        <shape android:shape="rectangle">
+            <gradient
+                android:angle="135"
+                android:startColor="#C8D0DA"
+                android:centerColor="#DCE1E9"
+                android:endColor="#EEF2F6"
+                android:type="linear"/>
+            <corners android:radius="999dp" />
+        </shape>
+    </item>
+
+</layer-list>

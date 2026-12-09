@@ -1,0 +1,624 @@
+import 'package:clock_analog/services/voice_customization_service.dart';
+import 'package:clock_analog/view/common_widget/neumorphic_controls.dart';
+import 'package:clock_analog/services/premium_service.dart';
+import 'package:clock_analog/view/settings_view/premium_page.dart';
+import 'package:clock_analog/view/common_widget/note_content_info_banner.dart';
+import 'dart:convert';
+import 'dart:io';
+import 'dart:typed_data';
+
+import 'package:archive/archive.dart';
+import 'package:clock_analog/model/note_model.dart';
+import 'package:clock_analog/services/alarm_coordinator.dart';
+import 'package:clock_analog/services/backup_share_service.dart';
+import 'package:clock_analog/services/home_widget_sync_helper.dart';
+import 'package:clock_analog/services/keep_import_service.dart';
+import 'package:clock_analog/view/note_view/note_editor_view.dart';
+import 'package:clock_analog/view/settings_view/integration_settings_panel.dart';
+import 'package:clock_analog/view_model/bloc/note_bloc/note_cubit.dart';
+import 'package:clock_analog/view_model/database_helper/note_db_helper.dart';
+import 'package:easy_localization/easy_localization.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:flutter_neumorphic_plus/flutter_neumorphic.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:intl/date_symbol_data_local.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+
+class _MemoryAssetLoader extends AssetLoader {
+  const _MemoryAssetLoader(this._translations);
+
+  final Map<String, dynamic> _translations;
+
+  @override
+  Future<Map<String, dynamic>> load(String path, Locale locale) async {
+    return _translations;
+  }
+}
+
+class _FakeNoteDb extends NoteDbHelper {
+  _FakeNoteDb() : super.forTesting();
+
+  final Map<String, NoteModel> store = {};
+
+  @override
+  Future<List<NoteModel>> getAll() async => store.values.toList();
+
+  @override
+  Future<NoteModel?> getById(String id) async => store[id];
+
+  @override
+  Future<NoteModel> insert(NoteModel note) async {
+    store[note.id] = note;
+    return note;
+  }
+
+  @override
+  Future<int> update(NoteModel note) async {
+    store[note.id] = note;
+    return 1;
+  }
+}
+
+class _FakeAlarmCoordinator extends AlarmCoordinator {
+  @override
+  Future<AlarmCommandResult<DateTime>> scheduleTrackedNote(
+    NoteModel note, {
+    DateTime? now,
+    bool replaceExisting = true,
+  }) async {
+    return const AlarmCommandResult<DateTime>(value: null);
+  }
+}
+
+class _NoOpWidgetSync extends HomeWidgetSyncHelper {
+  @override
+  Future<void> scheduleUpdate(
+    List<NoteModel> Function() notesProvider, [
+    BuildContext? context,
+    bool force = false,
+  ]) async {}
+}
+
+class _NoOpBackupShareService extends BackupShareService {
+  @override
+  Future<void> cleanupExpiredExports() async {}
+}
+
+Map<String, dynamic> _trTranslations = <String, dynamic>{};
+
+Widget _wrapWithApp(Widget child, {required NoteCubit cubit}) {
+  const surface = Color(0xFFE0E5EC);
+  return EasyLocalization(
+    supportedLocales: const [Locale('tr'), Locale('en'), Locale('ar')],
+    path: 'assets/translations',
+    fallbackLocale: const Locale('tr'),
+    startLocale: const Locale('tr'),
+    assetLoader: _MemoryAssetLoader(_trTranslations),
+    saveLocale: false,
+    child: BlocProvider<NoteCubit>.value(
+      value: cubit,
+      child: NeumorphicTheme(
+        theme: const NeumorphicThemeData(baseColor: surface),
+        child: Builder(
+          builder: (context) => MaterialApp(
+            localizationsDelegates: context.localizationDelegates,
+            supportedLocales: context.supportedLocales,
+            locale: context.locale,
+            theme: ThemeData(
+              useMaterial3: true,
+              scaffoldBackgroundColor: surface,
+              colorScheme: ColorScheme.fromSeed(seedColor: Colors.pink),
+            ),
+            home: Scaffold(body: child),
+          ),
+        ),
+      ),
+    ),
+  );
+}
+
+Uint8List _makeKeepZip(List<Map<String, dynamic>> notes) {
+  final archive = Archive();
+  for (var i = 0; i < notes.length; i++) {
+    final bytes = utf8.encode(jsonEncode(notes[i]));
+    archive.addFile(
+      ArchiveFile('Takeout/Keep/note_$i.json', bytes.length, bytes),
+    );
+  }
+  return Uint8List.fromList(ZipEncoder().encode(archive));
+}
+
+const _testOwnerCode = 'owner-code-test-fixture';
+
+void main() {
+  setUpAll(() async {
+    TestWidgetsFlutterBinding.ensureInitialized();
+    SharedPreferences.setMockInitialValues(<String, Object>{});
+    _trTranslations =
+        jsonDecode(File('assets/translations/tr.json').readAsStringSync())
+            as Map<String, dynamic>;
+    await EasyLocalization.ensureInitialized();
+    await initializeDateFormatting('tr');
+    await initializeDateFormatting('en');
+  });
+
+  testWidgets('New note focuses content on the opening frame when enabled',
+      (tester) async {
+    final prefs = VoiceCustomizationService()..resetForTesting();
+    await prefs.update(prefs.current.copyWith(autoFocusContentOnNewNote: true));
+    final cubit = NoteCubit(
+      dbHelper: _FakeNoteDb(),
+      alarmCoordinator: _FakeAlarmCoordinator(),
+      widgetSyncHelper: _NoOpWidgetSync(),
+    );
+    addTearDown(cubit.close);
+
+    await tester.pumpWidget(_wrapWithApp(const NoteEditorView(), cubit: cubit));
+    await tester.pump();
+    final content = find.byKey(const Key('note_editor_content_field'));
+    final editable = tester.widget<EditableText>(
+      find.descendant(of: content, matching: find.byType(EditableText)),
+    );
+    expect(editable.focusNode.hasFocus, isTrue);
+  });
+
+  testWidgets(
+      'editor time switches keep the chosen day and restore manual time',
+      (tester) async {
+    SharedPreferences.setMockInitialValues(
+        {'quick_note_morning_time_minutes': 8 * 60 + 15});
+    final cubit = NoteCubit(
+        dbHelper: _FakeNoteDb(),
+        alarmCoordinator: _FakeAlarmCoordinator(),
+        widgetSyncHelper: _NoOpWidgetSync());
+    addTearDown(cubit.close);
+    final existing = NoteModel(
+        id: 'preset-test',
+        title: 'Test',
+        contactId: 'assistant',
+        contactName: 'Test',
+        alarmTime: DateTime(2099, 6, 3, 13, 40),
+        alarmId: 1);
+    await tester.pumpWidget(
+        _wrapWithApp(NoteEditorView(existingNote: existing), cubit: cubit));
+    await tester.pumpAndSettle();
+    final morning = find.byKey(const Key('note_editor_morning_preset'));
+    final evening = find.byKey(const Key('note_editor_evening_preset'));
+    final original = find.textContaining('2099, 13:40');
+    expect(original, findsOneWidget);
+    final order = [
+      'note_editor_content_field',
+      'editor-note-delivery',
+      'editor-note-pin',
+      'note_editor_morning_preset',
+      'note-repeat-picker'
+    ].map((key) => tester.getTopLeft(find.byKey(Key(key))).dy).toList();
+    expect(order, orderedEquals(order.toList()..sort()));
+    await tester.ensureVisible(morning);
+    await tester.tap(morning);
+    await tester.pumpAndSettle();
+    expect(find.textContaining('2099, 08:15'), findsOneWidget);
+    await tester.ensureVisible(evening);
+    await tester.tap(evening);
+    await tester.pumpAndSettle();
+    expect(find.textContaining('2099, 22:00'), findsOneWidget);
+    await tester.tap(evening);
+    await tester.pumpAndSettle();
+    expect(original, findsOneWidget);
+  });
+
+  testWidgets('NoteEditorView save FAB is circular and aligned bottom-right', (
+    tester,
+  ) async {
+    final prefs = VoiceCustomizationService()..resetForTesting();
+    await prefs
+        .update(prefs.current.copyWith(autoFocusContentOnNewNote: false));
+    final db = _FakeNoteDb();
+    final cubit = NoteCubit(
+      dbHelper: db,
+      alarmCoordinator: _FakeAlarmCoordinator(),
+      widgetSyncHelper: _NoOpWidgetSync(),
+    );
+    addTearDown(cubit.close);
+
+    tester.view.physicalSize = const Size(400, 800);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    await tester.pumpWidget(
+      EasyLocalization(
+        supportedLocales: const [Locale('tr'), Locale('en'), Locale('ar')],
+        path: 'assets/translations',
+        fallbackLocale: const Locale('tr'),
+        startLocale: const Locale('tr'),
+        assetLoader: _MemoryAssetLoader(_trTranslations),
+        saveLocale: false,
+        child: BlocProvider<NoteCubit>.value(
+          value: cubit,
+          child: NeumorphicTheme(
+            theme: const NeumorphicThemeData(baseColor: Color(0xFFE0E5EC)),
+            child: Builder(
+              builder: (context) => MaterialApp(
+                localizationsDelegates: context.localizationDelegates,
+                supportedLocales: context.supportedLocales,
+                locale: context.locale,
+                home: const NoteEditorView(),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.byType(NoteContentInfoBanner), findsNothing);
+    final info = find.byKey(const Key('note_editor_info_toggle'));
+    expect(info, findsOneWidget);
+    FocusManager.instance.primaryFocus?.unfocus();
+    await tester.ensureVisible(info);
+    await tester.pumpAndSettle();
+    await tester.tap(info);
+    await tester.pumpAndSettle();
+    expect(find.byType(NoteContentInfoBanner), findsOneWidget);
+    await tester.ensureVisible(info);
+    await tester.pumpAndSettle();
+    await tester.tap(info);
+    await tester.pumpAndSettle();
+    expect(find.byType(NoteContentInfoBanner), findsNothing);
+
+    final scaffold = tester.widget<Scaffold>(find.byType(Scaffold).first);
+    expect(
+      scaffold.floatingActionButtonLocation,
+      FloatingActionButtonLocation.endFloat,
+    );
+
+    final fabFinder = find.byKey(const Key('note_editor_save_fab'));
+    expect(fabFinder, findsOneWidget);
+
+    final fabWidget = tester.widget<Neumorphic>(fabFinder);
+    expect(fabWidget.style?.boxShape, const NeumorphicBoxShape.circle());
+
+    final fabRect = tester.getRect(fabFinder);
+    expect(fabRect.width, 56);
+    expect(fabRect.height, 56);
+    // Must sit on the right half, not centered over note content
+    expect(fabRect.left, greaterThan(200));
+    expect(fabRect.right, lessThanOrEqualTo(400));
+
+    final preview = find.byKey(const Key('note_editor_emoji_btn'));
+    await tester.scrollUntilVisible(
+      preview,
+      250,
+      scrollable: find.byType(Scrollable).first,
+    );
+    final toolbarCenter = tester.getCenter(preview).dy;
+    for (final key in [
+      'note_editor_expand_toggle',
+      'editor_note_color_btn',
+      'editor_toolbar_checklist',
+    ]) {
+      final button = find.byKey(Key(key));
+      expect(tester.getCenter(button).dy, closeTo(toolbarCenter, 0.1));
+      expect(tester.getSize(button), tester.getSize(preview));
+    }
+  });
+
+  testWidgets('editor color actions require Premium without changing draft',
+      (tester) async {
+    SharedPreferences.setMockInitialValues({});
+    final premium = PremiumService(
+      ownerCode: _testOwnerCode,
+      publishEntitlement: (_) async {},
+    );
+    await premium.initialize();
+    addTearDown(premium.dispose);
+    final cubit = NoteCubit(
+      dbHelper: _FakeNoteDb(),
+      alarmCoordinator: _FakeAlarmCoordinator(),
+      widgetSyncHelper: _NoOpWidgetSync(),
+    );
+    addTearDown(cubit.close);
+    await tester.pumpWidget(
+        _wrapWithApp(NoteEditorView(premiumService: premium), cubit: cubit));
+    await tester.pumpAndSettle();
+    final titleColor = find.byKey(const Key('editor_title_color_amber'));
+    await tester.ensureVisible(titleColor);
+    await tester.tap(titleColor);
+    await tester.pumpAndSettle();
+    expect(find.byType(PremiumPage), findsOneWidget);
+    Navigator.of(tester.element(find.byType(PremiumPage))).pop();
+    await tester.pumpAndSettle();
+    expect(tester.widget<NeumorphicColorSwatch>(titleColor).selected, isFalse);
+    final contentColor = find.byKey(const Key('editor_note_color_btn'));
+    await tester.scrollUntilVisible(contentColor, 250,
+        scrollable: find.byType(Scrollable).first);
+    await tester.tap(contentColor);
+    await tester.pumpAndSettle();
+    expect(find.byType(PremiumPage), findsOneWidget);
+    expect(find.byKey(const Key('editor_color_default')), findsNothing);
+    Navigator.of(tester.element(find.byType(PremiumPage))).pop();
+    await tester.pumpAndSettle();
+    await premium.unlockWithOwnerCode(_testOwnerCode);
+    await tester.tap(contentColor);
+    await tester.pumpAndSettle();
+    expect(find.byType(PremiumPage), findsNothing);
+    expect(find.byKey(const Key('editor_color_default')), findsOneWidget);
+  });
+
+  testWidgets('NoteEditorView offers camera and gallery for image and video',
+      (tester) async {
+    final db = _FakeNoteDb();
+    final cubit = NoteCubit(
+      dbHelper: db,
+      alarmCoordinator: _FakeAlarmCoordinator(),
+      widgetSyncHelper: _NoOpWidgetSync(),
+    );
+    addTearDown(cubit.close);
+    await tester.pumpWidget(_wrapWithApp(const NoteEditorView(), cubit: cubit));
+    await tester.pumpAndSettle();
+    await tester.scrollUntilVisible(find.text('Resim'), 300,
+        scrollable: find.byType(Scrollable).first);
+    await tester.tap(find.text('Resim').first);
+    await tester.pumpAndSettle();
+    expect(find.text('Resim Çek'), findsOneWidget);
+    expect(find.text('Galeriden Seç'), findsOneWidget);
+    await tester.tap(find.text('Galeriden Seç'));
+    await tester.pumpAndSettle();
+    await tester.scrollUntilVisible(
+        find.byKey(const ValueKey('editor-add-video')), 300,
+        scrollable: find.byType(Scrollable).first);
+    await tester.tap(find.byKey(const ValueKey('editor-add-video')));
+    await tester.pumpAndSettle();
+    expect(find.text('Video Çek'), findsOneWidget);
+    expect(find.text('Galeriden Seç'), findsOneWidget);
+  });
+
+  testWidgets('Note editor groups voice and ringtone sources in sheets',
+      (tester) async {
+    final cubit = NoteCubit(
+      dbHelper: _FakeNoteDb(),
+      alarmCoordinator: _FakeAlarmCoordinator(),
+      widgetSyncHelper: _NoOpWidgetSync(),
+    );
+    addTearDown(cubit.close);
+    await tester.pumpWidget(_wrapWithApp(const NoteEditorView(), cubit: cubit));
+    await tester.pumpAndSettle();
+
+    final callerImage = find.byIcon(Icons.add_photo_alternate);
+    expect(tester.widget<Icon>(callerImage).color, Colors.pinkAccent);
+
+    final voice = find.text('Sesli Not Ekle');
+    await tester.scrollUntilVisible(voice, 300,
+        scrollable: find.byType(Scrollable).first);
+    expect(find.text('Ses kaydet'), findsNothing);
+    await tester.tap(voice);
+    await tester.pumpAndSettle();
+
+    final sheet = find.byType(BottomSheet);
+    expect(
+      find.descendant(of: sheet, matching: find.text('Ses kaydet')),
+      findsOneWidget,
+    );
+    expect(
+      find.descendant(of: sheet, matching: find.text('Dosyadan ses seç')),
+      findsOneWidget,
+    );
+    Navigator.of(tester.element(sheet)).pop();
+    await tester.pumpAndSettle();
+
+    final ringtone = find.text('Zil Sesi');
+    await tester.scrollUntilVisible(ringtone, 300,
+        scrollable: find.byType(Scrollable).first);
+    expect(find.text('Varsayılan'), findsOneWidget);
+    await tester.tap(ringtone);
+    await tester.pumpAndSettle();
+    expect(
+      find.descendant(of: sheet, matching: find.text('Varsayılan')),
+      findsOneWidget,
+    );
+    expect(
+      find.descendant(
+        of: sheet,
+        matching: find.text('Dosyadan Seç'),
+      ),
+      findsOneWidget,
+    );
+    expect(
+      find.descendant(of: sheet, matching: find.text('Zil sesini dinle')),
+      findsOneWidget,
+    );
+  });
+
+  testWidgets(
+    'IntegrationSettingsPanel opens Takeout URL and imports all Keep notes including archived by default',
+    (tester) async {
+      SharedPreferences.setMockInitialValues({'premium_unlocked': true});
+      final premium = PremiumService(publishEntitlement: (_) async {});
+      addTearDown(premium.dispose);
+      final db = _FakeNoteDb();
+      final tempDir = Directory.systemTemp.createTempSync('keep_widget_test_');
+      addTearDown(() {
+        if (tempDir.existsSync()) {
+          tempDir.deleteSync(recursive: true);
+        }
+      });
+
+      final cubit = NoteCubit(
+        dbHelper: db,
+        alarmCoordinator: _FakeAlarmCoordinator(),
+        widgetSyncHelper: _NoOpWidgetSync(),
+      );
+      addTearDown(cubit.close);
+
+      final launchedUris = <Uri>[];
+      final keepZip = _makeKeepZip([
+        {
+          'title': 'Takeout Test Notu',
+          'textContent': 'ZIP icinden geldi',
+          'isArchived': false,
+          'isTrashed': false,
+          'createdTimestampUsec': 1700100000000000,
+          'userEditedTimestampUsec': 1700100000000000,
+        },
+        {
+          'title': 'Arsiv Notu',
+          'textContent': 'Arsivlenmis',
+          'isArchived': true,
+          'isTrashed': false,
+          'createdTimestampUsec': 1700101000000000,
+          'userEditedTimestampUsec': 1700101000000000,
+        },
+      ]);
+
+      await tester.pumpWidget(
+        _wrapWithApp(
+          SingleChildScrollView(
+            padding: const EdgeInsets.all(16),
+            child: IntegrationSettingsPanel(
+              premiumService: premium,
+              shareService: _NoOpBackupShareService(),
+              keepImportService: KeepImportService(
+                database: db,
+                mediaDirectoryProvider: () async => tempDir,
+              ),
+              takeoutLauncher: (uri) async {
+                launchedUris.add(uri);
+                return true;
+              },
+              keepFilePicker: () async => [
+                KeepImportInputFile(name: 'takeout-keep.zip', bytes: keepZip),
+              ],
+            ),
+          ),
+          cubit: cubit,
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      for (final surface
+          in tester.widgetList<Neumorphic>(find.byType(Neumorphic))) {
+        final color = surface.style?.color;
+        if (color != null) expect(color.a, 1);
+      }
+      for (final button in tester
+          .widgetList<NeumorphicButton>(find.byType(NeumorphicButton))) {
+        final color = button.style?.color;
+        if (color != null) expect(color.a, 1);
+      }
+
+      // 1. Direct Takeout shortcut button opens Keep-only Takeout page
+      await tester.ensureVisible(
+        find.byKey(const Key('keep_open_takeout_btn')),
+      );
+      await tester.tap(find.byKey(const Key('keep_open_takeout_btn')));
+      await tester.pumpAndSettle();
+      expect(launchedUris, [KeepImportService.takeoutKeepUri]);
+
+      // 2. Open guide sheet and pick ZIP directly -> both regular & archived imported
+      await tester.ensureVisible(
+        find.byKey(const Key('keep_import_guide_btn')),
+      );
+      await tester.tap(find.byKey(const Key('keep_import_guide_btn')));
+      await tester.pumpAndSettle();
+
+      expect(
+        find.byKey(const Key('keep_sheet_open_takeout_btn')),
+        findsOneWidget,
+      );
+      final switchWidget = tester.widget<SwitchListTile>(
+        find.byKey(const Key('keep_include_archived_switch')),
+      );
+      expect(switchWidget.value, isTrue);
+
+      await tester.tap(find.byKey(const Key('keep_sheet_pick_file_btn')));
+      await tester.pumpAndSettle();
+
+      expect(db.store.length, 2);
+      expect(db.store['keep_1700100000000000']?.title, 'Takeout Test Notu');
+      expect(db.store['keep_1700101000000000']?.title, 'Arsiv Notu');
+      expect(cubit.notes.length, 2);
+    },
+  );
+
+  testWidgets(
+    'IntegrationSettingsPanel respects optional archived-notes toggle when switched off',
+    (tester) async {
+      SharedPreferences.setMockInitialValues({'premium_unlocked': true});
+      final premium = PremiumService(publishEntitlement: (_) async {});
+      addTearDown(premium.dispose);
+      final db = _FakeNoteDb();
+      final tempDir = Directory.systemTemp.createTempSync(
+        'keep_widget_toggle_test_',
+      );
+      addTearDown(() {
+        if (tempDir.existsSync()) {
+          tempDir.deleteSync(recursive: true);
+        }
+      });
+
+      final cubit = NoteCubit(
+        dbHelper: db,
+        alarmCoordinator: _FakeAlarmCoordinator(),
+        widgetSyncHelper: _NoOpWidgetSync(),
+      );
+      addTearDown(cubit.close);
+
+      final keepZip = _makeKeepZip([
+        {
+          'title': 'Aktif Not',
+          'textContent': 'Normal',
+          'isArchived': false,
+          'isTrashed': false,
+          'createdTimestampUsec': 1700200000000000,
+          'userEditedTimestampUsec': 1700200000000000,
+        },
+        {
+          'title': 'Gizli Arsiv',
+          'textContent': 'Atlanacak',
+          'isArchived': true,
+          'isTrashed': false,
+          'createdTimestampUsec': 1700201000000000,
+          'userEditedTimestampUsec': 1700201000000000,
+        },
+      ]);
+
+      await tester.pumpWidget(
+        _wrapWithApp(
+          SingleChildScrollView(
+            padding: const EdgeInsets.all(16),
+            child: IntegrationSettingsPanel(
+              premiumService: premium,
+              shareService: _NoOpBackupShareService(),
+              keepImportService: KeepImportService(
+                database: db,
+                mediaDirectoryProvider: () async => tempDir,
+              ),
+              keepFilePicker: () async => [
+                KeepImportInputFile(name: 'takeout-keep.zip', bytes: keepZip),
+              ],
+            ),
+          ),
+          cubit: cubit,
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      await tester.ensureVisible(
+        find.byKey(const Key('keep_import_guide_btn')),
+      );
+      await tester.tap(find.byKey(const Key('keep_import_guide_btn')));
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.byKey(const Key('keep_include_archived_switch')));
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.byKey(const Key('keep_sheet_pick_file_btn')));
+      await tester.pumpAndSettle();
+
+      expect(db.store.length, 1);
+      expect(db.store['keep_1700200000000000']?.title, 'Aktif Not');
+      expect(db.store.containsKey('keep_1700201000000000'), isFalse);
+    },
+  );
+}

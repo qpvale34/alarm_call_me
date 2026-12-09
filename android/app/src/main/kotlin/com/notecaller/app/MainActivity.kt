@@ -1,0 +1,401 @@
+package com.notecaller.app
+
+import android.app.KeyguardManager
+import android.app.Activity
+import android.content.ActivityNotFoundException
+import android.net.Uri
+import android.provider.Settings
+import android.provider.CalendarContract
+import android.speech.tts.TextToSpeech
+import android.content.Context
+import android.content.Intent
+import android.os.Build
+import android.os.Bundle
+import android.os.PowerManager
+import android.util.Log
+import android.view.KeyEvent
+import android.view.WindowManager
+import io.flutter.embedding.android.FlutterActivity
+import io.flutter.embedding.engine.FlutterEngine
+import io.flutter.plugin.common.MethodChannel
+import java.util.ArrayDeque
+
+class MainActivity : FlutterActivity() {
+
+    companion object {
+        private const val CHANNEL = "com.notecaller.app/widget"
+        private const val CALL_NOTIFICATION_CHANNEL = "com.notecaller.app/call_notifications"
+        private const val CALENDAR_INSERT_CHANNEL = "com.notecaller.app/calendar_insert"
+        private const val TTS_SETTINGS_CHANNEL = "com.notecaller.app/tts_settings"
+        private const val PERMISSION_SETTINGS_CHANNEL = "com.notecaller.app/permission_settings"
+        private const val CALENDAR_INSERT_REQUEST = 4207
+        private const val TAG = "MainActivity"
+    }
+
+    private var methodChannel: MethodChannel? = null
+    private var callNotificationManager: NativeCallNotificationManager? = null
+    private var pendingCalendarResult: MethodChannel.Result? = null
+    private var appUpdateController: PlayAppUpdateController? = null
+    private var privacyController: PrivacyController? = null
+    private var callSilenceKeyController: CallSilenceKeyController? = null
+    private var notificationSettingsController: NotificationSettingsController? = null
+
+    private val pendingNavigationUris = ArrayDeque<String>()
+    private var navigationReady = false
+
+    override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
+        super.configureFlutterEngine(flutterEngine)
+        appUpdateController?.dispose()
+        appUpdateController = PlayAppUpdateController(
+            this, flutterEngine.dartExecutor.binaryMessenger,
+        )
+        privacyController?.dispose()
+        privacyController = PrivacyController(this, flutterEngine.dartExecutor.binaryMessenger)
+        callSilenceKeyController?.dispose()
+        callSilenceKeyController = CallSilenceKeyController(
+            this, flutterEngine.dartExecutor.binaryMessenger,
+        )
+        notificationSettingsController?.dispose()
+        notificationSettingsController = NotificationSettingsController(
+            this, flutterEngine.dartExecutor.binaryMessenger,
+        )
+
+        methodChannel = MethodChannel(
+            flutterEngine.dartExecutor.binaryMessenger,
+            CHANNEL
+        )
+        callNotificationManager = NativeCallNotificationManager(applicationContext)
+
+        // Flutter tarafı "getInitialUri" veya "refreshWidgets" çağrısı yaptığında cevap ver
+        methodChannel!!.setMethodCallHandler { call, result ->
+            when (call.method) {
+                "getInitialUri" -> {
+                    navigationReady = true
+                    result.success(pendingNavigationUris.pollFirst())
+                    while (pendingNavigationUris.isNotEmpty()) {
+                        methodChannel?.invokeMethod("onWidgetClicked", pendingNavigationUris.removeFirst())
+                    }
+                }
+                "refreshWidgets" -> {
+                    HomeNoteWidgetProvider.refreshAllAsync(applicationContext)
+                    result.success(true)
+                }
+                "syncWidgetSnapshot" -> {
+                    @Suppress("UNCHECKED_CAST")
+                    val payload = call.arguments as? Map<String, Any?>
+                    if (payload == null) {
+                        result.error("bad_args", "syncWidgetSnapshot expects a map", null)
+                    } else {
+                        HomeNoteWidgetProvider.saveSnapshotAndRefresh(applicationContext, payload) { ok ->
+                            result.success(ok)
+                        }
+                    }
+                }
+                else -> result.notImplemented()
+            }
+        }
+
+        MethodChannel(
+            flutterEngine.dartExecutor.binaryMessenger,
+            CALL_NOTIFICATION_CHANNEL
+        ).setMethodCallHandler { call, result ->
+            val manager = callNotificationManager
+                ?: NativeCallNotificationManager(applicationContext).also {
+                    callNotificationManager = it
+                }
+            when (call.method) {
+                "cleanupLegacyIncomingCall" -> {
+                    @Suppress("UNCHECKED_CAST")
+                    val args = call.arguments as? Map<*, *>
+                    val alarmId = (args?.get("alarmId") as? Number)?.toInt()
+                    if (alarmId == null) {
+                        result.error("bad_args", "cleanupLegacyIncomingCall expects alarmId", null)
+                    } else {
+                        manager.cleanupLegacyIncomingCall(alarmId)
+                        result.success(null)
+                    }
+                }
+                "setCallUiVisible" -> {
+                    @Suppress("UNCHECKED_CAST")
+                    val args = call.arguments as? Map<*, *>
+                    if (args == null) {
+                        result.error("bad_args", "setCallUiVisible expects a map", null)
+                    } else {
+                        manager.setCallUiVisible(args)
+                        result.success(null)
+                    }
+                }
+                "canUseFullScreenIntent" -> {
+                    result.success(manager.canUseFullScreenIntent())
+                }
+                "openFullScreenIntentSettings" -> {
+                    manager.openFullScreenIntentSettings()
+                    result.success(null)
+                }
+                else -> result.notImplemented()
+            }
+        }
+
+        MethodChannel(
+            flutterEngine.dartExecutor.binaryMessenger,
+            CALENDAR_INSERT_CHANNEL
+        ).setMethodCallHandler { call, result ->
+            when (call.method) {
+                "openCalendarInsert" -> {
+                    @Suppress("UNCHECKED_CAST")
+                    val args = call.arguments as? Map<*, *>
+                    val title = args?.get("title") as? String ?: "Not Asistanı Hatırlatması"
+                    val description = args?.get("description") as? String ?: ""
+                    val beginMillis = (args?.get("beginMillis") as? Number)?.toLong()
+                    val endMillis = (args?.get("endMillis") as? Number)?.toLong()
+                    if (beginMillis == null || endMillis == null) {
+                        result.error("bad_args", "beginMillis and endMillis are required", null)
+                    } else {
+                        openCalendarInsert(title, description, beginMillis, endMillis, result)
+                    }
+                }
+                else -> result.notImplemented()
+            }
+        }
+
+        MethodChannel(
+            flutterEngine.dartExecutor.binaryMessenger,
+            TTS_SETTINGS_CHANNEL
+        ).setMethodCallHandler { call, result ->
+            when (call.method) {
+                "openTtsSettings" -> {
+                    result.success(openNativeTtsIntent("com.android.settings.TTS_SETTINGS"))
+                }
+                "installTtsData" -> {
+                    val engine = runCatching {
+                        Settings.Secure.getString(contentResolver, "tts_default_synth")
+                    }.getOrNull()
+                    result.success(
+                        when {
+                            openNativeTtsIntent(TextToSpeech.Engine.ACTION_INSTALL_TTS_DATA, engine) ->
+                                "installScreen"
+                            openNativeTtsIntent("com.android.settings.TTS_SETTINGS") -> "settings"
+                            else -> "unavailable"
+                        }
+                    )
+                }
+                else -> result.notImplemented()
+            }
+        }
+        MethodChannel(
+            flutterEngine.dartExecutor.binaryMessenger,
+            PERMISSION_SETTINGS_CHANNEL
+        ).setMethodCallHandler { call, result ->
+            when (call.method) {
+                "openPermissionSettings" ->
+                    result.success(openPermissionSettings(call.arguments as? String))
+                "isBatteryOptimizationDisabled" -> {
+                    val pm = getSystemService(Context.POWER_SERVICE) as? PowerManager
+                    result.success(pm?.isIgnoringBatteryOptimizations(packageName) == true)
+                }
+                else -> result.notImplemented()
+            }
+        }
+    }
+
+    private fun openPermissionSettings(permission: String?): Boolean {
+        val appUri = Uri.fromParts("package", packageName, null)
+        val appDetails = Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, appUri)
+        val permissionIntent = when (permission) {
+            "microphone", "camera" -> appDetails
+            "notification" -> if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS)
+                    .putExtra(Settings.EXTRA_APP_PACKAGE, packageName)
+            } else appDetails
+            "exactAlarm" -> if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                Intent(Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM, appUri)
+            } else return false
+            "batteryOptimization" -> Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS)
+            "fullScreenIntent" -> if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
+                Intent(Settings.ACTION_MANAGE_APP_USE_FULL_SCREEN_INTENT, appUri)
+            } else return false
+            else -> return false
+        }
+
+        return startPermissionSettings(permissionIntent) ||
+            (permissionIntent !== appDetails && startPermissionSettings(appDetails))
+    }
+
+    private fun startPermissionSettings(intent: Intent): Boolean {
+        return try {
+            startActivity(intent)
+            true
+        } catch (e: ActivityNotFoundException) {
+            Log.w(TAG, "Settings activity unavailable for ${intent.action}", e)
+            false
+        } catch (e: SecurityException) {
+            Log.w(TAG, "Settings activity inaccessible for ${intent.action}", e)
+            false
+        }
+    }
+
+    private fun openNativeTtsIntent(action: String, engine: String? = null): Boolean {
+        return try {
+            val intent = Intent(action).apply {
+                if (!engine.isNullOrBlank()) setPackage(engine)
+                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            }
+            if (intent.resolveActivity(packageManager) != null) {
+                startActivity(intent)
+                true
+            } else {
+                false
+            }
+        } catch (e: Exception) {
+            Log.e(TAG, "Failed to open TTS intent $action: ${e.message}")
+            false
+        }
+    }
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        consumeNavigationUri(intent)?.let { pendingNavigationUris.addLast(it) }
+        super.onCreate(savedInstanceState)
+        configureLockScreenFlags()
+        HomeNoteWidgetProvider.refreshAllAsync(applicationContext)
+        Log.d(TAG, "onCreate deepLinkPresent=${intent?.data != null}")
+    }
+
+    override fun onResume() {
+        super.onResume()
+        HomeNoteWidgetProvider.refreshAllAsync(applicationContext)
+    }
+
+    override fun onPause() {
+        super.onPause()
+        HomeNoteWidgetProvider.refreshAllAsync(applicationContext)
+    }
+
+    override fun dispatchKeyEvent(event: KeyEvent): Boolean {
+        return callSilenceKeyController?.dispatchKeyEvent(event) == true || super.dispatchKeyEvent(event)
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+
+        if (intent.data?.scheme == "notecaller" && intent.data?.host == "call") {
+            configureLockScreenFlags()
+        }
+        val uri = consumeNavigationUri(intent) ?: return
+        if (navigationReady && methodChannel != null) {
+            methodChannel?.invokeMethod("onWidgetClicked", uri)
+        } else {
+            pendingNavigationUris.addLast(uri)
+        }
+    }
+
+    private fun openCalendarInsert(
+        title: String,
+        description: String,
+        beginMillis: Long,
+        endMillis: Long,
+        result: MethodChannel.Result
+    ) {
+        val intent = Intent(Intent.ACTION_INSERT).apply {
+            data = CalendarContract.Events.CONTENT_URI
+            putExtra(CalendarContract.Events.TITLE, title)
+            putExtra(CalendarContract.Events.DESCRIPTION, description)
+            putExtra(CalendarContract.EXTRA_EVENT_BEGIN_TIME, beginMillis)
+            putExtra(CalendarContract.EXTRA_EVENT_END_TIME, endMillis)
+        }
+        if (intent.resolveActivity(packageManager) == null) {
+            result.error("calendar_unavailable", "Takvim uygulaması bulunamadı.", null)
+            return
+        }
+        pendingCalendarResult?.success(mapOf("opened" to true, "saved" to false))
+        pendingCalendarResult = result
+        startActivityForResult(intent, CALENDAR_INSERT_REQUEST)
+    }
+
+    @Deprecated("Deprecated in Android API, used for broad calendar app compatibility.")
+    override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
+        super.onActivityResult(requestCode, resultCode, data)
+        appUpdateController?.onActivityResult(requestCode, resultCode)
+        privacyController?.onActivityResult(requestCode, resultCode)
+        notificationSettingsController?.onActivityResult(requestCode, resultCode, data)
+        if (requestCode == CALENDAR_INSERT_REQUEST) {
+            val saved = resultCode == Activity.RESULT_OK
+            pendingCalendarResult?.success(
+                mapOf(
+                    "opened" to true,
+                    "saved" to saved,
+                    "message" to if (saved) "Takvime kaydedildi." else "Takvim ekranından dönüldü."
+                )
+            )
+            pendingCalendarResult = null
+        }
+    }
+
+    override fun cleanUpFlutterEngine(flutterEngine: FlutterEngine) {
+        navigationReady = false
+        methodChannel?.setMethodCallHandler(null)
+        methodChannel = null
+        appUpdateController?.dispose()
+        appUpdateController = null
+        privacyController?.dispose()
+        privacyController = null
+        callSilenceKeyController?.dispose()
+        callSilenceKeyController = null
+        notificationSettingsController?.dispose()
+        notificationSettingsController = null
+        super.cleanUpFlutterEngine(flutterEngine)
+    }
+
+    /** Intent'ten notecaller:// URI'ı çıkar */
+    private fun extractWidgetUri(intent: Intent?): String? {
+        if (intent == null) return null
+        val data = intent.data
+        if (data != null && data.scheme == "notecaller") {
+            return data.toString()
+        }
+        val fallbackNoteId = intent.getStringExtra("note_id")?.trim()
+        if (!fallbackNoteId.isNullOrEmpty()) {
+            return "notecaller://note/$fallbackNoteId"
+        }
+        return null
+    }
+
+    private fun consumeNavigationUri(source: Intent?): String? {
+        val uri = extractWidgetUri(source) ?: return null
+        val target = source?.data ?: return uri
+        if (target.host == "call") {
+            source.data = null
+            return uri
+        }
+        if (target.host != "natural_note") return uri
+        val text = source.getStringExtra(TextCaptureActivity.EXTRA_CAPTURE_TEXT) ?: return uri
+        source.removeExtra(TextCaptureActivity.EXTRA_CAPTURE_TEXT)
+        source.data = null
+        return target.buildUpon().appendQueryParameter("text", text).build().toString()
+    }
+
+    override fun onAttachedToWindow() {
+        super.onAttachedToWindow()
+        configureLockScreenFlags()
+    }
+
+    private fun configureLockScreenFlags() {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O_MR1) {
+            setShowWhenLocked(true)
+            setTurnScreenOn(true)
+            val keyguardManager =
+                getSystemService(Context.KEYGUARD_SERVICE) as KeyguardManager
+            keyguardManager.requestDismissKeyguard(this, null)
+        } else {
+            @Suppress("DEPRECATION")
+            window.addFlags(
+                WindowManager.LayoutParams.FLAG_SHOW_WHEN_LOCKED or
+                        WindowManager.LayoutParams.FLAG_TURN_SCREEN_ON or
+                        WindowManager.LayoutParams.FLAG_DISMISS_KEYGUARD or
+                        WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON
+            )
+        }
+        window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+        window.addFlags(WindowManager.LayoutParams.FLAG_ALLOW_LOCK_WHILE_SCREEN_ON)
+    }
+}

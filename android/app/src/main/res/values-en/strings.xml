@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="natural_note_widget_label">Quick Note</string>
+    <string name="natural_note_widget_description">Write a quick reminder in natural language</string>
+    <string name="widget_premium_title">Unlock with Premium</string>
+    <string name="widget_premium_message">Upgrade to Premium to use NoteCaller widgets</string>
+</resources>

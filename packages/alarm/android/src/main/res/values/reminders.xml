@@ -1,0 +1,5 @@
+<resources>
+    <string name="note_reminders_channel">Note reminders</string>
+    <string name="note_reminder_generic_title">NoteCaller reminder</string>
+    <string name="note_reminder_generic_body">You have a reminder.</string>
+</resources>

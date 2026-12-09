@@ -1,0 +1,119 @@
+# Python bytecode
+*.hprof
+/docs/checkpoints/
+__pycache__/
+*.pyo
+
+# Miscellaneous
+*.class
+*.log
+*.pyc
+*.swp
+.DS_Store
+.atom/
+.buildlog/
+.history
+.svn/
+migrate_working_dir/
+
+# IntelliJ related
+*.iml
+*.ipr
+*.iws
+.idea/
+
+# The .vscode folder contains launch configuration and tasks you configure in
+# VS Code which you may wish to be included in version control, so this line
+# is commented out by default.
+#.vscode/
+
+# Flutter/Dart/Pub related
+**/doc/api/
+**/ios/Flutter/.last_build_id
+.dart_tool/
+.flutter-plugins
+.flutter-plugins-dependencies
+.packages
+.pub-cache/
+.pub/
+/build/
+build_garbage_*
+.dart_tool_garbage_*
+/coverage/
+
+# Symbolication related
+app.*.symbols
+
+# Obfuscation related
+app.*.map.json
+
+# Android Studio will place build artifacts here
+/android/build/
+/android/app/debug
+/android/app/profile
+/android/app/release
+/android/.cxx/
+/android/.kotlin/
+
+# Android Kotlin compiler error logs (local only)
+android/.gradle/kotlin/errors/
+android/.kotlin/errors/
+
+# Agent / session tooling (not app source)
+.codex/
+.omx/
+.remember/
+artifacts/
+.agents/codemap/symbols.db*
+.agents/codemap/.hook_state.json
+.agents/codemap/session_digest.md
+.agents/codemap/index.json
+
+# Local debug outputs
+analyze_results.txt
+antigravity_files.txt
+build_*.txt
+build_error.txt
+flutter_doctor.txt
+fresh_build_log.txt
+quick_build.txt
+r8_errors.txt
+verbose_build.txt
+progress.txt
+app_spec.txt
+temp_check.dart
+
+# Signing and Keystore (SECURITY - DO NOT COMMIT)
+android/signing.properties
+android/keystore/
+*.jks
+*.keystore
+
+# Downloaded GitHub Actions builds (APK & debug symbols)
+github_builds/
+
+# Local build & cloud automation scripts
+CALISTIR.bat
+GITHUB_CALISTIR.bat
+setup_and_build.bat
+setup_and_build.ps1
+github_setup_and_build.ps1
+cloudbuild.yaml
+.gcloudignore
+.flutter_tool_state
+
+# AI agent tooling & local directives
+.agents/
+AGENTS.md
+GEMINI.md
+.claudeignore
+.geminiignore
+
+# Extra secrets & nested signing configs
+.env
+.env.*
+*service-account*.json
+*sa-key*.json
+*-drive-sa.json
+**/signing.properties
+**/keystore/

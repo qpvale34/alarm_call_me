@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">ReminderCall</string>
+    <string name="widget_description">Planlanan notlarınızı ana ekranınızda görüntüleyin ve yönetin</string>
+    <string name="widget_initial_status">Not Asistanı hazırlanıyor…</string>
+    <string name="widget_repeating_reminder">Tekrarlayan hatırlatma</string>
+    <string name="natural_note_widget_label">Hızlı Not</string>
+    <string name="quick_note_add_label">Hızlı Not Ekle</string>
+    <string name="natural_note_widget_description">Doğal dille hızlı bir hatırlatma yazın</string>
+    <string name="widget_premium_title">Premium ile açın</string>
+    <string name="widget_premium_message">NotCaller widget’larını kullanmak için Premium’a geçin</string>
+    <string name="widget_premium_compact" translatable="false">Premium</string>
+</resources>

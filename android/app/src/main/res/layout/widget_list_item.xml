@@ -1,0 +1,178 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/widget_list_item_root"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:orientation="vertical"
+    android:paddingStart="2dp"
+    android:paddingEnd="2dp"
+    android:paddingBottom="6dp"
+    android:clickable="true"
+    android:focusable="true">
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:background="@drawable/neu_card"
+        android:orientation="horizontal"
+        android:paddingStart="11dp"
+        android:paddingEnd="11dp"
+        android:paddingTop="8dp"
+        android:paddingBottom="8dp"
+        android:gravity="center_vertical">
+
+        <!-- Content -->
+        <LinearLayout
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:orientation="vertical">
+
+            <!-- Title + Pin row -->
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="horizontal"
+                android:gravity="center_vertical"
+                android:layout_marginBottom="2dp">
+
+                <ImageView
+                    android:id="@+id/widget_icon_pin"
+                    android:layout_width="16dp"
+                    android:layout_height="16dp"
+                    android:src="@drawable/widget_indicator_pin"
+                    android:visibility="gone"
+                    android:layout_marginEnd="6dp"
+                    android:tint="#F5A623"/>
+
+                <TextView
+                    android:id="@+id/widget_item_title"
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_weight="1"
+                    android:text="Başlık"
+                    android:textColor="#2C3E50"
+                    android:textSize="13sp"
+                    android:textStyle="bold"
+                    android:maxLines="1"
+                    android:ellipsize="end"/>
+            </LinearLayout>
+
+            <!-- Preview line -->
+            <TextView
+                android:id="@+id/widget_item_content"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:text="İçerik..."
+                android:textColor="#7F8C8D"
+                android:textSize="11sp"
+                android:maxLines="1"
+                android:ellipsize="end"
+                android:layout_marginBottom="4dp"/>
+
+            <!-- Bottom row: Date + Indicator Icons -->
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="horizontal"
+                android:gravity="center_vertical">
+
+                <ImageView
+                    android:id="@+id/widget_icon_delivery"
+                    android:layout_width="20dp"
+                    android:layout_height="20dp"
+                    android:layout_marginEnd="5dp"
+                    android:background="@drawable/neu_flat"
+                    android:contentDescription="Reminder delivery mode"
+                    android:padding="3dp"
+                    android:scaleType="centerInside"
+                    android:visibility="gone" />
+
+                <TextView
+                    android:id="@+id/widget_item_date"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:text="12:00"
+                    android:textColor="#7F8C8D"
+                    android:textSize="10sp"
+                    android:textStyle="bold"
+                    android:paddingStart="0dp"
+                    android:paddingEnd="6dp"
+                    android:layout_marginEnd="6dp"/>
+
+                <ImageView
+                    android:id="@+id/widget_icon_text"
+                    android:layout_width="16dp"
+                    android:layout_height="16dp"
+                    android:src="@drawable/widget_indicator_text"
+                    android:layout_marginEnd="5dp"
+                    android:visibility="gone"
+                    android:tint="#F5A623"/>
+
+                <ImageView
+                    android:id="@+id/widget_icon_voice"
+                    android:layout_width="16dp"
+                    android:layout_height="16dp"
+                    android:src="@drawable/widget_indicator_voice"
+                    android:layout_marginEnd="5dp"
+                    android:visibility="gone"
+                    android:tint="#F5A623"/>
+
+                <ImageView
+                    android:id="@+id/widget_icon_music"
+                    android:layout_width="16dp"
+                    android:layout_height="16dp"
+                    android:src="@drawable/widget_indicator_music"
+                    android:layout_marginEnd="5dp"
+                    android:visibility="gone"
+                    android:tint="#F5A623"/>
+
+                <ImageView
+                    android:id="@+id/widget_icon_image"
+                    android:layout_width="16dp"
+                    android:layout_height="16dp"
+                    android:src="@drawable/widget_indicator_image"
+                    android:layout_marginEnd="5dp"
+                    android:visibility="gone"
+                    android:tint="#F5A623"/>
+
+                <ImageView
+                    android:id="@+id/widget_icon_video"
+                    android:layout_width="16dp"
+                    android:layout_height="16dp"
+                    android:src="@drawable/widget_indicator_video"
+                    android:layout_marginEnd="5dp"
+                    android:visibility="gone"
+                    android:tint="#F5A623"/>
+
+                <ImageView
+                    android:id="@+id/widget_icon_link"
+                    android:layout_width="16dp"
+                    android:layout_height="16dp"
+                    android:src="@drawable/widget_indicator_link"
+                    android:layout_marginEnd="5dp"
+                    android:visibility="gone"
+                    android:tint="#F5A623"/>
+
+                <ImageView
+                    android:id="@+id/widget_icon_ringtone"
+                    android:layout_width="16dp"
+                    android:layout_height="16dp"
+                    android:src="@drawable/widget_indicator_ringtone"
+                    android:layout_marginEnd="5dp"
+                    android:visibility="gone"
+                    android:tint="#F5A623"/>
+
+                <ImageView
+                    android:id="@+id/widget_icon_repeat"
+                    android:layout_width="16dp"
+                    android:layout_height="16dp"
+                    android:src="@drawable/widget_indicator_repeat"
+                    android:layout_marginEnd="2dp"
+                    android:contentDescription="@string/widget_repeating_reminder"
+                    android:visibility="gone"/>
+            </LinearLayout>
+
+        </LinearLayout>
+    </LinearLayout>
+</LinearLayout>
