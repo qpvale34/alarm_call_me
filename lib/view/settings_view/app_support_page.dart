@@ -75,8 +75,9 @@ class AppSupportPage extends StatelessWidget {
       await Clipboard.setData(const ClipboardData(text: _contactEmail));
       if (context.mounted) _showMessage(context, 'appSupport.feedback.copied');
     } catch (_) {
-      if (context.mounted)
+      if (context.mounted) {
         _showMessage(context, 'appSupport.feedback.copyFailed');
+      }
     }
   }
 
@@ -93,8 +94,9 @@ class AppSupportPage extends StatelessWidget {
         ),
       );
     } catch (_) {
-      if (context.mounted)
+      if (context.mounted) {
         _showMessage(context, 'appSupport.share.unavailable');
+      }
     }
   }
 
