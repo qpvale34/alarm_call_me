@@ -11,7 +11,7 @@ import 'package:clock_analog/view/settings_view/settings_view.dart';
 import 'package:clock_analog/view_model/bloc/note_bloc/note_cubit.dart';
 import 'package:clock_analog/view_model/bloc/theme_bloc/theme_cubit.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
-import 'package:flutter_neumorphic_plus/flutter_neumorphic.dart';
+import 'package:flutter/material.dart';
 
 class HomeScreen extends StatefulWidget {
   final int initialIndex;
@@ -166,38 +166,47 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
                       'note.newTitle',
                       'Yeni Not',
                     ),
-                    child: Neumorphic(
-                      style: const NeumorphicStyle(
-                        depth: 4,
-                        intensity: 0.7,
+                    child: DecoratedBox(
+                      decoration: BoxDecoration(
+                        shape: BoxShape.circle,
                         color: Colors.pinkAccent,
-                        boxShape: NeumorphicBoxShape.circle(),
-                      ),
-                      child: InkWell(
-                        key: const Key('home_add_note_fab'),
-                        onTap: () {
-                          Navigator.push(
-                            context,
-                            MaterialPageRoute(
-                              builder: (context) => const NoteEditorView(),
-                            ),
-                          );
-                        },
-                        child: Container(
-                          width: 56,
-                          height: 56,
-                          decoration: const BoxDecoration(
-                            shape: BoxShape.circle,
-                            gradient: LinearGradient(
-                              begin: Alignment.topLeft,
-                              end: Alignment.bottomRight,
-                              colors: [Color(0xFFFF7EB3), Color(0xFFFF3366)],
-                            ),
+                        boxShadow: [
+                          BoxShadow(
+                            color: Colors.black.withValues(alpha: 0.22),
+                            offset: const Offset(0, 4),
+                            blurRadius: 8,
                           ),
-                          child: const Icon(
-                            Icons.add,
-                            color: Colors.white,
-                            size: 28,
+                        ],
+                      ),
+                      child: Material(
+                        type: MaterialType.transparency,
+                        child: InkWell(
+                          key: const Key('home_add_note_fab'),
+                          customBorder: const CircleBorder(),
+                          onTap: () {
+                            Navigator.push(
+                              context,
+                              MaterialPageRoute(
+                                builder: (context) => const NoteEditorView(),
+                              ),
+                            );
+                          },
+                          child: Container(
+                            width: 56,
+                            height: 56,
+                            decoration: const BoxDecoration(
+                              shape: BoxShape.circle,
+                              gradient: LinearGradient(
+                                begin: Alignment.topLeft,
+                                end: Alignment.bottomRight,
+                                colors: [Color(0xFFFF7EB3), Color(0xFFFF3366)],
+                              ),
+                            ),
+                            child: const Icon(
+                              Icons.add,
+                              color: Colors.white,
+                              size: 28,
+                            ),
                           ),
                         ),
                       ),
@@ -212,6 +221,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
 
   Widget _buildIntegratedBottomNav(Color bgColor, Color inactiveColor) {
     final textScale = MediaQuery.textScalerOf(context).scale(12);
+    final isDark = Theme.of(context).brightness == Brightness.dark;
     return Container(
       color: bgColor,
       padding: const EdgeInsets.fromLTRB(
@@ -235,63 +245,111 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
                 label: label,
                 child: Padding(
                   padding: const EdgeInsets.symmetric(horizontal: 5),
-                  child: NeumorphicButton(
-                    onPressed: () => _onTabSelected(index),
-                    duration: const Duration(milliseconds: 250),
-                    minDistance: -3,
-                    style: NeumorphicStyle(
-                      depth: isSelected ? -4 : 5,
-                      intensity: isSelected ? 0.82 : 0.68,
+                  child: AnimatedContainer(
+                    duration: const Duration(milliseconds: 180),
+                    curve: Curves.easeOutCubic,
+                    decoration: BoxDecoration(
                       color: bgColor,
-                      boxShape: NeumorphicBoxShape.roundRect(
-                        BorderRadius.circular(22),
-                      ),
+                      borderRadius: BorderRadius.circular(22),
+                      boxShadow: isSelected
+                          ? [
+                              BoxShadow(
+                                color: isDark
+                                    ? Colors.black.withValues(alpha: 0.45)
+                                    : Colors.black.withValues(alpha: 0.12),
+                                offset: const Offset(-2, -2),
+                                blurRadius: 6,
+                              ),
+                              BoxShadow(
+                                color: isDark
+                                    ? Colors.white.withValues(alpha: 0.05)
+                                    : Colors.white.withValues(alpha: 0.8),
+                                offset: const Offset(2, 2),
+                                blurRadius: 6,
+                              ),
+                            ]
+                          : [
+                              BoxShadow(
+                                color: isDark
+                                    ? Colors.black.withValues(alpha: 0.25)
+                                    : Colors.black.withValues(alpha: 0.06),
+                                offset: const Offset(2, 2),
+                                blurRadius: 4,
+                              ),
+                            ],
                     ),
-                    padding: EdgeInsets.zero,
-                    child: SizedBox(
-                      height: _bottomNavPillHeight,
-                      child: Column(
-                        mainAxisAlignment: MainAxisAlignment.center,
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          Neumorphic(
-                            style: NeumorphicStyle(
-                              depth: isSelected ? -2 : 2,
-                              intensity: 0.45,
-                              color: bgColor,
-                              boxShape: NeumorphicBoxShape.roundRect(
-                                BorderRadius.circular(14),
+                    child: Material(
+                      type: MaterialType.transparency,
+                      child: InkWell(
+                        borderRadius: BorderRadius.circular(22),
+                        onTap: () => _onTabSelected(index),
+                        child: SizedBox(
+                          height: _bottomNavPillHeight,
+                          child: Column(
+                            mainAxisAlignment: MainAxisAlignment.center,
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Container(
+                                padding: const EdgeInsets.all(7),
+                                decoration: BoxDecoration(
+                                  color: bgColor,
+                                  borderRadius: BorderRadius.circular(14),
+                                  boxShadow: isSelected
+                                      ? [
+                                          BoxShadow(
+                                            color: isDark
+                                                ? Colors.black
+                                                    .withValues(alpha: 0.4)
+                                                : Colors.black
+                                                    .withValues(alpha: 0.1),
+                                            offset: const Offset(-1, -1),
+                                            blurRadius: 3,
+                                          ),
+                                          BoxShadow(
+                                            color: isDark
+                                                ? Colors.white
+                                                    .withValues(alpha: 0.04)
+                                                : Colors.white
+                                                    .withValues(alpha: 0.7),
+                                            offset: const Offset(1, 1),
+                                            blurRadius: 3,
+                                          ),
+                                        ]
+                                      : null,
+                                ),
+                                child: AnimatedSwitcher(
+                                  duration: const Duration(milliseconds: 250),
+                                  child: Icon(
+                                    tab.icon,
+                                    key:
+                                        ValueKey('${tab.labelKey}-$isSelected'),
+                                    size: 20,
+                                    color: isSelected
+                                        ? _activeColor
+                                        : inactiveColor,
+                                  ),
+                                ),
                               ),
-                            ),
-                            padding: const EdgeInsets.all(7),
-                            child: AnimatedSwitcher(
-                              duration: const Duration(milliseconds: 250),
-                              child: Icon(
-                                tab.icon,
-                                key: ValueKey('${tab.labelKey}-$isSelected'),
-                                size: 20,
-                                color:
-                                    isSelected ? _activeColor : inactiveColor,
+                              const SizedBox(height: 6),
+                              AnimatedDefaultTextStyle(
+                                duration: const Duration(milliseconds: 250),
+                                style: TextStyle(
+                                  fontSize: textScale > 18 ? 10 : 12,
+                                  fontWeight: isSelected
+                                      ? FontWeight.w700
+                                      : FontWeight.w400,
+                                  color:
+                                      isSelected ? _activeColor : inactiveColor,
+                                ),
+                                child: Text(
+                                  label,
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                ),
                               ),
-                            ),
+                            ],
                           ),
-                          const SizedBox(height: 6),
-                          AnimatedDefaultTextStyle(
-                            duration: const Duration(milliseconds: 250),
-                            style: TextStyle(
-                              fontSize: textScale > 18 ? 10 : 12,
-                              fontWeight: isSelected
-                                  ? FontWeight.w700
-                                  : FontWeight.w400,
-                              color: isSelected ? _activeColor : inactiveColor,
-                            ),
-                            child: Text(
-                              label,
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                            ),
-                          ),
-                        ],
+                        ),
                       ),
                     ),
                   ),

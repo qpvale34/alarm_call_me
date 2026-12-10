@@ -234,6 +234,88 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.byType(NoteContentInfoBanner), findsOneWidget);
+
+    // Tapping info toggle hides empty onboarding banner, tapping again restores it
+    await tester.tap(find.byKey(const Key('active_notes_info_toggle_btn')));
+    await tester.pumpAndSettle();
+    expect(find.byType(NoteContentInfoBanner), findsNothing);
+
+    await tester.tap(find.byKey(const Key('active_notes_info_toggle_btn')));
+    await tester.pumpAndSettle();
+    expect(find.byType(NoteContentInfoBanner), findsOneWidget);
+  });
+
+  testWidgets(
+      'ActiveNotesView keeps toggle button when showHomeInfoBanner is true and persists hide on tap',
+      (tester) async {
+    SharedPreferences.setMockInitialValues(<String, Object>{});
+    final customization = VoiceCustomizationService();
+    customization.resetForTesting();
+    await customization.update(
+      customization.current.copyWith(showHomeInfoBanner: true),
+    );
+
+    final db = _FakeDb();
+    final now = DateTime.now();
+    db.store['n1'] = NoteModel(
+      id: 'n1',
+      title: 'Toplantı',
+      textContent: 'Sunum hazırla',
+      contactId: 'manager',
+      contactName: 'Müdür',
+      alarmTime: now.add(const Duration(hours: 2)),
+      alarmId: 101,
+      createdAt: now,
+      updatedAt: now,
+    );
+
+    final cubit = NoteCubit(
+      dbHelper: db,
+      alarmCoordinator: const AlarmCoordinator(),
+      widgetSyncHelper: _NoOpWidgetSync(),
+    );
+    addTearDown(cubit.close);
+    await cubit.loadNotes(showLoading: false);
+
+    await tester.pumpWidget(
+      _wrapWithApp(const ActiveNotesView(), cubit: cubit),
+    );
+    await tester.pumpAndSettle();
+
+    expect(
+        find.byKey(const Key('active_notes_info_toggle_btn')), findsOneWidget);
+    expect(find.byType(SloganWidget), findsOneWidget);
+    expect(find.byType(NoteContentInfoBanner), findsOneWidget);
+
+    await tester.tap(find.byKey(const Key('active_notes_info_toggle_btn')));
+    await tester.pumpAndSettle();
+
+    expect(find.byType(SloganWidget), findsNothing);
+    expect(find.byType(NoteContentInfoBanner), findsNothing);
+    expect(customization.current.showHomeInfoBanner, isFalse);
+  });
+
+  testWidgets(
+      'ActiveNotesView renders CircularProgressIndicator while NoteCubit is in NoteInitial before loadNotes',
+      (tester) async {
+    SharedPreferences.setMockInitialValues(<String, Object>{});
+    VoiceCustomizationService().resetForTesting();
+
+    final db = _FakeDb();
+    final cubit = NoteCubit(
+      dbHelper: db,
+      alarmCoordinator: const AlarmCoordinator(),
+      widgetSyncHelper: _NoOpWidgetSync(),
+    );
+    addTearDown(cubit.close);
+
+    await tester.pumpWidget(
+      _wrapWithApp(const ActiveNotesView(), cubit: cubit),
+    );
+    await tester.pump();
+
+    expect(find.byType(CircularProgressIndicator), findsOneWidget);
+    expect(find.byType(NoteContentInfoBanner), findsNothing);
   });
 
   testWidgets(

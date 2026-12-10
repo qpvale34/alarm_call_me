@@ -6,7 +6,7 @@ import 'package:clock_analog/utils/repeat_utils.dart';
 import 'package:clock_analog/view/note_view/note_list_content.dart';
 import 'package:clock_analog/view_model/bloc/note_bloc/note_cubit.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
-import 'package:flutter_neumorphic_plus/flutter_neumorphic.dart';
+import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 
 class SearchNotesView extends StatefulWidget {
@@ -30,6 +30,20 @@ class _SearchNotesViewState extends State<SearchNotesView> {
   String? _cachedQuery;
   List<NoteModel>? _cachedFilteredNotes;
   final Map<String, String> _searchableTextCache = <String, String>{};
+
+  static DateFormat _makeDateFormat(String pattern) {
+    try {
+      return DateFormat(pattern, 'tr_TR');
+    } catch (_) {
+      return DateFormat(pattern);
+    }
+  }
+
+  static final DateFormat _dfShort = _makeDateFormat('d MMM, HH:mm');
+  static final DateFormat _dfLong = _makeDateFormat('d MMMM, HH:mm');
+  static final DateFormat _dfNumericDot = _makeDateFormat('dd.MM.yyyy HH:mm');
+  static final DateFormat _dfNumericSlash = _makeDateFormat('dd/MM/yyyy HH:mm');
+  static final DateFormat _dfTimeOnly = _makeDateFormat('HH:mm');
 
   static const List<String> _weekdayNamesTr = <String>[
     'pazartesi',
@@ -116,41 +130,54 @@ class _SearchNotesViewState extends State<SearchNotesView> {
                   top: 24,
                   bottom: 8,
                 ),
-                child: Neumorphic(
-                  style: NeumorphicStyle(
-                    depth: -4,
-                    intensity: 0.6,
+                child: DecoratedBox(
+                  decoration: BoxDecoration(
                     color: Theme.of(context).scaffoldBackgroundColor,
-                    boxShape: NeumorphicBoxShape.roundRect(
-                      BorderRadius.circular(16),
+                    borderRadius: BorderRadius.circular(16),
+                    border: Border.all(
+                      color: Theme.of(context).brightness == Brightness.dark
+                          ? Colors.white.withValues(alpha: 0.08)
+                          : Colors.black.withValues(alpha: 0.06),
                     ),
+                    boxShadow: [
+                      BoxShadow(
+                        color: Theme.of(context).brightness == Brightness.dark
+                            ? Colors.black.withValues(alpha: 0.3)
+                            : Colors.black.withValues(alpha: 0.06),
+                        offset: const Offset(0, 2),
+                        blurRadius: 6,
+                      ),
+                    ],
                   ),
-                  padding: const EdgeInsets.symmetric(horizontal: 4),
-                  child: TextField(
-                    controller: _searchController,
-                    focusNode: _searchFocusNode,
-                    decoration: InputDecoration(
-                      hintText: trOrFallback(
-                        'note.searchHint',
-                        'Başlık, içerik veya kişi ara...',
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 4),
+                    child: TextField(
+                      controller: _searchController,
+                      focusNode: _searchFocusNode,
+                      decoration: InputDecoration(
+                        hintText: trOrFallback(
+                          'note.searchHint',
+                          'Başlık, içerik veya kişi ara...',
+                        ),
+                        hintStyle: TextStyle(color: Colors.grey.shade400),
+                        prefixIcon: const Icon(
+                          Icons.search,
+                          color: Colors.pinkAccent,
+                        ),
+                        suffixIcon: _searchQuery.isNotEmpty
+                            ? IconButton(
+                                icon: const Icon(
+                                  Icons.clear,
+                                  size: 20,
+                                  color: Colors.grey,
+                                ),
+                                onPressed: () => _searchController.clear(),
+                              )
+                            : null,
+                        border: InputBorder.none,
+                        contentPadding:
+                            const EdgeInsets.symmetric(vertical: 14),
                       ),
-                      hintStyle: TextStyle(color: Colors.grey.shade400),
-                      prefixIcon: const Icon(
-                        Icons.search,
-                        color: Colors.pinkAccent,
-                      ),
-                      suffixIcon: _searchQuery.isNotEmpty
-                          ? IconButton(
-                              icon: const Icon(
-                                Icons.clear,
-                                size: 20,
-                                color: Colors.grey,
-                              ),
-                              onPressed: () => _searchController.clear(),
-                            )
-                          : null,
-                      border: InputBorder.none,
-                      contentPadding: const EdgeInsets.symmetric(vertical: 14),
                     ),
                   ),
                 ),
@@ -224,11 +251,11 @@ class _SearchNotesViewState extends State<SearchNotesView> {
       note.title,
       note.contactName,
       note.textContent ?? '',
-      DateFormat('d MMM, HH:mm', 'tr_TR').format(displayTime),
-      DateFormat('d MMMM, HH:mm', 'tr_TR').format(displayTime),
-      DateFormat('dd.MM.yyyy HH:mm', 'tr_TR').format(displayTime),
-      DateFormat('dd/MM/yyyy HH:mm', 'tr_TR').format(displayTime),
-      DateFormat('HH:mm', 'tr_TR').format(displayTime),
+      _dfShort.format(displayTime),
+      _dfLong.format(displayTime),
+      _dfNumericDot.format(displayTime),
+      _dfNumericSlash.format(displayTime),
+      _dfTimeOnly.format(displayTime),
     ];
 
     if (note.isRepeating) {

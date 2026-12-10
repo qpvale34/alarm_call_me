@@ -240,7 +240,9 @@ class _NoteListContentState extends State<NoteListContent> {
   Widget _buildNotes(bool grid) => LayoutBuilder(
         builder: (context, constraints) {
           final theme = Theme.of(context);
-          final surfaceColor = theme.colorScheme.surface;
+          final colorScheme = theme.colorScheme;
+          final textTheme = theme.textTheme;
+          final surfaceColor = colorScheme.surface;
           final isDark = theme.brightness == Brightness.dark;
           final screenWidth = MediaQuery.sizeOf(context).width;
           final dpr = MediaQuery.devicePixelRatioOf(context);
@@ -250,6 +252,8 @@ class _NoteListContentState extends State<NoteListContent> {
               notes[index],
               compact: grid,
               surfaceColor: surfaceColor,
+              colorScheme: colorScheme,
+              textTheme: textTheme,
               isDark: isDark,
               screenWidth: screenWidth,
               dpr: dpr,
@@ -297,50 +301,53 @@ class _NoteListContentState extends State<NoteListContent> {
   Widget _buildEmptyState(BuildContext context) {
     final surfaceColor = Theme.of(context).colorScheme.surface;
     return Center(
-      child: Neumorphic(
-        key: ValueKey('empty-note-surface-$surfaceColor'),
-        style: NeumorphicStyle(
-          depth: -4,
-          intensity: 0.6,
-          color: surfaceColor,
-          boxShape: NeumorphicBoxShape.roundRect(BorderRadius.circular(20)),
-        ),
-        padding: const EdgeInsets.all(32),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Icon(
-              isActiveTab
-                  ? Icons.notifications_active
-                  : Icons.notifications_off,
-              size: 60,
-              color: Colors.pinkAccent.withValues(alpha: 0.5),
-            ),
-            const SizedBox(height: 16),
-            Text(
-              widget.emptyMessage,
-              style: TextStyle(
-                fontSize: 18,
-                fontWeight: FontWeight.w600,
-                color: Theme.of(context)
-                    .colorScheme
-                    .onSurface
-                    .withValues(alpha: 0.8),
+      child: SingleChildScrollView(
+        padding: const EdgeInsets.symmetric(vertical: 8),
+        child: Neumorphic(
+          key: ValueKey('empty-note-surface-$surfaceColor'),
+          style: NeumorphicStyle(
+            depth: -4,
+            intensity: 0.6,
+            color: surfaceColor,
+            boxShape: NeumorphicBoxShape.roundRect(BorderRadius.circular(20)),
+          ),
+          padding: const EdgeInsets.all(32),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Icon(
+                isActiveTab
+                    ? Icons.notifications_active
+                    : Icons.notifications_off,
+                size: 60,
+                color: Colors.pinkAccent.withValues(alpha: 0.5),
               ),
-            ),
-            const SizedBox(height: 8),
-            Text(
-              widget.emptyDescription,
-              style: TextStyle(
-                fontSize: 13,
-                color: Theme.of(context)
-                    .colorScheme
-                    .onSurface
-                    .withValues(alpha: 0.6),
+              const SizedBox(height: 16),
+              Text(
+                widget.emptyMessage,
+                style: TextStyle(
+                  fontSize: 18,
+                  fontWeight: FontWeight.w600,
+                  color: Theme.of(context)
+                      .colorScheme
+                      .onSurface
+                      .withValues(alpha: 0.8),
+                ),
               ),
-              textAlign: TextAlign.center,
-            ),
-          ],
+              const SizedBox(height: 8),
+              Text(
+                widget.emptyDescription,
+                style: TextStyle(
+                  fontSize: 13,
+                  color: Theme.of(context)
+                      .colorScheme
+                      .onSurface
+                      .withValues(alpha: 0.6),
+                ),
+                textAlign: TextAlign.center,
+              ),
+            ],
+          ),
         ),
       ),
     );
@@ -351,6 +358,8 @@ class _NoteListContentState extends State<NoteListContent> {
     NoteModel note, {
     bool compact = false,
     required Color surfaceColor,
+    required ColorScheme colorScheme,
+    required TextTheme textTheme,
     required bool isDark,
     required double screenWidth,
     required double dpr,
@@ -360,6 +369,8 @@ class _NoteListContentState extends State<NoteListContent> {
       note,
       compact: compact,
       surfaceColor: surfaceColor,
+      colorScheme: colorScheme,
+      textTheme: textTheme,
       isDark: isDark,
       screenWidth: screenWidth,
       dpr: dpr,
@@ -399,6 +410,8 @@ class _NoteListContentState extends State<NoteListContent> {
     NoteModel note, {
     bool compact = false,
     required Color surfaceColor,
+    required ColorScheme colorScheme,
+    required TextTheme textTheme,
     required bool isDark,
     required double screenWidth,
     required double dpr,
@@ -437,10 +450,10 @@ class _NoteListContentState extends State<NoteListContent> {
               );
 
     final titleColor = isPast
-        ? Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.45)
+        ? colorScheme.onSurface.withValues(alpha: 0.45)
         : (hasCustomColor
             ? (isDark ? resolvedPalette.darkText : resolvedPalette.lightText)
-            : Theme.of(context).colorScheme.onSurface);
+            : colorScheme.onSurface);
 
     final showSubtitleContact = note.contactName.trim().isNotEmpty &&
         note.contactName.trim().toLowerCase() !=
@@ -450,7 +463,7 @@ class _NoteListContentState extends State<NoteListContent> {
     final preview = content == null || content.trim().isEmpty
         ? null
         : Padding(
-            padding: const EdgeInsets.only(top: 12),
+            padding: EdgeInsets.only(top: compact ? 6 : 12),
             child: InteractiveNoteContent(
               content: content,
               isDarkSurface: isDark,
@@ -458,6 +471,8 @@ class _NoteListContentState extends State<NoteListContent> {
               colorPalette: resolvedPalette,
               collapsedMaxBlocks: compact ? 2 : 6,
               collapsedMaxLinesPerBlock: compact ? 2 : 5,
+              showActionBar: !compact,
+              showAddTask: !compact,
               fontSize: 14,
               onContentChanged: (updated) {
                 context.read<NoteCubit?>()?.updateNoteTextContent(
@@ -608,7 +623,7 @@ class _NoteListContentState extends State<NoteListContent> {
                     if (!note.isEnabled)
                       Text(
                         'note.disabled'.tr(),
-                        style: Theme.of(context).textTheme.bodySmall,
+                        style: textTheme.bodySmall,
                       ),
                     const SizedBox(height: 10),
 
@@ -662,21 +677,19 @@ class _NoteListContentState extends State<NoteListContent> {
                                   style: TextStyle(
                                     fontSize: 13,
                                     fontWeight: FontWeight.w600,
-                                    color: Theme.of(context)
-                                        .textTheme
-                                        .bodyMedium
-                                        ?.color
+                                    color: textTheme.bodyMedium?.color
                                         ?.withValues(alpha: 0.72),
                                   ),
                                 ),
                                 const SizedBox(height: 4),
                               ],
                               if (compact)
-                                Text(_formatAlarmTime(context, displayTime),
-                                    maxLines: 2,
-                                    overflow: TextOverflow.ellipsis,
-                                    style:
-                                        Theme.of(context).textTheme.bodySmall)
+                                Text(
+                                  _formatAlarmTime(context, displayTime),
+                                  maxLines: 2,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: textTheme.bodySmall,
+                                )
                               else
                                 Wrap(
                                   crossAxisAlignment: WrapCrossAlignment.center,
@@ -838,15 +851,104 @@ class _NoteListContentState extends State<NoteListContent> {
                         child: preview == null
                             ? const SizedBox.shrink()
                             : ClipRect(
-                                child: SingleChildScrollView(
-                                  primary: false,
-                                  physics: const NeverScrollableScrollPhysics(),
+                                child: OverflowBox(
+                                  alignment: Alignment.topCenter,
+                                  minHeight: 0,
+                                  maxHeight: double.infinity,
                                   child: preview,
                                 ),
                               ),
                       )
                     else if (preview != null)
                       preview,
+                    if (compact)
+                      Padding(
+                        padding: EdgeInsets.only(top: compact ? 6 : 10),
+                        child: Row(
+                          children: [
+                            Flexible(
+                              child: InkWell(
+                                key: Key('grid_note_show_more_${note.id}'),
+                                borderRadius: BorderRadius.circular(8),
+                                onTap: () => _showGridNoteDetailsSheet(
+                                  context,
+                                  note,
+                                  resolvedPalette,
+                                  isDark,
+                                ),
+                                child: Padding(
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 2,
+                                    vertical: 2,
+                                  ),
+                                  child: Row(
+                                    mainAxisSize: MainAxisSize.min,
+                                    children: [
+                                      Icon(
+                                        Icons.expand_more_rounded,
+                                        size: 15,
+                                        color: paletteAccent,
+                                      ),
+                                      const SizedBox(width: 2),
+                                      Flexible(
+                                        child: Text(
+                                          trOrFallback(
+                                            'noteInteractive.showMore',
+                                            'Devamını gör',
+                                          ),
+                                          maxLines: 1,
+                                          overflow: TextOverflow.ellipsis,
+                                          style: TextStyle(
+                                            fontSize: 11,
+                                            fontWeight: FontWeight.w700,
+                                            color: paletteAccent,
+                                          ),
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                              ),
+                            ),
+                            const SizedBox(width: 6),
+                            InkWell(
+                              key: Key('grid_note_copy_${note.id}'),
+                              borderRadius: BorderRadius.circular(8),
+                              onTap: () => _copyGridNoteContent(context, note),
+                              child: Padding(
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 2,
+                                  vertical: 2,
+                                ),
+                                child: Row(
+                                  mainAxisSize: MainAxisSize.min,
+                                  children: [
+                                    Icon(
+                                      Icons.copy_rounded,
+                                      size: 13,
+                                      color: colorScheme.onSurface
+                                          .withValues(alpha: 0.72),
+                                    ),
+                                    const SizedBox(width: 3),
+                                    Text(
+                                      trOrFallback(
+                                        'noteInteractive.copy',
+                                        'Kopyala',
+                                      ),
+                                      style: TextStyle(
+                                        fontSize: 11,
+                                        fontWeight: FontWeight.w600,
+                                        color: colorScheme.onSurface
+                                            .withValues(alpha: 0.72),
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
                     if (compact)
                       SingleChildScrollView(
                         scrollDirection: Axis.horizontal,
@@ -862,6 +964,146 @@ class _NoteListContentState extends State<NoteListContent> {
           ),
         ),
       ),
+    );
+  }
+
+  Future<void> _copyGridNoteContent(
+    BuildContext context,
+    NoteModel note,
+  ) async {
+    final textToCopy = (note.textContent?.trim().isNotEmpty ?? false)
+        ? note.textContent!.trim()
+        : note.title.trim();
+    if (textToCopy.isEmpty) return;
+    HapticFeedback.selectionClick();
+    await Clipboard.setData(ClipboardData(text: textToCopy));
+    if (!context.mounted) return;
+    ScaffoldMessenger.maybeOf(context)?.showSnackBar(
+      SnackBar(
+        content: Text(
+          trOrFallback('noteInteractive.copied', 'Not içeriği kopyalandı'),
+        ),
+        duration: const Duration(seconds: 2),
+      ),
+    );
+  }
+
+  Future<void> _showGridNoteDetailsSheet(
+    BuildContext context,
+    NoteModel note,
+    NoteTextColorPalette resolvedPalette,
+    bool isDark,
+  ) async {
+    HapticFeedback.selectionClick();
+    final parentContext = context;
+    final cubit = parentContext.read<NoteCubit?>();
+    final hasContent = note.textContent?.trim().isNotEmpty ?? false;
+    final subtitleParts = <String>[
+      if (note.contactName.trim().isNotEmpty) note.contactName.trim(),
+      _formatAlarmTime(parentContext, note.nextAlarmTime ?? note.alarmTime),
+    ];
+    await showModalBottomSheet<void>(
+      context: parentContext,
+      isScrollControlled: true,
+      backgroundColor: Theme.of(parentContext).colorScheme.surface,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+      ),
+      builder: (sheetCtx) {
+        final theme = Theme.of(sheetCtx);
+        final sheetPaletteAccent =
+            isDark ? resolvedPalette.darkAccent : resolvedPalette.lightAccent;
+        final maxSheetHeight = MediaQuery.sizeOf(sheetCtx).height * 0.82;
+        return SafeArea(
+          child: ConstrainedBox(
+            constraints: BoxConstraints(maxHeight: maxSheetHeight),
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(20, 16, 20, 20),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    note.title,
+                    style: theme.textTheme.titleMedium?.copyWith(
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                  if (subtitleParts.isNotEmpty) ...[
+                    const SizedBox(height: 4),
+                    Text(
+                      subtitleParts.join(' • '),
+                      style: theme.textTheme.bodySmall?.copyWith(
+                        color:
+                            theme.colorScheme.onSurface.withValues(alpha: 0.7),
+                      ),
+                    ),
+                  ],
+                  const SizedBox(height: 12),
+                  Flexible(
+                    child: SingleChildScrollView(
+                      child: hasContent
+                          ? InteractiveNoteContent(
+                              content: note.textContent!,
+                              isDarkSurface: isDark,
+                              colorPalette: resolvedPalette,
+                              initiallyExpanded: true,
+                              showActionBar: false,
+                              showAddTask: false,
+                              onContentChanged: cubit == null
+                                  ? null
+                                  : (updated) => cubit.updateNoteTextContent(
+                                        note.id,
+                                        updated,
+                                      ),
+                            )
+                          : Text(
+                              note.title.trim().isNotEmpty
+                                  ? note.title.trim()
+                                  : note.contactName.trim(),
+                              style: theme.textTheme.bodyMedium,
+                            ),
+                    ),
+                  ),
+                  const SizedBox(height: 14),
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.end,
+                    children: [
+                      TextButton.icon(
+                        onPressed: () => _copyGridNoteContent(sheetCtx, note),
+                        icon: const Icon(Icons.copy_rounded, size: 18),
+                        label: Text(
+                          trOrFallback('noteInteractive.copy', 'Kopyala'),
+                        ),
+                      ),
+                      const SizedBox(width: 8),
+                      FilledButton.icon(
+                        style: FilledButton.styleFrom(
+                          backgroundColor: sheetPaletteAccent,
+                        ),
+                        onPressed: () {
+                          Navigator.pop(sheetCtx);
+                          Navigator.push(
+                            parentContext,
+                            MaterialPageRoute(
+                              builder: (_) =>
+                                  NoteEditorView(existingNote: note),
+                            ),
+                          );
+                        },
+                        icon: const Icon(Icons.edit_rounded, size: 18),
+                        label: Text(
+                          trOrFallback('note.edit', 'Düzenle'),
+                        ),
+                      ),
+                    ],
+                  ),
+                ],
+              ),
+            ),
+          ),
+        );
+      },
     );
   }
 

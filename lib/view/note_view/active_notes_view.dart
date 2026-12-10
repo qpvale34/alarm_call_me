@@ -1,12 +1,14 @@
+import 'dart:async';
+
 import 'package:clock_analog/services/voice_customization_service.dart';
 import 'package:clock_analog/utils/localization_utils.dart';
 import 'package:clock_analog/view/common_widget/note_content_info_banner.dart';
 import 'package:clock_analog/view/common_widget/slogan_widget.dart';
 import 'package:clock_analog/view/note_view/note_list_content.dart';
 import 'package:clock_analog/view_model/bloc/note_bloc/note_cubit.dart';
+import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
-import 'package:flutter_neumorphic_plus/flutter_neumorphic.dart';
 
 class ActiveNotesView extends StatefulWidget {
   const ActiveNotesView({super.key});
@@ -19,6 +21,7 @@ class _ActiveNotesViewState extends State<ActiveNotesView> {
   final _customization = VoiceCustomizationService();
   bool _manualInfoExpanded = false;
   late bool _alwaysShowInfo;
+  bool _dismissedEmptyOnboarding = false;
 
   @override
   void initState() {
@@ -40,6 +43,36 @@ class _ActiveNotesViewState extends State<ActiveNotesView> {
     }
   }
 
+  void _hideInfoBanner({required bool hasNotes}) {
+    final shouldPersistAlwaysOff = _alwaysShowInfo;
+    setState(() {
+      _manualInfoExpanded = false;
+      _alwaysShowInfo = false;
+      if (!hasNotes) {
+        _dismissedEmptyOnboarding = true;
+      }
+    });
+    if (shouldPersistAlwaysOff) {
+      unawaited(
+        _customization.update(
+          _customization.current.copyWith(showHomeInfoBanner: false),
+        ),
+      );
+    }
+  }
+
+  void _toggleInfoBanner(
+      {required bool hasNotes, required bool isInfoVisible}) {
+    if (isInfoVisible) {
+      _hideInfoBanner(hasNotes: hasNotes);
+      return;
+    }
+    setState(() {
+      _manualInfoExpanded = true;
+      _dismissedEmptyOnboarding = false;
+    });
+  }
+
   @override
   Widget build(BuildContext context) {
     return BlocBuilder<NoteCubit, NoteState>(
@@ -53,15 +86,19 @@ class _ActiveNotesViewState extends State<ActiveNotesView> {
         return current is NoteLoading || current is NoteInitial;
       },
       builder: (context, state) {
-        if (state is NoteLoading) {
+        final cubit = context.read<NoteCubit>();
+        if (state is NoteLoading ||
+            (state is NoteInitial && !cubit.hasLoadedNotes)) {
           return const Center(child: CircularProgressIndicator());
         }
 
-        final activeNotes = context.read<NoteCubit>().activeNotes;
+        final activeNotes = cubit.activeNotes;
 
         final hasNotes = activeNotes.isNotEmpty;
         final showExpandedInfo = _manualInfoExpanded || _alwaysShowInfo;
-        final showEmptyOnboarding = !hasNotes && !showExpandedInfo;
+        final showEmptyOnboarding =
+            !hasNotes && !showExpandedInfo && !_dismissedEmptyOnboarding;
+        final isInfoVisible = showExpandedInfo || showEmptyOnboarding;
 
         return SafeArea(
           child: Column(
@@ -69,8 +106,11 @@ class _ActiveNotesViewState extends State<ActiveNotesView> {
               _buildCompactHeader(
                 context,
                 activeCount: activeNotes.length,
-                isExpanded: showExpandedInfo,
-                alwaysOn: _alwaysShowInfo,
+                isExpanded: isInfoVisible,
+                onToggleInfo: () => _toggleInfoBanner(
+                  hasNotes: hasNotes,
+                  isInfoVisible: isInfoVisible,
+                ),
               ),
               AnimatedSize(
                 duration: const Duration(milliseconds: 220),
@@ -92,10 +132,9 @@ class _ActiveNotesViewState extends State<ActiveNotesView> {
                                 'note.infoBannerTitle',
                                 'Notlarına ekleyebileceklerin:',
                               ),
-                              showDismiss: !_alwaysShowInfo,
-                              onDismiss: () {
-                                setState(() => _manualInfoExpanded = false);
-                              },
+                              showDismiss: true,
+                              onDismiss: () =>
+                                  _hideInfoBanner(hasNotes: hasNotes),
                             ),
                           ),
                         ],
@@ -113,7 +152,9 @@ class _ActiveNotesViewState extends State<ActiveNotesView> {
                                 'note.infoBannerTitle',
                                 'Notlarına ekleyebileceklerin:',
                               ),
-                              showDismiss: false,
+                              showDismiss: true,
+                              onDismiss: () =>
+                                  _hideInfoBanner(hasNotes: hasNotes),
                             ),
                           )
                         : const SizedBox.shrink(),
@@ -143,9 +184,11 @@ class _ActiveNotesViewState extends State<ActiveNotesView> {
     BuildContext context, {
     required int activeCount,
     required bool isExpanded,
-    required bool alwaysOn,
+    required VoidCallback onToggleInfo,
   }) {
-    final bgColor = Theme.of(context).scaffoldBackgroundColor;
+    final theme = Theme.of(context);
+    final bgColor = theme.scaffoldBackgroundColor;
+    final isDark = theme.brightness == Brightness.dark;
     final countLabel = trOrFallback(
       'homeHeader.activeCount',
       '{count} aktif',
@@ -208,36 +251,58 @@ class _ActiveNotesViewState extends State<ActiveNotesView> {
               ],
             ),
           ),
-          if (!alwaysOn)
-            Tooltip(
-              message: trOrFallback(
-                'homeHeader.infoTooltip',
-                'Bilgilendirmeyi göster / gizle',
-              ),
-              child: NeumorphicButton(
-                key: const Key('active_notes_info_toggle_btn'),
-                onPressed: () {
-                  if (VoiceCustomizationService().current.hapticsEnabled) {
-                    HapticFeedback.selectionClick();
-                  }
-                  setState(() => _manualInfoExpanded = !_manualInfoExpanded);
-                },
-                style: NeumorphicStyle(
-                  depth: isExpanded ? -2 : 2,
-                  intensity: 0.55,
-                  color: bgColor,
-                  boxShape: const NeumorphicBoxShape.circle(),
+          Tooltip(
+            message: trOrFallback(
+              'homeHeader.infoTooltip',
+              'Bilgilendirmeyi göster / gizle',
+            ),
+            child: DecoratedBox(
+              decoration: BoxDecoration(
+                shape: BoxShape.circle,
+                color: bgColor,
+                border: Border.all(
+                  color: (isDark ? Colors.white : Colors.black)
+                      .withValues(alpha: 0.08),
                 ),
-                padding: const EdgeInsets.all(8),
-                child: Icon(
-                  isExpanded
-                      ? Icons.keyboard_arrow_up_rounded
-                      : Icons.info_outline_rounded,
-                  size: 19,
-                  color: isExpanded ? Colors.pinkAccent : Colors.grey.shade700,
+                boxShadow: [
+                  BoxShadow(
+                    color: Colors.black.withValues(alpha: isDark ? 0.35 : 0.08),
+                    offset: const Offset(2, 2),
+                    blurRadius: 4,
+                  ),
+                  BoxShadow(
+                    color: Colors.white.withValues(alpha: isDark ? 0.05 : 0.7),
+                    offset: const Offset(-2, -2),
+                    blurRadius: 4,
+                  ),
+                ],
+              ),
+              child: Material(
+                type: MaterialType.transparency,
+                child: InkWell(
+                  key: const Key('active_notes_info_toggle_btn'),
+                  customBorder: const CircleBorder(),
+                  onTap: () {
+                    if (VoiceCustomizationService().current.hapticsEnabled) {
+                      HapticFeedback.selectionClick();
+                    }
+                    onToggleInfo();
+                  },
+                  child: Padding(
+                    padding: const EdgeInsets.all(8),
+                    child: Icon(
+                      isExpanded
+                          ? Icons.keyboard_arrow_up_rounded
+                          : Icons.info_outline_rounded,
+                      size: 19,
+                      color:
+                          isExpanded ? Colors.pinkAccent : Colors.grey.shade700,
+                    ),
+                  ),
                 ),
               ),
             ),
+          ),
         ],
       ),
     );

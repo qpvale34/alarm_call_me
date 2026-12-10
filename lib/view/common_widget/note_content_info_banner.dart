@@ -1,6 +1,20 @@
 import 'package:clock_analog/utils/localization_utils.dart';
 import 'package:flutter_neumorphic_plus/flutter_neumorphic.dart';
 
+class _FeatureSpec {
+  final IconData icon;
+  final String translationKey;
+  final String fallbackLabel;
+  final Color color;
+
+  const _FeatureSpec({
+    required this.icon,
+    required this.translationKey,
+    required this.fallbackLabel,
+    required this.color,
+  });
+}
+
 /// Reusable informational banner showing available note content types
 class NoteContentInfoBanner extends StatelessWidget {
   final String? title;
@@ -14,142 +28,181 @@ class NoteContentInfoBanner extends StatelessWidget {
     this.onDismiss,
   });
 
+  static const List<_FeatureSpec> _featureSpecs = [
+    _FeatureSpec(
+      icon: Icons.edit_note,
+      translationKey: 'note.infoFeatureText',
+      fallbackLabel: 'Metin',
+      color: Colors.blue,
+    ),
+    _FeatureSpec(
+      icon: Icons.image_outlined,
+      translationKey: 'note.infoFeaturePhoto',
+      fallbackLabel: 'Fotoğraf',
+      color: Colors.green,
+    ),
+    _FeatureSpec(
+      icon: Icons.videocam_outlined,
+      translationKey: 'note.infoFeatureVideo',
+      fallbackLabel: 'Video',
+      color: Colors.purple,
+    ),
+    _FeatureSpec(
+      icon: Icons.mic_outlined,
+      translationKey: 'note.infoFeatureVoice',
+      fallbackLabel: 'Ses kaydı',
+      color: Colors.orange,
+    ),
+    _FeatureSpec(
+      icon: Icons.music_note_outlined,
+      translationKey: 'note.infoFeatureAudio',
+      fallbackLabel: 'Ses dosyası',
+      color: Colors.pink,
+    ),
+    _FeatureSpec(
+      icon: Icons.link_outlined,
+      translationKey: 'note.infoFeatureLink',
+      fallbackLabel: 'Link ve YouTube',
+      color: Colors.indigo,
+    ),
+    _FeatureSpec(
+      icon: Icons.notifications_active_outlined,
+      translationKey: 'note.ringtone',
+      fallbackLabel: 'Zil Sesi',
+      color: Colors.red,
+    ),
+  ];
+
   @override
   Widget build(BuildContext context) {
     final resolvedTitle = title ??
         trOrFallback('note.infoBannerTitle', 'Notlarına ekleyebileceklerin:');
-    final contentTypes = [
-      {
-        'icon': Icons.edit_note,
-        'label': trOrFallback('note.infoFeatureText', 'Metin'),
-        'color': Colors.blue,
-      },
-      {
-        'icon': Icons.image_outlined,
-        'label': trOrFallback('note.infoFeaturePhoto', 'Fotoğraf'),
-        'color': Colors.green,
-      },
-      {
-        'icon': Icons.videocam_outlined,
-        'label': trOrFallback('note.infoFeatureVideo', 'Video'),
-        'color': Colors.purple,
-      },
-      {
-        'icon': Icons.mic_outlined,
-        'label': trOrFallback('note.infoFeatureVoice', 'Ses kaydı'),
-        'color': Colors.orange,
-      },
-      {
-        'icon': Icons.music_note_outlined,
-        'label': trOrFallback('note.infoFeatureAudio', 'Ses dosyası'),
-        'color': Colors.pink,
-      },
-      {
-        'icon': Icons.link_outlined,
-        'label': trOrFallback('note.infoFeatureLink', 'Link ve YouTube'),
-        'color': Colors.indigo,
-      },
-      {
-        'icon': Icons.notifications_active_outlined,
-        'label': trOrFallback('note.ringtone', 'Zil Sesi'),
-        'color': Colors.red,
-      },
-    ];
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final scaffoldBg = Theme.of(context).scaffoldBackgroundColor;
 
-    return Neumorphic(
-      style: NeumorphicStyle(
-        depth: 3,
-        intensity: 0.6,
-        color: Theme.of(context).scaffoldBackgroundColor,
-        boxShape: NeumorphicBoxShape.roundRect(BorderRadius.circular(16)),
-      ),
-      padding: const EdgeInsets.all(16),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            children: [
-              Container(
-                padding: const EdgeInsets.all(8),
-                decoration: BoxDecoration(
-                  gradient: const LinearGradient(
-                    colors: [Colors.pinkAccent, Colors.deepOrange],
-                  ),
-                  borderRadius: BorderRadius.circular(10),
-                ),
-                child: const Icon(
-                  Icons.lightbulb_outline,
-                  color: Colors.white,
-                  size: 20,
-                ),
-              ),
-              const SizedBox(width: 12),
-              Expanded(
-                child: Text(
-                  resolvedTitle,
-                  style: TextStyle(
-                    fontSize: 15,
-                    fontWeight: FontWeight.w600,
-                    color: Theme.of(context).textTheme.bodyLarge?.color,
-                  ),
-                ),
-              ),
-              if (showDismiss)
-                GestureDetector(
-                  onTap: onDismiss,
-                  child: Icon(
-                    Icons.close,
-                    size: 20,
-                    color: Theme.of(context)
-                        .colorScheme
-                        .onSurface
-                        .withValues(alpha: 0.5),
-                  ),
-                ),
-            ],
-          ),
-          const SizedBox(height: 16),
-          Wrap(
-            spacing: 8,
-            runSpacing: 8,
-            children: contentTypes.map((type) {
-              return Neumorphic(
-                style: NeumorphicStyle(
-                  depth: 2,
-                  intensity: 0.5,
-                  color: Theme.of(context).scaffoldBackgroundColor,
-                  boxShape:
-                      NeumorphicBoxShape.roundRect(BorderRadius.circular(12)),
-                ),
-                padding:
-                    const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Icon(
-                      type['icon'] as IconData,
-                      size: 16,
-                      color: type['color'] as Color,
-                    ),
-                    const SizedBox(width: 4),
-                    Text(
-                      type['label'] as String,
-                      style: TextStyle(
-                        fontSize: 12,
-                        fontWeight: FontWeight.w500,
-                        color: Theme.of(context)
-                            .textTheme
-                            .bodyMedium
-                            ?.color
-                            ?.withValues(alpha: 0.8),
-                      ),
-                    ),
-                  ],
-                ),
-              );
-            }).toList(),
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        color: scaffoldBg,
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(
+          color: isDark
+              ? Colors.white.withValues(alpha: 0.08)
+              : Colors.black.withValues(alpha: 0.06),
+        ),
+        boxShadow: [
+          BoxShadow(
+            color: isDark
+                ? Colors.black.withValues(alpha: 0.35)
+                : Colors.black.withValues(alpha: 0.08),
+            offset: const Offset(0, 3),
+            blurRadius: 8,
           ),
         ],
+      ),
+      child: Padding(
+        padding: const EdgeInsets.all(16),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                Container(
+                  padding: const EdgeInsets.all(8),
+                  decoration: BoxDecoration(
+                    gradient: const LinearGradient(
+                      colors: [Colors.pinkAccent, Colors.deepOrange],
+                    ),
+                    borderRadius: BorderRadius.circular(10),
+                  ),
+                  child: const Icon(
+                    Icons.lightbulb_outline,
+                    color: Colors.white,
+                    size: 20,
+                  ),
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Text(
+                    resolvedTitle,
+                    style: TextStyle(
+                      fontSize: 15,
+                      fontWeight: FontWeight.w600,
+                      color: Theme.of(context).textTheme.bodyLarge?.color,
+                    ),
+                  ),
+                ),
+                if (showDismiss)
+                  GestureDetector(
+                    onTap: onDismiss,
+                    child: Icon(
+                      Icons.close,
+                      size: 20,
+                      color: Theme.of(context)
+                          .colorScheme
+                          .onSurface
+                          .withValues(alpha: 0.5),
+                    ),
+                  ),
+              ],
+            ),
+            const SizedBox(height: 16),
+            Wrap(
+              spacing: 8,
+              runSpacing: 8,
+              children: _featureSpecs.map((spec) {
+                final label =
+                    trOrFallback(spec.translationKey, spec.fallbackLabel);
+                return DecoratedBox(
+                  decoration: BoxDecoration(
+                    color: scaffoldBg,
+                    borderRadius: BorderRadius.circular(12),
+                    border: Border.all(
+                      color: isDark
+                          ? Colors.white.withValues(alpha: 0.06)
+                          : Colors.black.withValues(alpha: 0.04),
+                    ),
+                    boxShadow: [
+                      BoxShadow(
+                        color: isDark
+                            ? Colors.black.withValues(alpha: 0.25)
+                            : Colors.black.withValues(alpha: 0.05),
+                        offset: const Offset(0, 2),
+                        blurRadius: 4,
+                      ),
+                    ],
+                  ),
+                  child: Padding(
+                    padding:
+                        const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Icon(
+                          spec.icon,
+                          size: 16,
+                          color: spec.color,
+                        ),
+                        const SizedBox(width: 4),
+                        Text(
+                          label,
+                          style: TextStyle(
+                            fontSize: 12,
+                            fontWeight: FontWeight.w500,
+                            color: Theme.of(context)
+                                .textTheme
+                                .bodyMedium
+                                ?.color
+                                ?.withValues(alpha: 0.9),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                );
+              }).toList(),
+            ),
+          ],
+        ),
       ),
     );
   }

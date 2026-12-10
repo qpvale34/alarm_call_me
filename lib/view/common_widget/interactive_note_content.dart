@@ -24,6 +24,7 @@ class InteractiveNoteContent extends StatefulWidget {
   final bool initiallyExpanded;
   final bool showContainer;
   final bool showActionBar;
+  final bool showAddTask;
   final double fontSize;
   final NoteTextColorPalette? colorPalette;
   final ValueChanged<String>? onContentChanged;
@@ -40,6 +41,7 @@ class InteractiveNoteContent extends StatefulWidget {
     this.initiallyExpanded = false,
     this.showContainer = true,
     this.showActionBar = true,
+    this.showAddTask = true,
     this.fontSize = 14.0,
     this.colorPalette,
     this.onContentChanged,
@@ -259,7 +261,9 @@ class _InteractiveNoteContentState extends State<InteractiveNoteContent> {
           _buildBlock(visibleBlocks[i]),
           if (i < visibleBlocks.length - 1) const SizedBox(height: 5),
         ],
-        if (_addingTask && widget.onContentChanged != null) ...[
+        if (widget.showAddTask &&
+            _addingTask &&
+            widget.onContentChanged != null) ...[
           const SizedBox(height: 8),
           _buildQuickTaskComposer(),
         ],
@@ -723,7 +727,9 @@ class _InteractiveNoteContentState extends State<InteractiveNoteContent> {
               ),
             ),
           ),
-        if (widget.onContentChanged != null && !_addingTask)
+        if (widget.showAddTask &&
+            widget.onContentChanged != null &&
+            !_addingTask)
           InkWell(
             key: const Key('interactive_note_add_task_btn'),
             onTap: () {

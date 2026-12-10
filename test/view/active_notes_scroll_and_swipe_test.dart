@@ -1,6 +1,7 @@
 import 'package:clock_analog/model/note_model.dart';
 import 'package:clock_analog/view/common_widget/interactive_note_content.dart';
 import 'package:clock_analog/view/note_view/note_list_content.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_neumorphic_plus/flutter_neumorphic.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -129,6 +130,121 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.byType(AlertDialog), findsNothing);
       expect(card0, findsOneWidget);
+      expect(tester.takeException(), isNull);
+    },
+  );
+
+  testWidgets(
+    'grid mode renders compact footer buttons for short, long, and empty notes without add-task overflow, while list mode keeps add-task',
+    (tester) async {
+      final mixedNotes = <NoteModel>[
+        NoteModel(
+          id: 'short-note',
+          title: 'Kısa Not',
+          textContent: 'Tek satır kısa içerik',
+          contactId: 'c1',
+          contactName: 'Kişi 1',
+          alarmTime: DateTime(2030, 1, 1),
+          alarmId: 201,
+        ),
+        NoteModel(
+          id: 'long-note',
+          title: 'Uzun Liste Notu',
+          textContent:
+              '[ ] Madde 1\n[ ] Madde 2\n[ ] Madde 3\n[ ] Madde 4\n[ ] Madde 5\nEk detay satırı burada',
+          contactId: 'c2',
+          contactName: 'Kişi 2',
+          alarmTime: DateTime(2030, 1, 2),
+          alarmId: 202,
+        ),
+        NoteModel(
+          id: 'empty-note',
+          title: 'İçeriksiz Başlık',
+          textContent: null,
+          contactId: 'c3',
+          contactName: 'Kişi 3',
+          alarmTime: DateTime(2030, 1, 3),
+          alarmId: 203,
+        ),
+      ];
+
+      await pumpList(tester, notes: mixedNotes, grid: true);
+
+      for (final note in mixedNotes) {
+        expect(
+          find.byKey(Key('grid_note_show_more_${note.id}')),
+          findsOneWidget,
+        );
+        expect(
+          find.byKey(Key('grid_note_copy_${note.id}')),
+          findsOneWidget,
+        );
+      }
+      expect(
+        find.byKey(const Key('interactive_note_add_task_btn')),
+        findsNothing,
+      );
+      expect(tester.takeException(), isNull);
+
+      await tester.pumpWidget(const SizedBox.shrink());
+      await pumpList(tester, notes: mixedNotes, grid: false);
+      expect(
+        find.byKey(const Key('interactive_note_add_task_btn')),
+        findsWidgets,
+      );
+      expect(tester.takeException(), isNull);
+    },
+  );
+
+  testWidgets(
+    'grid mode copy button copies content with SnackBar and show more opens full content bottom sheet',
+    (tester) async {
+      String? copiedText;
+      TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+          .setMockMethodCallHandler(SystemChannels.platform, (call) async {
+        if (call.method == 'Clipboard.setData') {
+          copiedText =
+              (call.arguments as Map<dynamic, dynamic>)['text'] as String?;
+        }
+        return null;
+      });
+      addTearDown(
+        () => TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+            .setMockMethodCallHandler(SystemChannels.platform, null),
+      );
+
+      final notes = <NoteModel>[
+        NoteModel(
+          id: 'long-note',
+          title: 'Alışveriş Listesi',
+          textContent:
+              '[ ] Madde 1\n[ ] Madde 2\n[ ] Madde 3\n[ ] Madde 4\nTam içerik satırı sonu',
+          contactId: 'c1',
+          contactName: 'Market',
+          alarmTime: DateTime(2030, 1, 1),
+          alarmId: 301,
+        ),
+      ];
+
+      await pumpList(tester, notes: notes, grid: true);
+
+      await tester.tap(find.byKey(const Key('grid_note_copy_long-note')));
+      await tester.pumpAndSettle();
+
+      expect(copiedText, contains('Tam içerik satırı sonu'));
+      expect(find.byType(SnackBar), findsOneWidget);
+
+      await tester.tap(find.byKey(const Key('grid_note_show_more_long-note')));
+      await tester.pumpAndSettle();
+
+      expect(find.byType(BottomSheet), findsOneWidget);
+      expect(
+        find.descendant(
+          of: find.byType(BottomSheet),
+          matching: find.textContaining('Tam içerik satırı sonu'),
+        ),
+        findsOneWidget,
+      );
       expect(tester.takeException(), isNull);
     },
   );
