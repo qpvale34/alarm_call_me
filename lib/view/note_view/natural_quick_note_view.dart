@@ -225,279 +225,286 @@ class _NaturalQuickNoteViewState extends State<_NaturalQuickNoteContent> {
             color: surface,
             boxShape: NeumorphicBoxShape.roundRect(BorderRadius.circular(26)),
           ),
-          padding: const EdgeInsets.fromLTRB(20, 12, 20, 14),
-          child: ListView(
-            shrinkWrap: true,
-            children: [
-              Row(
-                children: [
-                  Neumorphic(
-                    style: const NeumorphicStyle(
-                      depth: 3,
-                      boxShape: NeumorphicBoxShape.circle(),
+          padding: EdgeInsets.zero,
+          child: ClipRRect(
+            borderRadius: BorderRadius.circular(26),
+            child: ListView(
+              shrinkWrap: true,
+              padding: const EdgeInsets.fromLTRB(20, 14, 20, 18),
+              children: [
+                Row(
+                  children: [
+                    Neumorphic(
+                      style: const NeumorphicStyle(
+                        depth: 3,
+                        boxShape: NeumorphicBoxShape.circle(),
+                      ),
+                      padding: const EdgeInsets.all(9),
+                      child: Icon(Icons.auto_awesome_rounded, color: accent),
                     ),
-                    padding: const EdgeInsets.all(9),
-                    child: Icon(Icons.auto_awesome_rounded, color: accent),
-                  ),
-                  const SizedBox(width: 12),
-                  Expanded(
-                    child: Text(
-                      'quickNote.title'.tr(),
-                      style: Theme.of(context).textTheme.titleLarge,
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: Text(
+                        'quickNote.title'.tr(),
+                        style: Theme.of(context).textTheme.titleLarge,
+                      ),
                     ),
-                  ),
-                  const PremiumBadge(),
-                  const SizedBox(width: 4),
-                  IconButton(
-                    onPressed: () => Navigator.maybePop(context),
-                    tooltip:
-                        MaterialLocalizations.of(context).closeButtonTooltip,
-                    icon: const Icon(Icons.close_rounded),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 10),
-              Text(
-                'quickNote.hint'.tr(
-                  namedArgs: {
-                    'time': (_defaultTime ?? QuickNotePreferences.initialTime)
-                        .format(context),
-                  },
+                    const PremiumBadge(),
+                    const SizedBox(width: 4),
+                    IconButton(
+                      onPressed: () => Navigator.maybePop(context),
+                      tooltip:
+                          MaterialLocalizations.of(context).closeButtonTooltip,
+                      icon: const Icon(Icons.close_rounded),
+                    ),
+                  ],
                 ),
-                style: Theme.of(context).textTheme.titleMedium,
-              ),
-              const SizedBox(height: 12),
-              if (_imagePaths.isNotEmpty)
-                SizedBox(
-                  height: 76,
-                  child: ListView.separated(
-                    key: const Key('natural_quick_note_images'),
-                    scrollDirection: Axis.horizontal,
-                    itemCount: _imagePaths.length,
-                    separatorBuilder: (_, __) => const SizedBox(width: 8),
-                    itemBuilder: (_, index) => ClipRRect(
-                      borderRadius: BorderRadius.circular(12),
-                      child: Image.file(
-                        File(_imagePaths[index]),
-                        key: Key('natural_quick_note_image_$index'),
-                        width: 76,
-                        height: 76,
-                        cacheWidth:
-                            (76 * MediaQuery.devicePixelRatioOf(context))
-                                .ceil(),
-                        fit: BoxFit.cover,
-                        errorBuilder: (_, __, ___) => Container(
+                const SizedBox(height: 10),
+                Text(
+                  'quickNote.hint'.tr(
+                    namedArgs: {
+                      'time': (_defaultTime ?? QuickNotePreferences.initialTime)
+                          .format(context),
+                    },
+                  ),
+                  style: Theme.of(context).textTheme.titleMedium,
+                ),
+                const SizedBox(height: 12),
+                if (_imagePaths.isNotEmpty)
+                  SizedBox(
+                    height: 76,
+                    child: ListView.separated(
+                      key: const Key('natural_quick_note_images'),
+                      scrollDirection: Axis.horizontal,
+                      itemCount: _imagePaths.length,
+                      separatorBuilder: (_, __) => const SizedBox(width: 8),
+                      itemBuilder: (_, index) => ClipRRect(
+                        borderRadius: BorderRadius.circular(12),
+                        child: Image.file(
+                          File(_imagePaths[index]),
+                          key: Key('natural_quick_note_image_$index'),
                           width: 76,
                           height: 76,
-                          color: bg,
-                          alignment: Alignment.center,
-                          child:
-                              Icon(Icons.broken_image_outlined, color: accent),
+                          cacheWidth:
+                              (76 * MediaQuery.devicePixelRatioOf(context))
+                                  .ceil(),
+                          fit: BoxFit.cover,
+                          errorBuilder: (_, __, ___) => Container(
+                            width: 76,
+                            height: 76,
+                            color: bg,
+                            alignment: Alignment.center,
+                            child: Icon(Icons.broken_image_outlined,
+                                color: accent),
+                          ),
                         ),
                       ),
                     ),
                   ),
-                ),
-              Neumorphic(
-                style: NeumorphicStyle(
-                  depth: -4,
-                  intensity: 0.75,
-                  color: bg,
-                  boxShape: NeumorphicBoxShape.roundRect(
-                    BorderRadius.circular(18),
-                  ),
-                ),
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 14,
-                  vertical: 6,
-                ),
-                child: TextField(
-                  key: const Key('natural_quick_note_input'),
-                  controller: _textController,
-                  onChanged: (text) {
-                    _parseDebounce?.cancel();
-                    setState(() {
-                      _parsed = null;
-                      _parsedRaw = null;
-                      _effectiveAlarmTime = null;
-                    });
-                    _parseDebounce =
-                        Timer(const Duration(milliseconds: 250), () {
-                      if (!mounted) return;
-                      setState(() => _setParsed(text));
-                    });
-                  },
-                  autofocus: true,
-                  minLines: 4,
-                  maxLines: 7,
-                  decoration: InputDecoration(
-                    hintText: 'quickNote.inputHint'.tr(),
-                    border: InputBorder.none,
-                  ),
-                ),
-              ),
-              if (_parsed != null) ...[
-                const SizedBox(height: 12),
                 Neumorphic(
-                  key: const Key('natural_quick_note_preview'),
                   style: NeumorphicStyle(
-                    depth: 3,
-                    intensity: 0.65,
+                    depth: -4,
+                    intensity: 0.75,
                     color: bg,
                     boxShape: NeumorphicBoxShape.roundRect(
-                      BorderRadius.circular(16),
+                      BorderRadius.circular(18),
                     ),
                   ),
-                  padding:
-                      const EdgeInsets.symmetric(horizontal: 10, vertical: 9),
-                  child: Row(
-                    children: [
-                      Neumorphic(
-                        style: NeumorphicStyle(
-                          depth: -2,
-                          color: bg,
-                          boxShape: const NeumorphicBoxShape.circle(),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 14,
+                    vertical: 6,
+                  ),
+                  child: TextField(
+                    key: const Key('natural_quick_note_input'),
+                    controller: _textController,
+                    onChanged: (text) {
+                      _parseDebounce?.cancel();
+                      setState(() {
+                        _parsed = null;
+                        _parsedRaw = null;
+                        _effectiveAlarmTime = null;
+                      });
+                      _parseDebounce =
+                          Timer(const Duration(milliseconds: 250), () {
+                        if (!mounted) return;
+                        setState(() => _setParsed(text));
+                      });
+                    },
+                    autofocus: true,
+                    minLines: 4,
+                    maxLines: 7,
+                    decoration: InputDecoration(
+                      hintText: 'quickNote.inputHint'.tr(),
+                      border: InputBorder.none,
+                    ),
+                  ),
+                ),
+                if (_parsed != null) ...[
+                  const SizedBox(height: 12),
+                  Neumorphic(
+                    key: const Key('natural_quick_note_preview'),
+                    style: NeumorphicStyle(
+                      depth: 3,
+                      intensity: 0.65,
+                      color: bg,
+                      boxShape: NeumorphicBoxShape.roundRect(
+                        BorderRadius.circular(16),
+                      ),
+                    ),
+                    padding:
+                        const EdgeInsets.symmetric(horizontal: 10, vertical: 9),
+                    child: Row(
+                      children: [
+                        Neumorphic(
+                          style: NeumorphicStyle(
+                            depth: -2,
+                            color: bg,
+                            boxShape: const NeumorphicBoxShape.circle(),
+                          ),
+                          padding: const EdgeInsets.all(7),
+                          child: Icon(
+                            _parsed!.status == ParseStatus.review
+                                ? Icons.warning_amber_rounded
+                                : Icons.schedule_rounded,
+                            color: _parsed!.status == ParseStatus.review
+                                ? Colors.orange
+                                : accent,
+                          ),
                         ),
-                        padding: const EdgeInsets.all(7),
-                        child: Icon(
-                          _parsed!.status == ParseStatus.review
-                              ? Icons.warning_amber_rounded
-                              : Icons.schedule_rounded,
-                          color: _parsed!.status == ParseStatus.review
-                              ? Colors.orange
-                              : accent,
+                        const SizedBox(width: 8),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                _parsed!.status == ParseStatus.review
+                                    ? _reviewReason(_parsed!)
+                                    : 'quickNote.preview'.tr(),
+                                style: Theme.of(context).textTheme.titleSmall,
+                              ),
+                              const SizedBox(height: 3),
+                              Text(
+                                _parsed!.status == ParseStatus.review
+                                    ? 'quickNote.reviewHint'.tr()
+                                    : [
+                                        if (repeatPreview != null)
+                                          repeatPreview,
+                                        if (_parsed!.isDaily ||
+                                            (_parsed!.status ==
+                                                    ParseStatus.plain &&
+                                                _parsed!.repeatDays == null))
+                                          'quickNote.daily'.tr(),
+                                        if (_parsed!.assumedTime)
+                                          'quickNote.missingTime'.tr(),
+                                        if (_effectiveAlarmTime != null)
+                                          DateFormat.yMMMd(
+                                            Localizations.localeOf(context)
+                                                .toString(),
+                                          )
+                                              .add_Hm()
+                                              .format(_effectiveAlarmTime!),
+                                        if (_effectiveAlarmTime == null &&
+                                            !_parsed!.hasExplicitDate &&
+                                            !_parsed!.isDaily &&
+                                            _parsed!.repeatDays == null)
+                                          'quickNote.missingDate'.tr(),
+                                      ].join(' · '),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
+                const SizedBox(height: 16),
+                Neumorphic(
+                  style: actionStyle,
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 10,
+                    vertical: 2,
+                  ),
+                  child: NoteDeliverySwitch(
+                    key: const Key('natural_quick_note_delivery'),
+                    mode: _delivery,
+                    compact: true,
+                    onChanged: (mode) => setState(() => _delivery = mode),
+                  ),
+                ),
+                const SizedBox(height: 12),
+                Wrap(
+                  spacing: 10,
+                  runSpacing: 10,
+                  children: [
+                    for (final palette in NoteTextColorPalette.values)
+                      Tooltip(
+                        key: Key(
+                          'natural_quick_note_color_${palette.storageValue}',
+                        ),
+                        message: trOrFallback(
+                          palette.labelKey,
+                          palette.fallbackLabel,
+                        ),
+                        child: NeumorphicButton(
+                          onPressed: () => setState(() => _palette = palette),
+                          style: NeumorphicStyle(
+                            depth: _palette == palette ? -3 : 3,
+                            color: surface,
+                            boxShape: const NeumorphicBoxShape.circle(),
+                          ),
+                          padding: const EdgeInsets.all(7),
+                          child: CircleAvatar(
+                            radius: 11,
+                            backgroundColor: palette.swatch,
+                            child: _palette == palette
+                                ? const Icon(
+                                    Icons.check_rounded,
+                                    size: 15,
+                                    color: Colors.white,
+                                  )
+                                : null,
+                          ),
                         ),
                       ),
-                      const SizedBox(width: 8),
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(
-                              _parsed!.status == ParseStatus.review
-                                  ? _reviewReason(_parsed!)
-                                  : 'quickNote.preview'.tr(),
-                              style: Theme.of(context).textTheme.titleSmall,
-                            ),
-                            const SizedBox(height: 3),
-                            Text(
-                              _parsed!.status == ParseStatus.review
-                                  ? 'quickNote.reviewHint'.tr()
-                                  : [
-                                      if (repeatPreview != null) repeatPreview,
-                                      if (_parsed!.isDaily ||
-                                          (_parsed!.status ==
-                                                  ParseStatus.plain &&
-                                              _parsed!.repeatDays == null))
-                                        'quickNote.daily'.tr(),
-                                      if (_parsed!.assumedTime)
-                                        'quickNote.missingTime'.tr(),
-                                      if (_effectiveAlarmTime != null)
-                                        DateFormat.yMMMd(
-                                          Localizations.localeOf(context)
-                                              .toString(),
-                                        ).add_Hm().format(_effectiveAlarmTime!),
-                                      if (_effectiveAlarmTime == null &&
-                                          !_parsed!.hasExplicitDate &&
-                                          !_parsed!.isDaily &&
-                                          _parsed!.repeatDays == null)
-                                        'quickNote.missingDate'.tr(),
-                                    ].join(' · '),
-                            ),
-                          ],
+                  ],
+                ),
+                const SizedBox(height: 14),
+                NeumorphicButton(
+                  key: const Key('natural_quick_note_save'),
+                  onPressed: _defaultTime == null ||
+                          _saving ||
+                          (_textController.text.trim().isEmpty &&
+                              _imagePaths.isEmpty)
+                      ? null
+                      : _save,
+                  style: actionStyle,
+                  padding: const EdgeInsets.symmetric(
+                    vertical: 11,
+                    horizontal: 12,
+                  ),
+                  child: Row(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [
+                      if (_saving)
+                        const SizedBox.square(
+                          dimension: 18,
+                          child: CircularProgressIndicator(strokeWidth: 2),
+                        )
+                      else
+                        Icon(Icons.add_alarm_rounded, color: actionAccent),
+                      const SizedBox(width: 9),
+                      Flexible(
+                        child: Text(
+                          'quickNote.save'.tr(),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
                         ),
                       ),
                     ],
                   ),
                 ),
               ],
-              const SizedBox(height: 16),
-              Neumorphic(
-                style: actionStyle,
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 10,
-                  vertical: 2,
-                ),
-                child: NoteDeliverySwitch(
-                  key: const Key('natural_quick_note_delivery'),
-                  mode: _delivery,
-                  compact: true,
-                  onChanged: (mode) => setState(() => _delivery = mode),
-                ),
-              ),
-              const SizedBox(height: 12),
-              Wrap(
-                spacing: 10,
-                runSpacing: 10,
-                children: [
-                  for (final palette in NoteTextColorPalette.values)
-                    Tooltip(
-                      key: Key(
-                        'natural_quick_note_color_${palette.storageValue}',
-                      ),
-                      message: trOrFallback(
-                        palette.labelKey,
-                        palette.fallbackLabel,
-                      ),
-                      child: NeumorphicButton(
-                        onPressed: () => setState(() => _palette = palette),
-                        style: NeumorphicStyle(
-                          depth: _palette == palette ? -3 : 3,
-                          color: surface,
-                          boxShape: const NeumorphicBoxShape.circle(),
-                        ),
-                        padding: const EdgeInsets.all(7),
-                        child: CircleAvatar(
-                          radius: 11,
-                          backgroundColor: palette.swatch,
-                          child: _palette == palette
-                              ? const Icon(
-                                  Icons.check_rounded,
-                                  size: 15,
-                                  color: Colors.white,
-                                )
-                              : null,
-                        ),
-                      ),
-                    ),
-                ],
-              ),
-              const SizedBox(height: 14),
-              NeumorphicButton(
-                key: const Key('natural_quick_note_save'),
-                onPressed: _defaultTime == null ||
-                        _saving ||
-                        (_textController.text.trim().isEmpty &&
-                            _imagePaths.isEmpty)
-                    ? null
-                    : _save,
-                style: actionStyle,
-                padding: const EdgeInsets.symmetric(
-                  vertical: 11,
-                  horizontal: 12,
-                ),
-                child: Row(
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  children: [
-                    if (_saving)
-                      const SizedBox.square(
-                        dimension: 18,
-                        child: CircularProgressIndicator(strokeWidth: 2),
-                      )
-                    else
-                      Icon(Icons.add_alarm_rounded, color: actionAccent),
-                    const SizedBox(width: 9),
-                    Flexible(
-                      child: Text(
-                        'quickNote.save'.tr(),
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            ],
+            ),
           ),
         ),
       ),

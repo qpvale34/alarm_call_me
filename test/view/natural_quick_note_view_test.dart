@@ -490,4 +490,47 @@ void main() {
     expect(db.notes.values.single.repeatDays, const [0]);
     expect(db.notes.values.single.alarmTime.hour, 9);
   });
+
+  testWidgets(
+      'dialog neumorphic outer padding is zero and listView padding and clip are correct',
+      (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      MaterialApp(
+        home: BlocProvider(
+          create: (_) => NoteCubit(),
+          child: const NaturalQuickNoteView(),
+        ),
+      ),
+    );
+    await tester.pump();
+
+    final dialogNeumorphic = tester.widget<Neumorphic>(
+      find
+          .descendant(
+              of: find.byType(Dialog), matching: find.byType(Neumorphic))
+          .first,
+    );
+    expect(dialogNeumorphic.padding, EdgeInsets.zero);
+
+    final listView = tester.widget<ListView>(find.byType(ListView));
+    expect(listView.padding, const EdgeInsets.fromLTRB(20, 14, 20, 18));
+    expect(find.byType(ClipRRect), findsWidgets);
+
+    // Verify preview card sits strictly inside dialog bounds with shadow margin
+    await tester.enterText(
+      find.byKey(const Key('natural_quick_note_input')),
+      "bugün saat 15'te toplantı",
+    );
+    await tester.pump(const Duration(milliseconds: 300));
+    expect(find.byKey(const Key('natural_quick_note_preview')), findsOneWidget);
+
+    final dialogRect = tester.getRect(find.byType(Dialog));
+    final previewRect =
+        tester.getRect(find.byKey(const Key('natural_quick_note_preview')));
+    expect(previewRect.left >= dialogRect.left + 16, isTrue);
+    expect(previewRect.right <= dialogRect.right - 16, isTrue);
+    expect(tester.takeException(), isNull);
+  });
 }

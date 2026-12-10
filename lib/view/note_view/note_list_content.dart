@@ -302,7 +302,7 @@ class _NoteListContentState extends State<NoteListContent> {
     final surfaceColor = Theme.of(context).colorScheme.surface;
     return Center(
       child: SingleChildScrollView(
-        padding: const EdgeInsets.symmetric(vertical: 8),
+        padding: const EdgeInsets.all(12),
         child: Neumorphic(
           key: ValueKey('empty-note-surface-$surfaceColor'),
           style: NeumorphicStyle(
@@ -950,10 +950,18 @@ class _NoteListContentState extends State<NoteListContent> {
                         ),
                       ),
                     if (compact)
-                      SingleChildScrollView(
-                        scrollDirection: Axis.horizontal,
-                        child:
-                            _buildNoteActionRow(context, note, resolvedPalette),
+                      Padding(
+                        padding: const EdgeInsets.only(top: 2),
+                        child: SingleChildScrollView(
+                          scrollDirection: Axis.horizontal,
+                          padding: const EdgeInsets.fromLTRB(4, 4, 4, 6),
+                          child: _buildNoteActionRow(
+                            context,
+                            note,
+                            resolvedPalette,
+                            compact: true,
+                          ),
+                        ),
                       )
                     else
                       _buildNoteActionRow(context, note, resolvedPalette),
@@ -1116,21 +1124,32 @@ class _NoteListContentState extends State<NoteListContent> {
   Widget _buildNoteActionRow(
     BuildContext context,
     NoteModel note,
-    NoteTextColorPalette resolvedPalette,
-  ) {
+    NoteTextColorPalette resolvedPalette, {
+    bool compact = false,
+  }) {
     final colorScheme = Theme.of(context).colorScheme;
+    final buttonSize = compact ? 18.0 : 20.0;
+    final buttonIconSize = compact ? 17.0 : 19.0;
+    final buttonPadding =
+        compact ? const EdgeInsets.all(6) : const EdgeInsets.all(8);
+    final buttonRadius = compact ? 9.0 : 11.0;
+
     return Padding(
-      padding: const EdgeInsets.only(top: 10),
+      padding: compact ? EdgeInsets.zero : const EdgeInsets.only(top: 10),
       child: Align(
         alignment: Alignment.centerLeft,
         child: Wrap(
-          spacing: 8,
-          runSpacing: 8,
+          spacing: compact ? 5 : 8,
+          runSpacing: compact ? 5 : 8,
           children: [
             if (isActiveTab)
               NeumorphicIconButton(
                 buttonKey: Key('calendar_note_btn_${note.id}'),
                 isPremium: true,
+                size: buttonSize,
+                iconSize: buttonIconSize,
+                padding: buttonPadding,
+                radius: buttonRadius,
                 icon: Icons.edit_calendar,
                 iconColor: colorScheme.primary,
                 tooltip: trOrFallback('call.addToCalendar', 'Takvime Ekle'),
@@ -1139,6 +1158,10 @@ class _NoteListContentState extends State<NoteListContent> {
             NeumorphicIconButton(
               buttonKey: Key('share_note_btn_${note.id}'),
               isPremium: true,
+              size: buttonSize,
+              iconSize: buttonIconSize,
+              padding: buttonPadding,
+              radius: buttonRadius,
               icon: Icons.share_rounded,
               iconColor: Colors.teal,
               tooltip: trOrFallback('share.button', 'Paylaş'),
@@ -1152,6 +1175,10 @@ class _NoteListContentState extends State<NoteListContent> {
             NeumorphicIconButton(
               buttonKey: Key('note_color_btn_${note.id}'),
               isPremium: true,
+              size: buttonSize,
+              iconSize: buttonIconSize,
+              padding: buttonPadding,
+              radius: buttonRadius,
               icon: Icons.palette_rounded,
               iconColor: resolvedPalette.swatch,
               tooltip: trOrFallback('noteInteractive.toolbarColor', 'Renk'),
@@ -1166,6 +1193,10 @@ class _NoteListContentState extends State<NoteListContent> {
                 if (kind.items(note).isNotEmpty)
                   NeumorphicIconButton(
                     buttonKey: Key('${kind.name}_note_btn_${note.id}'),
+                    size: buttonSize,
+                    iconSize: buttonIconSize,
+                    padding: buttonPadding,
+                    radius: buttonRadius,
                     icon: kind.icon,
                     iconColor: colorScheme.primary,
                     tooltip: kind.label.tr(),

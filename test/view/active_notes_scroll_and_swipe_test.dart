@@ -248,4 +248,70 @@ void main() {
       expect(tester.takeException(), isNull);
     },
   );
+
+  testWidgets(
+    'narrow phone 2-column grid with image attachments verifies action buttons fit within card bounds and action row scroll padding',
+    (tester) async {
+      SharedPreferences.setMockInitialValues({'note_list_grid': true});
+      await tester.binding.setSurfaceSize(const Size(360, 720));
+      addTearDown(() => tester.binding.setSurfaceSize(null));
+
+      final note = NoteModel(
+        id: 'img-note-1',
+        title: 'Görsel Not',
+        textContent: 'Fotoğraf eki mevcut',
+        contactId: 'c1',
+        contactName: 'Ahmet',
+        alarmTime: DateTime(2030, 5, 10, 14, 30),
+        alarmId: 999,
+        imagePaths: ['assets/images/manager.webp'],
+      );
+
+      await tester.pumpWidget(
+        NeumorphicTheme(
+          theme: const NeumorphicThemeData(baseColor: Color(0xFFE0E5EC)),
+          child: MaterialApp(
+            home: Scaffold(
+              body: NoteListContent(
+                notes: [note],
+                isActiveTab: true,
+                emptyMessage: 'Aktif Not Yok',
+                emptyDescription: '',
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      final cardFinder = find.byKey(const Key('img-note-1'));
+      expect(cardFinder, findsOneWidget);
+      final cardRect = tester.getRect(cardFinder);
+
+      for (final btnKey in [
+        'calendar_note_btn_img-note-1',
+        'share_note_btn_img-note-1',
+        'note_color_btn_img-note-1',
+        'image_note_btn_img-note-1',
+      ]) {
+        expect(find.byKey(Key(btnKey)), findsOneWidget);
+        final btnRect = tester.getRect(find.byKey(Key(btnKey)));
+        expect(btnRect.left >= cardRect.left, isTrue,
+            reason: '$btnKey left overflow');
+        expect(btnRect.right <= cardRect.right, isTrue,
+            reason: '$btnKey right overflow');
+      }
+
+      final sv = tester.widget<SingleChildScrollView>(
+        find
+            .descendant(
+              of: cardFinder,
+              matching: find.byType(SingleChildScrollView),
+            )
+            .last,
+      );
+      expect(sv.padding, const EdgeInsets.fromLTRB(4, 4, 4, 6));
+      expect(tester.takeException(), isNull);
+    },
+  );
 }
