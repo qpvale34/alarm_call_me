@@ -20,6 +20,7 @@ import androidx.core.app.NotificationCompat
 import androidx.core.app.Person
 import androidx.core.graphics.drawable.IconCompat
 import com.gdelataillade.alarm.alarm.AlarmReceiver
+import com.gdelataillade.alarm.alarm.R
 import com.gdelataillade.alarm.models.NotificationSettings
 import java.io.File
 import kotlin.math.min
@@ -34,10 +35,8 @@ import kotlin.math.min
 class NotificationHandler(private val context: Context) {
     companion object {
         private const val TAG = "NotificationHandler"
-        private const val CHANNEL_ID = "alarm_plugin_channel"
+        const val CHANNEL_ID = "alarm_plugin_channel"
         private const val CHANNEL_NAME = "Alarm Notification"
-        private const val VISIBLE_CALL_CHANNEL_ID = "alarm_visible_call_channel"
-        private const val VISIBLE_CALL_CHANNEL_NAME = "Visible call screen"
         private const val AVATAR_SIZE_PX = 192
         private const val FALLBACK_AVATAR_ASSET = "flutter_assets/assets/images/manager.webp"
     }
@@ -64,17 +63,6 @@ class NotificationHandler(private val context: Context) {
             val notificationManager =
                 context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
             notificationManager.createNotificationChannel(channel)
-            notificationManager.createNotificationChannel(
-                NotificationChannel(
-                    VISIBLE_CALL_CHANNEL_ID,
-                    VISIBLE_CALL_CHANNEL_NAME,
-                    NotificationManager.IMPORTANCE_LOW
-                ).apply {
-                    setSound(null, null)
-                    lockscreenVisibility = NotificationCompat.VISIBILITY_PUBLIC
-                    setShowBadge(false)
-                }
-            )
         }
     }
 
@@ -87,12 +75,6 @@ class NotificationHandler(private val context: Context) {
         alarmId: Int,
         suppressHeadsUp: Boolean = false,
     ): Notification {
-        val channelId = if (suppressHeadsUp) VISIBLE_CALL_CHANNEL_ID else CHANNEL_ID
-        val priority = if (suppressHeadsUp) {
-            NotificationCompat.PRIORITY_LOW
-        } else {
-            NotificationCompat.PRIORITY_MAX
-        }
         val defaultIconResId =
             context.packageManager.getApplicationInfo(context.packageName, 0).icon
         val iconResId = if (notificationSettings.icon != null) {
@@ -106,7 +88,7 @@ class NotificationHandler(private val context: Context) {
             defaultIconResId
         }
 
-        val stopPendingIntent = stopPendingIntent(alarmId)
+        val stopPendingIntent = alarmActionPendingIntent(alarmId, AlarmReceiver.ACTION_ALARM_STOP)
         val avatar = resolveAvatar(notificationSettings.androidLargeIconPath)
         val noteId = notificationSettings.androidNoteId
 
@@ -119,17 +101,15 @@ class NotificationHandler(private val context: Context) {
                 iconResId,
                 stopPendingIntent,
                 avatar,
-                channelId,
-                priority,
                 suppressHeadsUp = suppressHeadsUp,
             )
         }
 
-        val notificationBuilder = NotificationCompat.Builder(context, channelId)
+        val notificationBuilder = NotificationCompat.Builder(context, CHANNEL_ID)
             .setSmallIcon(iconResId)
             .setContentTitle(notificationSettings.title)
             .setContentText(notificationSettings.body)
-            .setPriority(priority)
+            .setPriority(NotificationCompat.PRIORITY_MAX)
             .setCategory(NotificationCompat.CATEGORY_ALARM)
             .setAutoCancel(true)
             .setOngoing(true)
@@ -139,7 +119,7 @@ class NotificationHandler(private val context: Context) {
             .setSound(null)
             .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
 
-        if (fullScreen) {
+        if (fullScreen && !suppressHeadsUp) {
             notificationBuilder.setFullScreenIntent(pendingIntent, true)
         }
         if (avatar != null) {
@@ -162,8 +142,6 @@ class NotificationHandler(private val context: Context) {
         iconResId: Int,
         declineIntent: PendingIntent,
         avatar: Bitmap?,
-        channelId: String,
-        priority: Int,
         suppressHeadsUp: Boolean = false,
     ): Notification {
         val openIntent = callActivityIntent("open", noteId, alarmId, 10)
@@ -177,13 +155,13 @@ class NotificationHandler(private val context: Context) {
         }
         val caller = personBuilder.build()
 
-        val builder = NotificationCompat.Builder(context, channelId)
+        val builder = NotificationCompat.Builder(context, CHANNEL_ID)
             .setSmallIcon(iconResId)
             .setContentTitle(callerName)
             .setContentText(settings.body)
             .setTicker("$callerName arıyor")
             .setCategory(NotificationCompat.CATEGORY_CALL)
-            .setPriority(priority)
+            .setPriority(NotificationCompat.PRIORITY_MAX)
             .setForegroundServiceBehavior(NotificationCompat.FOREGROUND_SERVICE_IMMEDIATE)
             .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
             .setOngoing(true)
@@ -209,7 +187,12 @@ class NotificationHandler(private val context: Context) {
             builder.addAction(0, "Yanıtla", answerIntent)
         }
 
-        if (fullScreen) {
+        builder.addAction(
+            0,
+            context.getString(R.string.note_call_silence),
+            alarmActionPendingIntent(alarmId, AlarmReceiver.ACTION_ALARM_SILENCE),
+        )
+        if (fullScreen && !suppressHeadsUp) {
             builder.setFullScreenIntent(openIntent, true)
         }
         if (avatar != null) {
@@ -218,15 +201,14 @@ class NotificationHandler(private val context: Context) {
         return builder.build()
     }
 
-    private fun stopPendingIntent(alarmId: Int): PendingIntent {
-        val stopIntent = Intent(context, AlarmReceiver::class.java).apply {
-            action = AlarmReceiver.ACTION_ALARM_STOP
+    private fun alarmActionPendingIntent(alarmId: Int, action: String): PendingIntent {
+        val intent = Intent(action, null, context, AlarmReceiver::class.java).apply {
             putExtra("id", alarmId)
         }
         return PendingIntent.getBroadcast(
             context,
             alarmId,
-            stopIntent,
+            intent,
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
         )
     }

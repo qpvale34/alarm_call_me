@@ -15,8 +15,8 @@ import com.gdelataillade.alarm.services.NotificationHandler
  * App-level notification controls.
  *
  * Visible ringing notifications are created exclusively by alarm's foreground
- * service. This manager may replace that same foreground ID with a silent
- * presentation after the call screen is visible; it never publishes a second card.
+ * service. Once the call screen has focus, this manager updates the same
+ * notification ID and channel without asking Android to alert again.
  */
 class NativeCallNotificationManager(private val context: Context) {
     companion object {

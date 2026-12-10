@@ -1,6 +1,7 @@
 package com.notecaller.app
 
 import android.app.KeyguardManager
+import android.app.NotificationManager
 import android.app.Activity
 import android.content.ActivityNotFoundException
 import android.net.Uri
@@ -15,6 +16,7 @@ import android.os.PowerManager
 import android.util.Log
 import android.view.KeyEvent
 import android.view.WindowManager
+import com.gdelataillade.alarm.services.NotificationHandler
 import io.flutter.embedding.android.FlutterActivity
 import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.plugin.common.MethodChannel
@@ -121,7 +123,7 @@ class MainActivity : FlutterActivity() {
                     if (args == null) {
                         result.error("bad_args", "setCallUiVisible expects a map", null)
                     } else {
-                        manager.setCallUiVisible(args)
+                        if (hasWindowFocus()) manager.setCallUiVisible(args)
                         result.success(null)
                     }
                 }
@@ -193,8 +195,21 @@ class MainActivity : FlutterActivity() {
                     val pm = getSystemService(Context.POWER_SERVICE) as? PowerManager
                     result.success(pm?.isIgnoringBatteryOptimizations(packageName) == true)
                 }
+                "getReminderCallChannelStatus" -> result.success(getReminderCallChannelStatus())
                 else -> result.notImplemented()
             }
+        }
+    }
+
+    private fun getReminderCallChannelStatus(): String? {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return null
+        val manager = getSystemService(NotificationManager::class.java) ?: return null
+        val channel = manager.getNotificationChannel(NotificationHandler.CHANNEL_ID)
+            ?: return "notCreated"
+        return when {
+            channel.importance == NotificationManager.IMPORTANCE_NONE -> "blocked"
+            channel.importance < NotificationManager.IMPORTANCE_HIGH -> "reduced"
+            else -> "enabled"
         }
     }
 
@@ -207,6 +222,12 @@ class MainActivity : FlutterActivity() {
                 Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS)
                     .putExtra(Settings.EXTRA_APP_PACKAGE, packageName)
             } else appDetails
+            "reminderCallChannel" -> if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                val channelSettings = Intent(Settings.ACTION_CHANNEL_NOTIFICATION_SETTINGS)
+                    .putExtra(Settings.EXTRA_APP_PACKAGE, packageName)
+                    .putExtra(Settings.EXTRA_CHANNEL_ID, NotificationHandler.CHANNEL_ID)
+                return startPermissionSettings(channelSettings) || openPermissionSettings("notification")
+            } else return false
             "exactAlarm" -> if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
                 Intent(Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM, appUri)
             } else return false

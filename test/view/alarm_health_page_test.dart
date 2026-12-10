@@ -7,6 +7,7 @@ import 'package:clock_analog/core/performance_trace.dart';
 import 'package:clock_analog/model/note_model.dart';
 import 'package:clock_analog/services/alarm_health_service.dart';
 import 'package:clock_analog/services/permission_service.dart';
+import 'package:clock_analog/view/settings_view/reminder_setup_page.dart';
 import 'package:clock_analog/view/settings_view/settings_subpages.dart';
 import 'package:clock_analog/view/settings_view/widgets/permission_status_card.dart';
 import 'package:clock_analog/view/settings_view/alarm_health_page.dart';
@@ -20,9 +21,14 @@ class _Permissions implements PermissionService {
   final statuses = <String, bool>{'notification': false};
   final opened = <String>[];
   bool canOpen = true;
+  ReminderCallChannelStatus? callChannelStatus;
 
   @override
   Future<Map<String, bool>> getPermissionStatuses() async => Map.of(statuses);
+
+  @override
+  Future<ReminderCallChannelStatus?> getReminderCallChannelStatus() async =>
+      callChannelStatus;
 
   @override
   Future<bool> openPermissionSettings(String permissionKey) async {
@@ -120,6 +126,103 @@ void main() {
 
   setUp(PerformanceTrace.reset);
   tearDown(PerformanceTrace.reset);
+
+  testWidgets('reminder setup opens Android settings and refreshes on return',
+      (tester) async {
+    final permissions = _Permissions()
+      ..callChannelStatus = ReminderCallChannelStatus.notCreated;
+    const keys = [
+      'notification',
+      'exactAlarm',
+      'fullScreenIntent',
+      'batteryOptimization',
+    ];
+    permissions.statuses.addEntries(keys.map((key) => MapEntry(key, false)));
+    const locale = Locale('en');
+    final translations = jsonDecode(
+      File('assets/translations/en.json').readAsStringSync(),
+    ) as Map<String, dynamic>;
+    final navigator = GlobalKey<NavigatorState>();
+    await tester.pumpWidget(EasyLocalization(
+      supportedLocales: const [locale],
+      path: 'assets/translations',
+      startLocale: locale,
+      assetLoader: _TestLoader(translations),
+      saveLocale: false,
+      child: Builder(builder: (context) {
+        return MaterialApp(
+          navigatorKey: navigator,
+          locale: context.locale,
+          supportedLocales: context.supportedLocales,
+          localizationsDelegates: context.localizationDelegates,
+          home: const Scaffold(),
+        );
+      }),
+    ));
+    await tester.pumpAndSettle();
+    navigator.currentState!.push<void>(MaterialPageRoute(
+      builder: (_) => ReminderSetupPage(permissionService: permissions),
+    ));
+    await tester.pumpAndSettle();
+    expect(permissions.opened, isEmpty);
+    expect(
+      find.text('Created when a call reminder first rings'),
+      findsOneWidget,
+    );
+
+    for (final key in keys) {
+      final card = find.byKey(ValueKey('reminder-setup-$key'));
+      final action =
+          find.descendant(of: card, matching: find.text('Open settings'));
+      await tester.scrollUntilVisible(
+        action,
+        150,
+        scrollable: find.byType(Scrollable),
+      );
+      await tester.tap(action);
+      await tester.pumpAndSettle();
+    }
+    expect(permissions.opened, keys);
+    expect(find.text('Set up later'), findsOneWidget);
+
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.paused);
+    permissions.statuses.updateAll((_, __) => true);
+    permissions.callChannelStatus = ReminderCallChannelStatus.blocked;
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+    await tester.pumpAndSettle();
+    final channel = find.byKey(
+      const ValueKey('reminder-setup-reminderCallChannel'),
+    );
+    final channelSettings = find.descendant(
+      of: channel,
+      matching: find.text('Open settings'),
+    );
+    await tester.scrollUntilVisible(
+      channelSettings,
+      -150,
+      scrollable: find.byType(Scrollable),
+    );
+    expect(find.text('Blocked'), findsOneWidget);
+    expect(find.text('Set up later'), findsOneWidget);
+    await tester.tap(channelSettings);
+    await tester.pumpAndSettle();
+    expect(permissions.opened, [...keys, 'reminderCallChannel']);
+
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.paused);
+    permissions.callChannelStatus = ReminderCallChannelStatus.reduced;
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+    await tester.pumpAndSettle();
+    expect(find.text('Reduced priority'), findsOneWidget);
+
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.paused);
+    permissions.callChannelStatus = ReminderCallChannelStatus.enabled;
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+    await tester.pumpAndSettle();
+    expect(find.text('Open settings'), findsNothing);
+    await tester.tap(find.text('Continue'));
+    await tester.pumpAndSettle();
+    expect(find.byType(ReminderSetupPage), findsNothing);
+  });
 
   Future<void> openPage(
     WidgetTester tester,

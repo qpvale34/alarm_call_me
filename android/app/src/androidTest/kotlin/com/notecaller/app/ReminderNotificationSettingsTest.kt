@@ -20,7 +20,9 @@ import com.gdelataillade.alarm.services.ReminderNotification
 import java.util.UUID
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotEquals
+import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Assume.assumeTrue
 import org.junit.Test
 
@@ -38,9 +40,46 @@ class ReminderNotificationSettingsTest {
             ),
             fullScreen = true, pendingIntent = launcher, alarmId = 71,
         )
-        org.junit.Assert.assertNotNull(notification.fullScreenIntent)
+        assertNotNull(notification.fullScreenIntent)
         assertEquals(notification.contentIntent, notification.fullScreenIntent)
         assertEquals(Notification.CATEGORY_CALL, notification.category)
+    }
+
+    @Test
+    fun visibleCallKeepsAnOngoingActionableNotificationOnTheSameChannel() {
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        val handler = NotificationHandler(context)
+        val alarmId = 73
+        val settings = NotificationSettings(
+            title = "Caller",
+            body = "Note",
+            androidNoteId = "note-73",
+            androidUseCallStyle = true,
+        )
+        val open = handler.buildCallOpenPendingIntent("note-73", alarmId)
+        val incoming = handler.buildNotification(settings, true, open, alarmId)
+        val visible = handler.buildNotification(settings, false, open, alarmId, suppressHeadsUp = true)
+        val silenceLabel = context.getString(AlarmResources.string.note_call_silence)
+        val incomingSilence = incoming.actions.single { it.title.toString() == silenceLabel }
+        val visibleSilence = visible.actions.single { it.title.toString() == silenceLabel }
+
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            assertEquals(incoming.channelId, visible.channelId)
+            assertEquals(0L, incoming.timeoutAfter)
+            assertEquals(0L, visible.timeoutAfter)
+        }
+        for (notification in listOf(incoming, visible)) {
+            assertTrue(notification.flags and Notification.FLAG_ONGOING_EVENT != 0)
+            assertEquals(0, notification.flags and Notification.FLAG_AUTO_CANCEL)
+            assertEquals(open, notification.contentIntent)
+            assertNotNull(notification.deleteIntent)
+            assertEquals(3, notification.actions.size)
+        }
+        assertEquals(incomingSilence.actionIntent, visibleSilence.actionIntent)
+        assertNotEquals(incomingSilence.actionIntent, incoming.deleteIntent)
+        assertNotEquals(incomingSilence.actionIntent, incoming.contentIntent)
+        assertTrue(visible.flags and Notification.FLAG_ONLY_ALERT_ONCE != 0)
+        assertNull(visible.fullScreenIntent)
     }
 
     @Test

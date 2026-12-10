@@ -138,13 +138,8 @@ class _IncomingCallScreenState extends State<IncomingCallScreen>
       HapticFeedback.lightImpact();
     }
     try {
-      unawaited(CallNotificationService.cleanupLegacyForAlarm(
-          widget.alarmSettings.id));
-      await context
-          .read<NoteCubit>()
-          .stopAlarmForUserAction(widget.note, widget.alarmSettings.id);
-      _muted = true;
-      unawaited(_silenceKeys.stop());
+      _muted = await _silenceKeys.silenceRingingAlarm(widget.alarmSettings.id);
+      if (_muted) unawaited(_silenceKeys.stop());
     } catch (error, stack) {
       AppLogger.error('Unable to silence incoming call', error, stack);
     } finally {

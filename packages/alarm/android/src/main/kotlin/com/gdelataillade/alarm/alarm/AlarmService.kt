@@ -1,6 +1,7 @@
 package com.gdelataillade.alarm.alarm
 
 import com.gdelataillade.alarm.services.AudioService
+import com.gdelataillade.alarm.services.RingingVolumeMonitor
 import com.gdelataillade.alarm.services.AlarmStorage
 import com.gdelataillade.alarm.services.VibrationService
 import com.gdelataillade.alarm.services.VolumeService
@@ -41,11 +42,13 @@ class AlarmService : Service() {
     private var showSystemVolumeUi = false
     private var audioFocusRequested = false
     private val vibratingAlarmIds = mutableSetOf<Int>()
+    private lateinit var volumeMonitor: RingingVolumeMonitor
 
     override fun onCreate() {
         super.onCreate()
 
         instance = this
+        volumeMonitor = RingingVolumeMonitor(this) { silenceRingingAlarm(it) }
         audioService = AudioService(this)
         vibrationService = VibrationService(this)
         volumeService = VolumeService(this)
@@ -212,14 +215,20 @@ class AlarmService : Service() {
                 volumeSettings.fadeDuration,
                 volumeSettings.fadeSteps
             ) {
+                volumeMonitor.remove(id)
                 stopVibration(id)
                 releaseIdleAudio()
             }
         }
         releaseIdleAudio()
 
-        // Retrieve whether the alarm should be stopped on task termination
-        shouldStopAlarmOnTermination = alarmSettings.androidStopAlarmOnTermination
+        if (isCallAlarm && (id in vibratingAlarmIds || audioService?.getPlayingMediaPlayersIds()?.contains(id) == true)) {
+            volumeMonitor.start(id, preferences)
+        }
+
+        // Reminder calls remain actionable after the user removes the app task.
+        shouldStopAlarmOnTermination =
+            alarmSettings.androidStopAlarmOnTermination && !isCallAlarm
 
         // Acquire a wake lock to wake up the device
         val wakeLock = (getSystemService(Context.POWER_SERVICE) as PowerManager)
@@ -288,7 +297,17 @@ class AlarmService : Service() {
         }
     }
 
+    fun silenceRingingAlarm(id: Int): Boolean {
+        if (id !in ringingAlarmIds) return false
+        volumeMonitor.remove(id)
+        audioService?.stopAudio(id)
+        stopVibration(id)
+        releaseIdleAudio()
+        return true
+    }
+
     private fun stopAlarm(id: Int) {
+        volumeMonitor.remove(id)
         try {
             audioService?.stopAudio(id)
             ringingAlarmIds = ringingAlarmIds - id
@@ -324,6 +343,7 @@ class AlarmService : Service() {
     }
 
     override fun onDestroy() {
+        volumeMonitor.close()
         ringingAlarmIds = listOf()
         vibratingAlarmIds.clear()
 

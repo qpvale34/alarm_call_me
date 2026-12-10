@@ -13,6 +13,7 @@ import 'package:clock_analog/view/settings_view/app_update_page.dart';
 import 'package:clock_analog/view/settings_view/privacy_settings_page.dart';
 import 'package:clock_analog/services/privacy_service.dart';
 import 'package:clock_analog/view/settings_view/alarm_health_page.dart';
+import 'package:clock_analog/view/settings_view/app_support_page.dart';
 import 'package:clock_analog/view/settings_view/trash_page.dart';
 import 'package:clock_analog/view/settings_view/sound_settings_page.dart';
 import 'package:clock_analog/view/settings_view/notification_settings_page.dart';
@@ -681,6 +682,22 @@ class _SettingsViewState extends State<SettingsView> {
               subtitle: 'appUpdate.summary'.tr(),
               onTap: () => _openSubpage(AppUpdatePage(service: _updateService)),
             ),
+          ],
+        ),
+        _buildCategoryGroup(
+          group: 'support',
+          icon: Icons.help_outline_rounded,
+          accentColor: Colors.teal,
+          buildChildren: () => [
+            for (final section in AppSupportSection.values)
+              _buildCategoryTile(
+                key: Key('settings_tab_support_${section.name}'),
+                icon: section.icon,
+                accentColor: Colors.teal,
+                title: section.titleKey.tr(),
+                subtitle: '${section.translationKey}.summary'.tr(),
+                onTap: () => _openSubpage(AppSupportPage(section: section)),
+              ),
           ],
         ),
       ];

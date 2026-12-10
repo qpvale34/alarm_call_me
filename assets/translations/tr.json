@@ -29,7 +29,7 @@
     "overlay": "Diğer Uygulamaların Üzerinde",
     "overlayDesc": "Tam ekran arama görünümü için gerekli",
     "battery": "Pil Optimizasyonu",
-    "batteryDesc": "Arka planda alarmların çalışması için muafiyet gerekli",
+    "batteryDesc": "Pil optimizasyonunu değiştirmek isteğe bağlıdır ve arka planda hatırlatıcıların zamanında ulaşmasına yardımcı olabilir.",
     "camera": "Kamera",
     "cameraDesc": "Fotoğraf çekmek için isteğe bağlı",
     "autoStart": "Otomatik Başlatma",
@@ -42,6 +42,25 @@
     "fullScreenIntent": "Tam Ekran Arama",
     "fullScreenIntentDesc": "Kilit ekranında aramanın görünmesi için gerekli (Android 14+)",
     "xiaomiWarning": "Xiaomi/Redmi cihazlarda, 'Diğer İzinler' menüsünden 'Kilit Ekranında Göster' iznini manuel olarak vermelisiniz."
+  },
+  "reminderSetup": {
+    "title": "Hatırlatıcıları ayarla",
+    "intro": "Hatırlatıcıları etkileyen Android ayarlarını kontrol edin. Şimdi devam edip bunları daha sonra Ayarlar’dan değiştirebilirsiniz.",
+    "notification": "Hatırlatıcıları görmek ve gelen hatırlatıcı aramalarını yanıtlamak için bildirimleri açın.",
+    "exactAlarm": "Hatırlatıcıların seçtiğiniz saatte çalışması için Android’de alarm ve hatırlatıcılara izin verin.",
+    "fullScreenIntent": "Telefon kilitliyken gelen hatırlatıcı aramalarını görmek için tam ekran bildirimlere izin verin.",
+    "battery": "Android arka planda hatırlatıcıları geciktiriyorsa ayarlar listesinden Not Asistanı için pil optimizasyonunu kapatabilirsiniz.",
+    "done": "Devam et",
+    "later": "Daha sonra ayarla",
+    "close": "Kapat",
+    "callChannelTitle": "Hatırlatıcı arama kanalı",
+    "callChannel": "Android, gelen hatırlatıcı aramalarını ayrı bir kategoride yönetir. Kategoriyi açın ve bildirimlerin ekranda belirmesine izin verin.",
+    "callChannelStatus": {
+      "notCreated": "İlk hatırlatıcı araması çaldığında oluşturulur",
+      "blocked": "Kapalı",
+      "reduced": "Düşük öncelik",
+      "enabled": "Yüksek öncelik"
+    }
   },
   "info": {
     "manualPermission": "Bazı izinler sistem ayarlarından manuel olarak verilmesi gerekebilir.",
@@ -381,7 +400,7 @@
     "silent": "Sessiz mod",
     "silentHelp": "Zil sesini susturur; titreşim ayarı ayrı yönetilir. Not okuma ayrıca yönetilir.",
     "keyTitle": "Donanım sessize alma tuşu",
-    "keyHelp": "Gelen aramada seçtiğiniz tuş sessize alır.",
+    "keyHelp": "Seçtiğiniz tuş zil sesini ve titreşimi susturur. Başka bir uygulama açıkken ses düzeyi zaten sınırdaysa arama bildirimindeki Sustur’a dokunun. Aramayı sonra yanıtlayabilirsiniz.",
     "key_both": "İki ses tuşu",
     "key_volumeUp": "Ses açma",
     "key_volumeDown": "Ses kısma",
@@ -393,6 +412,101 @@
     "customSound": "Özel ses",
     "title": "Bildirimler", "summary": "Ses, titreşim ve bildirim gizliliği", "sound": "Ses", "soundEnabled": "Bildirim sesi", "chooseSound": "Ses seç", "defaultSound": "Sistem varsayılanı", "resetSound": "Sistem varsayılanını kullan", "vibration": "Titreşim", "vibrationEnabled": "Titreşim kullan", "presentation": "Görünüm", "showTitle": "Not başlığını göster", "showContent": "Not içeriğini göster", "headsUp": "Açılır bildirimler", "badge": "Bildirim rozeti", "privacy": "Gizlilik", "lockScreenContent": "Kilit ekranında içeriği göster", "preview": "Önizleme", "sampleTitle": "Hatırlatıcı: Bitkileri sula", "sampleBody": "Balkondaki bitkileri sula.", "genericTitle": "Not Asistanı hatırlatması", "genericBody": "Bir hatırlatıcınız var.", "test": "Test bildirimi gönder", "systemSettings": "Android bildirim ayarları", "channelHelp": "Android ayarları ses ve açılır bildirim davranışını değiştirebilir. Bildirim ses düzeyi Android tarafından denetlenir.", "testSent": "Test bildirimi gönderildi.", "testUnavailable": "Test bildirimi kullanılamıyor. Android bildirim ayarlarını kontrol edin.", "actionUnavailable": "Bu işlem kullanılamıyor.", "preferencesError": "Bildirim ayarları kaydedilemedi.", "soundSelected": "Bildirim sesi güncellendi."
   },
+  "appSupport": {
+    "help": {
+      "title": "Yardım",
+      "summary": "Notları, hatırlatmaları ve yedekleri kullanmayı öğrenin",
+      "notes": {
+        "title": "Not oluşturma",
+        "body": "Ekle düğmesiyle not yazın, medya ekleyin veya hatırlatma planlayın."
+      },
+      "reminders": {
+        "title": "Hatırlatmayı kontrol etme",
+        "body": "Bildirim, kesin alarm, tam ekran ve pil ayarlarını kontrol etmek için Ayarlar’dan Alarm Sağlığı’nı açın. Notun etkin olduğundan ve planlanan saatin geçmediğinden emin olun."
+      },
+      "backup": {
+        "title": "Notları taşıma",
+        "body": "Desteklenen bir arşivi dışa aktarmak veya geri yüklemek için Ayarlar’dan yedekleme sayfasını açın. Şifreli yedek dosyasını ve parolasını ayrı, güvenli yerlerde saklayın."
+      }
+    },
+    "feedback": {
+      "title": "Geri bildirim gönder",
+      "summary": "Not Asistanı ekibine e-posta ile ulaşın",
+      "description": "Sorunu veya önerinizi açıklayın. Gerekirse Android sürümünüzü ve soruna yol açan adımları yazın. Göndermeden önce mesajınızda özel bilgi olup olmadığını kontrol edin.",
+      "subject": "Not Asistanı geri bildirimi",
+      "open": "E-posta uygulamasını aç",
+      "copy": "E-posta adresini kopyala",
+      "unavailable": "E-posta uygulaması açılamadı. Adresi kopyalayıp mesajı elle gönderebilirsiniz.",
+      "copied": "E-posta adresi kopyalandı.",
+      "copyFailed": "E-posta adresi kopyalanamadı."
+    },
+    "terms": {
+      "title": "Kullanım koşulları",
+      "summary": "Not Asistanı kullanım koşullarını okuyun",
+      "use": {
+        "title": "Not Asistanı kullanımı",
+        "body": "Not Asistanı’nı yasalara uygun kullanın. Yalnızca saklama, kaydetme veya paylaşma izniniz olan içerikleri kullanın."
+      },
+      "reminders": {
+        "title": "Hatırlatmaların iletilmesi",
+        "body": "Hatırlatmaların iletilmesi cihaz ayarlarına, izinlere ve Android arka plan kısıtlamalarına bağlıdır. Önemli hatırlatmaları doğrulayın. Kritik son tarihler ve acil durumlar için bağımsız bir yöntem kullanın."
+      },
+      "content": {
+        "title": "İçerikleriniz ve yedekleriniz",
+        "body": "Neleri saklayacağınızı, dışa aktaracağınızı ve paylaşacağınızı siz belirlersiniz. Önemli içeriklerin bir kopyasını ve şifreli dışa aktarımları geri yüklemek için gereken parolaları saklayın."
+      },
+      "store": {
+        "title": "Satın alma ve harici hizmetler",
+        "body": "Satın alma işlemlerini Google Play yürütür. Mağazanın satın alma ve iade koşulları geçerlidir. Harici hizmetlerin kendi koşulları vardır. Bu koşullar tüketici mevzuatından doğan haklarınızı sınırlamaz."
+      }
+    },
+    "privacy": {
+      "title": "Gizlilik politikası",
+      "summary": "Not Asistanı’nın verilerinizi nasıl işlediğini öğrenin",
+      "storage": {
+        "title": "Notlar ve depolama",
+        "body": "Not Asistanı notları ve hatırlatma ayarlarını cihazınıza kaydeder. Not veritabanı şifrelidir. Medya ekleri dosya olarak tutulur ve uygulama ayarları cihazda saklanır."
+      },
+      "permissions": {
+        "title": "İzinler",
+        "body": "Sesli not başlattığınızda mikrofonla ses kaydedilir. Uygulama seçtiğiniz medya ve dosyalara erişir, eklemek için fotoğraf çektiğinizde kamerayı kullanır. Bildirim, kesin alarm ve tam ekran izinleri hatırlatmalar için kullanılır."
+      },
+      "display": {
+        "title": "Görünen içerik",
+        "body": "Bildirimler, kilit ekranı ve ana ekran bileşeni not içeriğini gösterebilir. Ne görüneceğini Bildirimler ve Gizlilik ayarlarından belirleyebilirsiniz."
+      },
+      "exports": {
+        "title": "Dışa aktarma ve paylaşım",
+        "body": "Parola korumalı yedekler not ve ek içerebilir. Düz JSON dışa aktarımları şifrelenmez ve ek içermez. Kaydetmek veya paylaşmak için seçtiğiniz konumlar ve uygulamalar kopyaları kendi politikalarına göre işler. Harici takvime kaydetmeden önce etkinlik ayrıntılarını kontrol edin."
+      },
+      "providers": {
+        "title": "Ses motorları, medya ve geri bildirim",
+        "body": "Sesli okuma, metni seçtiğiniz Android metin okuma motoruna iletir. Bu motor ağ bağlantısı kullanabilir. Gömülü YouTube videolarını oynatmak YouTube’a bağlanır. Geri bildirim e-postası gönderdiğinizde adresiniz ve eklediğiniz bilgiler destek ekibine ulaşır."
+      },
+      "ads": {
+        "title": "Reklamlar ve satın alma",
+        "body": "Google Mobile Ads, reklam sunmak ve performansı ölçmek için cihaz tanımlayıcılarını, IP adreslerini ve reklam etkileşimlerini işleyebilir. Sunulduğunda Google’ın onay seçeneklerini Premium sayfasındaki reklam gizliliği bölümünden inceleyebilir veya değiştirebilirsiniz. Google Play satın alma işlemlerini yürütür ve işlem durumunu Not Asistanı’na iletir."
+      },
+      "rights": {
+        "title": "Verileri silme ve iletişim",
+        "body": "Notları uygulamadan kaldırmak için silin ve çöp kutusunu boşaltın. Dışa aktarılan kopyaları kaydettiğiniz yerden yönetin. Gizlilik soruları veya destek ekibine gönderilen bilgilerle ilgili talepler için aşağıdaki adresi kullanın."
+      }
+    },
+    "share": {
+      "title": "Uygulamayı paylaş",
+      "summary": "Not Asistanı’nın Google Play bağlantısını gönderin",
+      "description": "Google Play bağlantısını seçtiğiniz uygulamayla paylaşın.",
+      "message": "Not Asistanı’nı Google Play’de deneyin\n{}",
+      "unavailable": "Paylaşım menüsü açılamadı."
+    },
+    "otherApps": {
+      "title": "Diğer uygulamalar",
+      "summary": "Geliştiricinin Google Play’deki uygulamalarını bulun",
+      "empty": "Google Play geliştirici sayfası şu anda uygulama üzerinden kullanılamıyor.",
+      "open": "Geliştirici sayfasını aç",
+      "unavailable": "Google Play geliştirici sayfası açılamadı."
+    }
+  },
   "settingsHub": {
     "subtitle": "İlgili ayar sayfasını açmak için bir kategori seçin",
     "groups": {
@@ -403,7 +517,9 @@
       "dataTitle": "Notlar ve Yedekleme",
       "dataSummary": "Yedekleme, Google Keep, çöp kutusu ve veri temizleme",
       "appTitle": "Uygulama",
-      "appSummary": "Dil ve güncelleme tercihleri"
+      "appSummary": "Dil ve güncelleme tercihleri",
+      "supportTitle": "Destek ve hakkında",
+      "supportSummary": "Yardım, geri bildirim, politikalar ve paylaşım"
     },
     "soundTitle": "Ses ve Arama",
     "soundSubtitle": "Ses seviyesi, zil sesi, titreşim ve sessize alma tuşu",

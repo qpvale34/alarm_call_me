@@ -2,6 +2,7 @@ package com.notecaller.app
 
 import android.content.Context
 import android.view.KeyEvent
+import com.gdelataillade.alarm.alarm.AlarmService
 import io.flutter.plugin.common.BinaryMessenger
 import io.flutter.plugin.common.MethodChannel
 
@@ -14,6 +15,10 @@ internal class CallSilenceKeyController(context: Context, messenger: BinaryMesse
     init {
         channel.setMethodCallHandler { call, result ->
             when (call.method) {
+                "silenceRingingAlarm" -> {
+                    val id = call.arguments as? Int
+                    result.success(id != null && AlarmService.instance?.silenceRingingAlarm(id) == true)
+                }
                 "setListening" -> {
                     listening = call.arguments == true
                     result.success(null)

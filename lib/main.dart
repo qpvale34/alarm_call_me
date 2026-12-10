@@ -31,6 +31,7 @@ import 'package:clock_analog/view/home_view/home_view.dart';
 import 'package:clock_analog/view/note_view/note_editor_view.dart';
 import 'package:clock_analog/view/note_view/natural_quick_note_view.dart';
 import 'package:clock_analog/view/settings_view/premium_page.dart';
+import 'package:clock_analog/view/settings_view/reminder_setup_page.dart';
 import 'package:clock_analog/view_model/bloc/note_bloc/note_cubit.dart';
 import 'package:clock_analog/core/logger.dart';
 import 'package:clock_analog/core/performance_trace.dart';
@@ -44,6 +45,7 @@ import 'package:clock_analog/view_model/bloc/theme_bloc/theme_cubit.dart';
 import 'package:flutter_neumorphic_plus/flutter_neumorphic.dart';
 import 'package:intl/date_symbol_data_local.dart';
 import 'package:easy_localization/easy_localization.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 @pragma('vm:entry-point')
 void main() async {
@@ -137,16 +139,16 @@ class _MyAppState extends State<MyApp> with WidgetsBindingObserver {
     });
 
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      unawaited(_consumeInitialUri());
-      unawaited(_bootstrapAfterFirstFrame());
+      final initialUri = _consumeInitialUri();
+      unawaited(_bootstrapAfterFirstFrame(initialUri));
     });
   }
 
-  Future<void> _bootstrapAfterFirstFrame() async {
+  Future<void> _bootstrapAfterFirstFrame(Future<void> initialUri) async {
     final span = PerformanceTrace.start('post_frame_bootstrap');
     try {
       unawaited(LegacyVoicePackCleanup.remove());
-      unawaited(_initHomeWidget());
+      final widgetNavigationReady = _initHomeWidgetNavigation();
       unawaited(PremiumService.instance.initialize());
       unawaited(PrivacyService.instance.initialize());
       unawaited(
@@ -158,6 +160,9 @@ class _MyAppState extends State<MyApp> with WidgetsBindingObserver {
         return 0;
       }));
       await _ensureAlarmRuntimeInitialized();
+      if (Platform.isAndroid) {
+        unawaited(_offerReminderSetup(initialUri, widgetNavigationReady));
+      }
       await _reconcileCallerAvatars();
 
       unawaited(_syncAlarmsOnStartup());
@@ -168,6 +173,41 @@ class _MyAppState extends State<MyApp> with WidgetsBindingObserver {
       AppLogger.error('Post-frame bootstrap failed', e, stackTrace);
     } finally {
       span.end();
+    }
+  }
+
+  Future<void> _offerReminderSetup(
+    Future<void> initialUri,
+    Future<void> widgetNavigationReady,
+  ) async {
+    try {
+      await Future.wait([
+        initialUri,
+        widgetNavigationReady,
+        _navigatorReady.future,
+      ]);
+      final preferences = await SharedPreferences.getInstance();
+      if (preferences.getBool(ReminderSetupPage.dismissedPreference) == true ||
+          _coldStartNavigationHandled ||
+          await Alarm.isRinging()) {
+        return;
+      }
+      final navigator = _navigatorKey.currentState;
+      if (!mounted ||
+          navigator == null ||
+          navigator.canPop() ||
+          _coldStartNavigationHandled ||
+          _widgetNavigationQueue.hasPending ||
+          _activeRingingAlarms.isNotEmpty ||
+          WidgetsBinding.instance.lifecycleState != AppLifecycleState.resumed) {
+        return;
+      }
+      await navigator.push<void>(
+        MaterialPageRoute(builder: (_) => const ReminderSetupPage()),
+      );
+      await preferences.setBool(ReminderSetupPage.dismissedPreference, true);
+    } catch (error, stackTrace) {
+      AppLogger.error('Reminder setup could not open', error, stackTrace);
     }
   }
 
@@ -281,7 +321,7 @@ class _MyAppState extends State<MyApp> with WidgetsBindingObserver {
     }
   }
 
-  Future<void> _initHomeWidget() async {
+  Future<void> _initHomeWidgetNavigation() async {
     try {
       await HomeWidget.setAppGroupId('group.com.notecaller.app');
 
@@ -302,7 +342,14 @@ class _MyAppState extends State<MyApp> with WidgetsBindingObserver {
         }
       });
 
-      // Single atomic v2 snapshot sync replaces legacy multi-key startup refresh storm.
+      unawaited(_syncInitialHomeWidget());
+    } catch (e) {
+      AppLogger.log("HomeWidget init failed: $e");
+    }
+  }
+
+  Future<void> _syncInitialHomeWidget() async {
+    try {
       final navContext = _navigatorKey.currentContext;
       if (navContext != null && navContext.mounted) {
         await navContext.read<NoteCubit>().updateHomeWidget(navContext, true);
@@ -315,7 +362,7 @@ class _MyAppState extends State<MyApp> with WidgetsBindingObserver {
         );
       }
     } catch (e) {
-      AppLogger.log("HomeWidget init failed: $e");
+      AppLogger.log("HomeWidget initial sync failed: $e");
     }
   }
 
@@ -1010,6 +1057,7 @@ class _MyAppState extends State<MyApp> with WidgetsBindingObserver {
         note,
         alarmSettings,
         incomingSpan: actionSpan,
+        fromNotification: true,
       );
       return;
     }
@@ -1256,6 +1304,7 @@ class _MyAppState extends State<MyApp> with WidgetsBindingObserver {
     NoteModel note,
     AlarmSettings alarmSettings, {
     PerformanceSpan? incomingSpan,
+    bool fromNotification = false,
   }) async {
     if (!note.isEnabled ||
         note.deliveryMode != NoteDeliveryMode.call ||
@@ -1273,6 +1322,11 @@ class _MyAppState extends State<MyApp> with WidgetsBindingObserver {
     }
     final alreadyHandled =
         await _callOccurrenceRepository.isHandled(note, alarmSettings);
+    if (!fromNotification &&
+        WidgetsBinding.instance.lifecycleState != AppLifecycleState.resumed) {
+      incomingSpan?.end(arguments: {'result': 'waiting_for_resume'});
+      return;
+    }
     if (_presentedActiveAlarmIds.contains(alarmSettings.id)) {
       incomingSpan?.end(arguments: {'result': 'already_answered'});
       return;

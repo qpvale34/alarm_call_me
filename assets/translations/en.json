@@ -29,7 +29,7 @@
     "overlay": "Display Over Other Apps",
     "overlayDesc": "Required for fullscreen call view",
     "battery": "Battery Optimization",
-    "batteryDesc": "Exemption required for background alarms",
+    "batteryDesc": "Changing battery optimization is optional and may improve background reminder delivery.",
     "camera": "Camera",
     "cameraDesc": "Optional for taking photos",
     "autoStart": "Auto Start",
@@ -42,6 +42,25 @@
     "fullScreenIntent": "Full Screen Call",
     "fullScreenIntentDesc": "Required for call screen on lock screen (Android 14+)",
     "xiaomiWarning": "On Xiaomi/Redmi devices, you must manually grant 'Show on Lock Screen' in 'Other Permissions'."
+  },
+  "reminderSetup": {
+    "title": "Set up reminders",
+    "intro": "Check the Android settings that affect your reminders. You can continue now and change these later in Settings.",
+    "notification": "Turn on notifications to see reminders and answer incoming reminder calls.",
+    "exactAlarm": "Allow alarms and reminders so Android can schedule reminders at the time you choose.",
+    "fullScreenIntent": "Allow full-screen notifications to see incoming reminder calls when your phone is locked.",
+    "battery": "If Android delays reminders in the background, you can turn off battery optimization for NoteCaller in the Android settings list.",
+    "done": "Continue",
+    "later": "Set up later",
+    "close": "Close",
+    "callChannelTitle": "Reminder call channel",
+    "callChannel": "Android controls incoming reminder calls separately. Turn this category on and allow it to pop on screen.",
+    "callChannelStatus": {
+      "notCreated": "Created when a call reminder first rings",
+      "blocked": "Blocked",
+      "reduced": "Reduced priority",
+      "enabled": "High priority"
+    }
   },
   "info": {
     "manualPermission": "Some permissions may need to be granted manually from system settings.",
@@ -381,7 +400,7 @@
     "silent": "Silent mode",
     "silentHelp": "Silences the ringtone; vibration is managed separately. Note reading is separate.",
     "keyTitle": "Hardware silence key",
-    "keyHelp": "The selected key silences an incoming call.",
+    "keyHelp": "The selected key silences ringing and vibration. If the volume is already at its limit in another app, tap Silence in the call notification. You can still answer afterward.",
     "key_both": "Both volume keys",
     "key_volumeUp": "Volume up",
     "key_volumeDown": "Volume down",
@@ -393,6 +412,101 @@
     "customSound": "Custom sound",
     "title": "Notifications", "summary": "Sound, vibration, and notification privacy", "sound": "Sound", "soundEnabled": "Notification sound", "chooseSound": "Choose sound", "defaultSound": "System default", "resetSound": "Use system default", "vibration": "Vibration", "vibrationEnabled": "Vibrate", "presentation": "Appearance", "showTitle": "Show note title", "showContent": "Show note content", "headsUp": "Pop-up notifications", "badge": "Notification badge", "privacy": "Privacy", "lockScreenContent": "Show content on lock screen", "preview": "Preview", "sampleTitle": "Reminder: Water the plants", "sampleBody": "Water the plants on the balcony.", "genericTitle": "NoteCaller reminder", "genericBody": "You have a reminder.", "test": "Send test notification", "systemSettings": "Android notification settings", "channelHelp": "Android settings can override sound and pop-up behavior. Notification volume is controlled by Android.", "testSent": "Test notification sent.", "testUnavailable": "Test notification unavailable. Check Android notification settings.", "actionUnavailable": "This action is unavailable.", "preferencesError": "Could not save notification settings.", "soundSelected": "Notification sound updated."
   },
+  "appSupport": {
+    "help": {
+      "title": "Help",
+      "summary": "Learn how to use notes, reminders, and backups",
+      "notes": {
+        "title": "Create a note",
+        "body": "Use the add button to write a note, attach media, or schedule a reminder."
+      },
+      "reminders": {
+        "title": "Check a reminder",
+        "body": "Open Alarm health in Settings to check notification, exact alarm, full-screen, and battery settings. Confirm the note is active and that its scheduled time is in the future."
+      },
+      "backup": {
+        "title": "Move your notes",
+        "body": "Open the backup page in Settings to export or restore a supported archive. Keep your encrypted backup file and password in separate safe places."
+      }
+    },
+    "feedback": {
+      "title": "Send feedback",
+      "summary": "Contact the NoteCaller team by email",
+      "description": "Describe your issue or suggestion. Include your Android version and the steps that led to the issue if relevant. Review the message for private information before sending.",
+      "subject": "NoteCaller feedback",
+      "open": "Open email app",
+      "copy": "Copy email address",
+      "unavailable": "No email app could be opened. Copy the address to send your message manually.",
+      "copied": "Email address copied.",
+      "copyFailed": "Could not copy the email address."
+    },
+    "terms": {
+      "title": "Terms of use",
+      "summary": "Read the terms for using NoteCaller",
+      "use": {
+        "title": "Using NoteCaller",
+        "body": "Use NoteCaller lawfully and only with content you have permission to store, record, or share."
+      },
+      "reminders": {
+        "title": "Reminder availability",
+        "body": "Delivery depends on device settings, permissions, and Android background restrictions. Verify reminders that matter to you. Use an independent method for critical deadlines or emergencies."
+      },
+      "content": {
+        "title": "Your content and backups",
+        "body": "You control what you save, export, and share. Keep a copy of important content and retain the password you need to restore each encrypted export."
+      },
+      "store": {
+        "title": "Purchases and external services",
+        "body": "Google Play processes purchases. Store purchase and refund terms apply. External services have their own terms. These terms do not limit your rights under applicable consumer law."
+      }
+    },
+    "privacy": {
+      "title": "Privacy policy",
+      "summary": "See how NoteCaller handles your data",
+      "storage": {
+        "title": "Notes and storage",
+        "body": "NoteCaller stores notes and reminder settings on your device. The note database is encrypted. Attached media is kept as files, and app settings are stored locally."
+      },
+      "permissions": {
+        "title": "Permissions",
+        "body": "Microphone access records audio when you start a voice note. The app accesses media and files you select and uses the camera when you take an attachment photo. Notification, exact alarm, and full-screen permissions support reminders."
+      },
+      "display": {
+        "title": "Visible content",
+        "body": "Notifications, the lock screen, and the home screen widget can display note content. Use Notification settings and Privacy settings to choose what appears."
+      },
+      "exports": {
+        "title": "Exporting and sharing",
+        "body": "Password-protected backups can contain notes and attachments. Plain JSON exports are unencrypted and omit attachments. Apps and locations you choose for saving and sharing handle their copies under their own policies. Review event details before saving to an external calendar."
+      },
+      "providers": {
+        "title": "Voice engines, media, and feedback",
+        "body": "Read-aloud passes text to your chosen Android text-to-speech engine, which may use a network connection. Embedded YouTube playback connects to YouTube. When you send feedback, the support team receives your email address and the information you include."
+      },
+      "ads": {
+        "title": "Advertising and purchases",
+        "body": "Google Mobile Ads may process device identifiers, IP addresses, and ad interactions for advertising and measurement. When available, you can review or change Google consent choices in Premium under ad privacy options. Google Play handles purchases and provides purchase status to NoteCaller."
+      },
+      "rights": {
+        "title": "Deleting data and contacting us",
+        "body": "Delete notes and empty the trash to remove them from the app. Manage exported copies where you saved them. Use the address below for privacy questions or requests about information sent to support."
+      }
+    },
+    "share": {
+      "title": "Share app",
+      "summary": "Send the NoteCaller Google Play link",
+      "description": "Share the Google Play link through an app of your choice.",
+      "message": "Try NoteCaller on Google Play\n{}",
+      "unavailable": "Could not open the share sheet."
+    },
+    "otherApps": {
+      "title": "Other apps",
+      "summary": "Find apps from the developer on Google Play",
+      "empty": "A Google Play developer page is currently unavailable from this app.",
+      "open": "Open developer page",
+      "unavailable": "Could not open the Google Play developer page."
+    }
+  },
   "settingsHub": {
     "subtitle": "Select a category to open its settings page",
     "groups": {
@@ -403,7 +517,9 @@
       "dataTitle": "Notes & Backup",
       "dataSummary": "Backups, Google Keep, trash, and data cleanup",
       "appTitle": "App",
-      "appSummary": "Language and update preferences"
+      "appSummary": "Language and update preferences",
+      "supportTitle": "Support & about",
+      "supportSummary": "Help, feedback, policies, and sharing"
     },
     "soundTitle": "Sound & Calls",
     "soundSubtitle": "Volume, ringtone, vibration, and silence key",
