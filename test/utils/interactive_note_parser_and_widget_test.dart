@@ -511,6 +511,20 @@ void main() {
         await tester.tap(emojiButton);
         await tester.pumpAndSettle();
         expect(find.byKey(const Key('note_emoji_picker')), findsOneWidget);
+        final emojiGrid = tester.widget<GridView>(
+          find.descendant(
+            of: find.byKey(const Key('note_emoji_picker')),
+            matching: find.byType(GridView),
+          ),
+        );
+        expect(emojiGrid.padding, const EdgeInsets.fromLTRB(20, 8, 20, 20));
+        final pickerRect =
+            tester.getRect(find.byKey(const Key('note_emoji_picker')));
+        final firstTileRect =
+            tester.getRect(find.byKey(const ValueKey('note_emoji_0')));
+        expect(firstTileRect.left >= pickerRect.left + 16, isTrue);
+        expect(firstTileRect.right <= pickerRect.right - 16, isTrue);
+
         await tester.tap(find.byKey(const Key('note_emoji_0')));
         await tester.pumpAndSettle();
         expect(controller.text, '$original😀');

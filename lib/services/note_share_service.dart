@@ -99,10 +99,10 @@ class NoteShareService {
 
   /// Shares [note] via the system share sheet. When [includeMedia] is `true`,
   /// existing attached photos/videos/audio are sent alongside the formatted
-  /// text; otherwise only formatted text is shared.
+  /// text; by default (`false`) only formatted text (including links) is shared.
   Future<ShareResult> shareNote(
     NoteModel note, {
-    bool includeMedia = true,
+    bool includeMedia = false,
     String? localeTag,
   }) async {
     final text = formatShareText(note, localeTag: localeTag);
@@ -131,11 +131,8 @@ class NoteShareService {
     );
   }
 
-  /// Smart UI entry point:
-  /// - If [note] has no existing media attachments, opens the native share
-  ///   sheet immediately in 1 tap.
-  /// - If [note] has media attachments, presents a quick 2-option sheet so the
-  ///   user chooses between "Text + Attachments" and "Text Only".
+  /// Direct UI share entry point: opens the native share sheet immediately
+  /// in 1 tap with formatted note text and links (without image/video/audio).
   static Future<void> promptAndShare(
     BuildContext context,
     NoteModel note, {
@@ -150,118 +147,11 @@ class NoteShareService {
     HapticFeedback.selectionClick();
     final shareService = service ?? NoteShareService();
     final localeTag = EasyLocalization.of(context)?.locale.toString();
-    final files = shareService.collectAttachedFiles(note);
 
-    if (files.isEmpty) {
-      try {
-        await shareService.shareNote(
-          note,
-          includeMedia: false,
-          localeTag: localeTag,
-        );
-      } catch (e) {
-        if (context.mounted) {
-          ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(
-              content: Text(
-                '${trOrFallback('share.error', 'Not paylaşılamadı')}: $e',
-              ),
-              backgroundColor: Colors.red.shade700,
-            ),
-          );
-        }
-      }
-      return;
-    }
-
-    final choice = await showModalBottomSheet<bool>(
-      context: context,
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
-      ),
-      builder: (sheetCtx) => SafeArea(
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(16, 12, 16, 16),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Center(
-                child: Container(
-                  width: 38,
-                  height: 4,
-                  margin: const EdgeInsets.only(bottom: 14),
-                  decoration: BoxDecoration(
-                    color: Colors.grey.shade400,
-                    borderRadius: BorderRadius.circular(2),
-                  ),
-                ),
-              ),
-              Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 8),
-                child: Text(
-                  trOrFallback('share.sheetTitle', 'Notu Paylaş'),
-                  style: const TextStyle(
-                    fontSize: 17,
-                    fontWeight: FontWeight.bold,
-                  ),
-                ),
-              ),
-              const SizedBox(height: 8),
-              ListTile(
-                key: const Key('share_with_media_option'),
-                leading: const CircleAvatar(
-                  backgroundColor: Color(0x1AE91E63),
-                  child: Icon(Icons.perm_media, color: Colors.pinkAccent),
-                ),
-                title: Text(
-                  trOrFallback(
-                    'share.withMediaTitle',
-                    'Metin + Medya Ekleriyle Paylaş',
-                  ),
-                  style: const TextStyle(fontWeight: FontWeight.w600),
-                ),
-                subtitle: Text(
-                  trOrFallback(
-                    'share.withMediaSubtitle',
-                    '{count} ek dosya ile WhatsApp, Telegram vb. uygulamalara gönder',
-                  ).replaceAll('{count}', '${files.length}'),
-                  style: const TextStyle(fontSize: 12),
-                ),
-                onTap: () => Navigator.pop(sheetCtx, true),
-              ),
-              ListTile(
-                key: const Key('share_text_only_option'),
-                leading: const CircleAvatar(
-                  backgroundColor: Color(0x1A2196F3),
-                  child: Icon(Icons.notes_rounded, color: Colors.blue),
-                ),
-                title: Text(
-                  trOrFallback('share.textOnlyTitle', 'Yalnızca Metin Paylaş'),
-                  style: const TextStyle(fontWeight: FontWeight.w600),
-                ),
-                subtitle: Text(
-                  trOrFallback(
-                    'share.textOnlySubtitle',
-                    'Başlık, tarih/saat, not metni ve bağlantıları gönder',
-                  ),
-                  style: const TextStyle(fontSize: 12),
-                ),
-                onTap: () => Navigator.pop(sheetCtx, false),
-              ),
-            ],
-          ),
-        ),
-      ),
-    );
-
-    if (choice == null || !context.mounted) {
-      return;
-    }
     try {
       await shareService.shareNote(
         note,
-        includeMedia: choice,
+        includeMedia: false,
         localeTag: localeTag,
       );
     } catch (e) {

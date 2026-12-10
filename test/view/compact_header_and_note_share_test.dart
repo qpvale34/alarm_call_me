@@ -319,7 +319,7 @@ void main() {
   });
 
   testWidgets(
-      'NoteListContent share button shares text-only directly and prompts choice sheet for media notes',
+      'NoteListContent share button shares text and links directly without media or prompt sheet',
       (tester) async {
     final tempDir = Directory.systemTemp.createTempSync('share_widget_test_');
     addTearDown(() {
@@ -349,6 +349,7 @@ void main() {
       alarmTime: now.add(const Duration(hours: 2)),
       alarmId: 202,
       imagePaths: <String>[imgFile.path],
+      links: const <String>['https://ornek.com/fis'],
       createdAt: now,
       updatedAt: now,
     );
@@ -390,19 +391,17 @@ void main() {
     expect(captured.first.text, contains('Markete uğra'));
     expect(captured.first.files, isNull);
 
-    // 2. Media note opens choice sheet -> selecting "with media" sends file + text
+    // 2. Media+link note shares directly (text + links only, no media files or prompt sheet)
     await tester.ensureVisible(find.byKey(const Key('share_note_btn_med-1')));
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const Key('share_note_btn_med-1')));
     await tester.pumpAndSettle();
-    expect(find.byKey(const Key('share_with_media_option')), findsOneWidget);
-    expect(find.byKey(const Key('share_text_only_option')), findsOneWidget);
-
-    await tester.tap(find.byKey(const Key('share_with_media_option')));
-    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('share_with_media_option')), findsNothing);
+    expect(find.byKey(const Key('share_text_only_option')), findsNothing);
     expect(captured, hasLength(2));
-    expect(captured.last.files, hasLength(1));
+    expect(captured.last.files, isNull);
     expect(captured.last.text, contains('Fiş fotoğrafı ekli'));
+    expect(captured.last.text, contains('https://ornek.com/fis'));
   });
   testWidgets('active card opens only the attachments saved on that note',
       (tester) async {
