@@ -4,6 +4,7 @@ import android.app.ActivityOptions
 import android.app.PendingIntent
 import android.appwidget.AppWidgetManager
 import android.appwidget.AppWidgetProvider
+import com.gdelataillade.alarm.services.NotificationLocale
 import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
@@ -296,6 +297,11 @@ class HomeNoteWidgetProvider : AppWidgetProvider() {
                 }
                 mainHandler.post { onComplete(saved) }
             }
+        }
+
+        internal fun syncLanguage(context: Context, language: String) {
+            val app = context.applicationContext
+            syncExecutor.execute { AppLanguageController.sync(app, language) }
         }
 
         fun refreshAllAsync(context: Context) {
@@ -773,7 +779,7 @@ class HomeNoteWidgetProvider : AppWidgetProvider() {
         snapshot: WidgetItemRenderer.Snapshot? =
             runCatching { WidgetItemRenderer.loadSnapshot(context) }.getOrNull(),
     ): RemoteViews {
-        val locale = snapshot?.appLocale ?: "tr"
+        val locale = snapshot?.appLocale ?: NotificationLocale.languageCode(context)
         val hidden = (snapshot?.privacyMode ?: WidgetItemRenderer.privacyMode(context)) ==
             PrivacyWidgetRedactor.HIDDEN
         val note = if (hidden) null else snapshot?.items?.firstOrNull()

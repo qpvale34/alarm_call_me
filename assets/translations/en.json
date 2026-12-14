@@ -1,6 +1,6 @@
 {
   "app": {
-    "name": "NoteCaller",
+    "name": "Notes Assistant",
     "settings": "Settings",
     "myNotes": "My Notes",
     "permissions": "App Permissions",
@@ -48,7 +48,7 @@
     "notification": "Turn on notifications to see reminders and answer incoming reminder calls.",
     "exactAlarm": "Allow alarms and reminders so Android can schedule reminders at the time you choose.",
     "fullScreenIntent": "Allow full-screen notifications to see incoming reminder calls when your phone is locked.",
-    "battery": "If Android delays reminders in the background, you can turn off battery optimization for NoteCaller in the Android settings list.",
+    "battery": "If Android delays reminders in the background, you can turn off battery optimization for Notes Assistant in the Android settings list.",
     "done": "Continue",
     "later": "Set up later",
     "close": "Close",
@@ -261,7 +261,7 @@
     "password": "Password",
     "passwordHelp": "Use at least 8 characters. The password is never stored.",
     "passwordConfirm": "Confirm password",
-    "encryptedShareTitle": "NoteCaller encrypted backup",
+    "encryptedShareTitle": "Notes Assistant encrypted backup",
     "encryptedShareDone": "Save the encrypted backup in the app you selected.",
     "plainShareTitle": "Unencrypted JSON export",
     "plainShareWarning": "Anyone who receives this unencrypted file can read its note titles, text, and alarm details. Media files are excluded. Use an encrypted backup for private data.",
@@ -373,9 +373,9 @@
     "sample_en": "Your train leaves at nine. Remember to take your ticket."
   },
   "homeHeader": {
-    "brandTitle": "NoteCaller",
-    "sloganTitle": "NoteCaller",
-    "sloganBody": "Let NoteCaller call you and read your saved notes aloud as a reminder.",
+    "brandTitle": "Notes Assistant",
+    "sloganTitle": "Notes Assistant",
+    "sloganBody": "Let Notes Assistant call you and read your saved notes aloud as a reminder.",
     "activeCount": "{count} active",
     "infoTooltip": "Show / hide info banner"
   },
@@ -411,7 +411,7 @@
   },
   "notificationSettings": {
     "customSound": "Custom sound",
-    "title": "Notifications", "summary": "Sound, vibration, and notification privacy", "sound": "Sound", "soundEnabled": "Notification sound", "chooseSound": "Choose sound", "defaultSound": "System default", "resetSound": "Use system default", "vibration": "Vibration", "vibrationEnabled": "Vibrate", "presentation": "Appearance", "showTitle": "Show note title", "showContent": "Show note content", "headsUp": "Pop-up notifications", "badge": "Notification badge", "privacy": "Privacy", "lockScreenContent": "Show content on lock screen", "preview": "Preview", "sampleTitle": "Reminder: Water the plants", "sampleBody": "Water the plants on the balcony.", "genericTitle": "NoteCaller reminder", "genericBody": "You have a reminder.", "test": "Send test notification", "systemSettings": "Android notification settings", "channelHelp": "Android settings can override sound and pop-up behavior. Notification volume is controlled by Android.", "testSent": "Test notification sent.", "testUnavailable": "Test notification unavailable. Check Android notification settings.", "actionUnavailable": "This action is unavailable.", "preferencesError": "Could not save notification settings.", "soundSelected": "Notification sound updated."
+    "title": "Notifications", "summary": "Sound, vibration, and notification privacy", "sound": "Sound", "soundEnabled": "Notification sound", "chooseSound": "Choose sound", "defaultSound": "System default", "resetSound": "Use system default", "vibration": "Vibration", "vibrationEnabled": "Vibrate", "presentation": "Appearance", "showTitle": "Show note title", "showContent": "Show note content", "headsUp": "Pop-up notifications", "badge": "Notification badge", "privacy": "Privacy", "lockScreenContent": "Show content on lock screen", "preview": "Preview", "sampleTitle": "Reminder: Water the plants", "sampleBody": "Water the plants on the balcony.", "genericTitle": "Notes Assistant reminder", "genericBody": "You have a reminder.", "test": "Send test notification", "systemSettings": "Android notification settings", "channelHelp": "Android settings can override sound and pop-up behavior. Notification volume is controlled by Android.", "testSent": "Test notification sent.", "testUnavailable": "Test notification unavailable. Check Android notification settings.", "actionUnavailable": "This action is unavailable.", "preferencesError": "Could not save notification settings.", "soundSelected": "Notification sound updated."
   },
   "appSupport": {
     "help": {
@@ -432,9 +432,9 @@
     },
     "feedback": {
       "title": "Send feedback",
-      "summary": "Contact the NoteCaller team by email",
+      "summary": "Contact the Notes Assistant team by email",
       "description": "Describe your issue or suggestion. Include your Android version and the steps that led to the issue if relevant. Review the message for private information before sending.",
-      "subject": "NoteCaller feedback",
+      "subject": "Notes Assistant feedback",
       "open": "Open email app",
       "copy": "Copy email address",
       "unavailable": "No email app could be opened. Copy the address to send your message manually.",
@@ -443,10 +443,10 @@
     },
     "terms": {
       "title": "Terms of use",
-      "summary": "Read the terms for using NoteCaller",
+      "summary": "Read the terms for using Notes Assistant",
       "use": {
-        "title": "Using NoteCaller",
-        "body": "Use NoteCaller lawfully and only with content you have permission to store, record, or share."
+        "title": "Using Notes Assistant",
+        "body": "Use Notes Assistant lawfully and only with content you have permission to store, record, or share."
       },
       "reminders": {
         "title": "Reminder availability",
@@ -463,10 +463,10 @@
     },
     "privacy": {
       "title": "Privacy policy",
-      "summary": "See how NoteCaller handles your data",
+      "summary": "See how Notes Assistant handles your data",
       "storage": {
         "title": "Notes and storage",
-        "body": "NoteCaller stores notes and reminder settings on your device. The note database is encrypted. Attached media is kept as files, and app settings are stored locally."
+        "body": "Notes Assistant stores notes and reminder settings on your device. The note database is encrypted. Attached media is kept as files, and app settings are stored locally."
       },
       "permissions": {
         "title": "Permissions",
@@ -486,7 +486,7 @@
       },
       "ads": {
         "title": "Advertising and purchases",
-        "body": "Google Mobile Ads may process device identifiers, IP addresses, and ad interactions for advertising and measurement. When available, you can review or change Google consent choices in Premium under ad privacy options. Google Play handles purchases and provides purchase status to NoteCaller."
+        "body": "Google Mobile Ads may process device identifiers, IP addresses, and ad interactions for advertising and measurement. When available, you can review or change Google consent choices in Premium under ad privacy options. Google Play handles purchases and provides purchase status to Notes Assistant."
       },
       "rights": {
         "title": "Deleting data and contacting us",
@@ -495,9 +495,9 @@
     },
     "share": {
       "title": "Share app",
-      "summary": "Send the NoteCaller Google Play link",
+      "summary": "Send the Notes Assistant Google Play link",
       "description": "Share the Google Play link through an app of your choice.",
-      "message": "Try NoteCaller on Google Play\n{}",
+      "message": "Try Notes Assistant on Google Play\n{}",
       "unavailable": "Could not open the share sheet."
     },
     "otherApps": {
@@ -683,18 +683,18 @@
   },
   "privacy": "Privacy",
   "privacyLock": "Lock app",
-  "privacyLockExplanation": "Require device authentication after leaving NoteCaller. Blocks screenshots and hides the app preview in Recents. Incoming reminder calls and their reading screen remain accessible while locked. Set widget content privacy separately below.",
+  "privacyLockExplanation": "Require device authentication after leaving Notes Assistant. Blocks screenshots and hides the app preview in Recents. Incoming reminder calls and their reading screen remain accessible while locked. Set widget content privacy separately below.",
   "privacyWidget": "Widget privacy",
   "privacyFull": "Full content",
   "privacyTitleOnly": "Title only",
   "privacyHidden": "Hidden",
   "privacyUnlock": "Unlock",
-  "privacyLocked": "NoteCaller is locked",
+  "privacyLocked": "Notes Assistant is locked",
   "privacyLoading": "Loading privacy settings",
   "privacyCancel": "Cancel",
-  "privacyUnlockReason": "Unlock NoteCaller",
-  "privacyEnableReason": "Enable the NoteCaller lock",
-  "privacyDisableReason": "Disable the NoteCaller lock",
+  "privacyUnlockReason": "Unlock Notes Assistant",
+  "privacyEnableReason": "Enable the Notes Assistant lock",
+  "privacyDisableReason": "Disable the Notes Assistant lock",
   "privacyAuthenticationFailed": "Authentication was not completed.",
   "privacyAuthenticationUnavailable": "Set up a device screen lock or supported biometric authentication first.",
   "privacyWidgetUpdateFailed": "Widget privacy could not be updated.",

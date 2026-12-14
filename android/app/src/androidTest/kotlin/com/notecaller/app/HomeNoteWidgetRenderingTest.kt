@@ -242,6 +242,7 @@ class HomeNoteWidgetRenderingTest {
         try {
             prefs.edit().clear()
                 .putInt("app_locale", 7)
+                .putString("flutter.locale", "tr")
                 .putLong("text_untitled", 4L)
                 .putInt(WidgetItemRenderer.KEY_WIDGET_TAB, 1)
                 .putLong(WidgetItemRenderer.KEY_PAGE_ACTIVE, 0L)

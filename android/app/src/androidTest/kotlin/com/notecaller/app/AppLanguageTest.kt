@@ -1,0 +1,79 @@
+package com.notecaller.app
+
+import android.content.Context
+import android.content.ContextWrapper
+import android.content.Intent
+import android.graphics.drawable.BitmapDrawable
+import android.widget.ImageView
+import android.widget.TextView
+import androidx.test.platform.app.InstrumentationRegistry
+import com.gdelataillade.alarm.services.NotificationHandler
+import com.gdelataillade.alarm.services.NotificationLocale
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+class AppLanguageTest {
+    @Test
+    fun regionOnlyAppliesBeforeAnExplicitLanguageChoice() {
+        assertEquals("tr", NotificationLocale.resolveLanguage(null, "TR"))
+        assertEquals("en", NotificationLocale.resolveLanguage(null, "DE"))
+        assertEquals("en", NotificationLocale.resolveLanguage("ar", ""))
+        assertEquals("tr", NotificationLocale.resolveLanguage("tr_TR", "US"))
+        assertEquals("en", NotificationLocale.resolveLanguage("en-US", "TR"))
+    }
+
+    @Test
+    fun launcherLabelChangesWithoutBreakingExistingCallIntents() {
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        val pm = context.packageManager
+        val launcher = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER)
+            .setPackage(context.packageName)
+        val pending = NotificationHandler(context).buildCallOpenPendingIntent("language", 382)
+        val initial = NotificationLocale.languageCode(context)
+        try {
+            for ((language, name) in listOf("tr" to "Not Asistanı", "en" to "Notes Assistant")) {
+                AppLanguageController.selectLauncher(context, language)
+                val entry = pm.queryIntentActivities(launcher, 0).single()
+                assertEquals(name, entry.loadLabel(pm).toString())
+                assertEquals(MainActivity::class.java.name, entry.activityInfo.targetActivity)
+                assertEquals(pending, NotificationHandler(context).buildCallOpenPendingIntent("language", 382))
+            }
+        } finally {
+            AppLanguageController.selectLauncher(context, initial)
+        }
+    }
+
+    @Test
+    fun bothWidgetsUseTheSelectedLanguageAndTheRightArtwork() {
+        val instrumentation = InstrumentationRegistry.getInstrumentation()
+        val context = object : ContextWrapper(instrumentation.targetContext) {
+            override fun getSharedPreferences(name: String, mode: Int) =
+                super.getSharedPreferences("isolated_language_test", mode)
+        }
+        val prefs = context.getSharedPreferences("isolated_language_test", Context.MODE_PRIVATE)
+        try {
+            for (language in listOf("tr", "en")) {
+                prefs.edit().putString("flutter.locale", language).apply()
+                val strings = NotificationLocale.localizedContext(context)
+                val english = language == "en"
+                assertEquals(if (english) "Notes Assistant" else "Not Asistanı", strings.getString(R.string.app_name))
+                val art = if (english) R.drawable.quick_note_art_en else R.drawable.quick_note_art_tr
+                val quick = NaturalNoteWidgetProvider.preview(context)
+                val notes = AppLanguageController.notesPreview(context, language)
+                instrumentation.runOnMainSync {
+                    val icon = quick.apply(context, null).findViewById<ImageView>(R.id.natural_note_widget_icon)
+                    assertNotNull(icon.drawable)
+                    val expected = (strings.getDrawable(art) as BitmapDrawable).bitmap
+                    assertTrue(expected.sameAs((icon.drawable as BitmapDrawable).bitmap))
+                    assertEquals(if (english) "Quick Note" else "Hızlı Not", icon.contentDescription.toString())
+                    val tab = notes.apply(context, null).findViewById<TextView>(R.id.widget_preview_tab_active_text)
+                    assertEquals(if (english) "Active" else "Aktif", tab.text.toString())
+                }
+            }
+        } finally {
+            prefs.edit().clear().apply()
+        }
+    }
+}

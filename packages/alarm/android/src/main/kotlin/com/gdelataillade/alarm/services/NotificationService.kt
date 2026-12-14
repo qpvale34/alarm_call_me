@@ -23,7 +23,14 @@ import com.gdelataillade.alarm.alarm.AlarmReceiver
 import com.gdelataillade.alarm.alarm.R
 import com.gdelataillade.alarm.models.NotificationSettings
 import java.io.File
+import java.util.Locale
 import kotlin.math.min
+
+// Alarm and reminder PendingIntents must survive a launcher language switch.
+internal fun Context.alarmLaunchIntent(): Intent? =
+    packageManager.getLaunchIntentForPackage(packageName)?.apply {
+        resolveActivityInfo(packageManager, 0)?.targetActivity?.let { setClassName(packageName, it) }
+    }
 
 /**
  * Builds the foreground-service notification that owns an audible alarm.
@@ -32,7 +39,10 @@ import kotlin.math.min
  * required foreground notification is already the visible call notification;
  * the application does not need to post a competing second card.
  */
-class NotificationHandler(private val context: Context) {
+class NotificationHandler @JvmOverloads constructor(
+    private val context: Context,
+    private val systemLanguage: String = NotificationLocale.systemLocale(context).language,
+) {
     companion object {
         private const val TAG = "NotificationHandler"
         const val CHANNEL_ID = "alarm_plugin_channel"
@@ -155,7 +165,7 @@ class NotificationHandler(private val context: Context) {
         }
         val caller = personBuilder.build()
 
-        val builder = NotificationCompat.Builder(context, CHANNEL_ID)
+        val builder = NotificationCompat.Builder(strings, CHANNEL_ID)
             .setSmallIcon(iconResId)
             .setContentTitle(callerName)
             .setContentText(body)
@@ -170,9 +180,10 @@ class NotificationHandler(private val context: Context) {
             .setContentIntent(openIntent)
             .setDeleteIntent(declineIntent)
             .addPerson(caller)
-        // Do not colorize: several OEM skins paint an unwanted dark
-        // backing pill behind the decline CallStyle button.
-        runCatching {
+        // SystemUI recreates CallStyle actions in the phone language. Use our
+        // own actions when it differs, retaining the same intents and priority.
+        val language = NotificationLocale.languageCode(context)
+        val nativeActions = language == systemLanguage && runCatching {
             builder.setStyle(
                 NotificationCompat.CallStyle
                     .forIncomingCall(caller, declineIntent, answerIntent)
@@ -180,15 +191,22 @@ class NotificationHandler(private val context: Context) {
             )
         }.onFailure {
             Log.w(TAG, "Falling back from CallStyle notification", it)
-            builder.addAction(0, strings.getString(R.string.note_call_decline), declineIntent)
-            builder.addAction(0, strings.getString(R.string.note_call_answer), answerIntent)
-        }
+        }.isSuccess
 
-        builder.addAction(
-            0,
-            strings.getString(R.string.note_call_silence),
-            alarmActionPendingIntent(alarmId, AlarmReceiver.ACTION_ALARM_SILENCE),
-        )
+        fun label(id: Int): String {
+            val text = strings.getString(id)
+            // Otherwise Turkish launchers capitalize "Silence" as "SİLENCE".
+            return if (language == "en" && systemLanguage == "tr") text.uppercase(Locale.ENGLISH) else text
+        }
+        if (!nativeActions) {
+            builder.setWhen(0L).setShowWhen(false)
+            builder.addAction(0, label(R.string.note_call_decline), declineIntent)
+        }
+        builder.addAction(0, label(R.string.note_call_silence),
+            alarmActionPendingIntent(alarmId, AlarmReceiver.ACTION_ALARM_SILENCE))
+        if (!nativeActions) {
+            builder.addAction(0, label(R.string.note_call_answer), answerIntent)
+        }
         if (fullScreen && !suppressHeadsUp) {
             builder.setFullScreenIntent(openIntent, true)
         }
@@ -232,7 +250,7 @@ class NotificationHandler(private val context: Context) {
             .appendQueryParameter("noteId", noteId)
             .appendQueryParameter("alarmId", alarmId.toString())
             .build()
-        val launcher = context.packageManager.getLaunchIntentForPackage(context.packageName)
+        val launcher = context.alarmLaunchIntent()
         return Intent(Intent.ACTION_VIEW, uri).apply {
             component = launcher?.component
             setPackage(context.packageName)

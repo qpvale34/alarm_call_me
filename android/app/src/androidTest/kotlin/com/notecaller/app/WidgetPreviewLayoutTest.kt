@@ -69,6 +69,9 @@ class WidgetPreviewLayoutTest {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
             assertEquals(R.layout.widget_preview, providerInfo.previewLayout)
         }
+        assertEquals(R.drawable.widget_preview_image, providerInfo.previewImage)
+        val preview = context.getDrawable(providerInfo.previewImage)!!
+        assertTrue(preview.intrinsicWidth > 0 && preview.intrinsicHeight > 0)
 
         instrumentation.runOnMainSync {
             val root = RemoteViews(context.packageName, R.layout.widget_preview).apply(context, null)

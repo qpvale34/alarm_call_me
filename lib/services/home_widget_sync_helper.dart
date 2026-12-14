@@ -1,10 +1,10 @@
 import 'dart:async';
 import 'dart:convert';
-import 'dart:ui';
 
 import 'package:clock_analog/core/logger.dart';
 import 'package:clock_analog/core/performance_trace.dart';
 import 'package:clock_analog/model/note_model.dart';
+import 'package:clock_analog/services/app_language.dart';
 import 'package:clock_analog/services/privacy_service.dart';
 import 'package:clock_analog/utils/bounded_selection.dart';
 import 'package:clock_analog/services/voice_customization_service.dart';
@@ -189,14 +189,6 @@ class HomeWidgetSyncHelper {
     }
   }
 
-  String _resolveFallbackLocale() {
-    final candidate =
-        (_lastWidgetLocale ?? PlatformDispatcher.instance.locale.languageCode)
-            .toLowerCase();
-    if (candidate == 'en') return candidate;
-    return 'tr';
-  }
-
   Future<void> _saveStringWithTimeout(String key, String value) {
     return HomeWidget.saveWidgetData<String>(key, value)
         .timeout(_channelTimeout);
@@ -226,7 +218,7 @@ class HomeWidgetSyncHelper {
           locale = null;
         }
       }
-      final resolvedLocale = locale ?? _resolveFallbackLocale();
+      final resolvedLocale = locale ?? (await AppLanguage.load()).languageCode;
 
       final activeList = snapshotObject['active'] as List<dynamic>;
       final pastList = snapshotObject['past'] as List<dynamic>;

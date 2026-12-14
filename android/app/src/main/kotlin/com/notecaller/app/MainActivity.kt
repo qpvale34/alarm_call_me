@@ -80,6 +80,15 @@ class MainActivity : FlutterActivity() {
                         methodChannel?.invokeMethod("onWidgetClicked", pendingNavigationUris.removeFirst())
                     }
                 }
+                "syncAppLanguage" -> {
+                    val language = call.arguments as? String
+                    if (language != "tr" && language != "en") {
+                        result.error("bad_args", "Unsupported language", null)
+                    } else {
+                        HomeNoteWidgetProvider.syncLanguage(this, language)
+                        result.success(null)
+                    }
+                }
                 "refreshWidgets" -> {
                     HomeNoteWidgetProvider.refreshAllAsync(applicationContext)
                     result.success(true)

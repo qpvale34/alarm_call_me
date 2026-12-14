@@ -8,6 +8,7 @@ import 'package:alarm/alarm.dart';
 import 'package:alarm/service/alarm_storage.dart';
 import 'package:clock_analog/core/security/security_guard.dart';
 import 'package:clock_analog/services/alarm_coordinator.dart';
+import 'package:clock_analog/services/app_language.dart';
 import 'package:clock_analog/services/call_occurrence_repository.dart';
 import 'package:clock_analog/services/call_notification_service.dart';
 import 'package:clock_analog/services/caller_avatar_service.dart';
@@ -53,6 +54,7 @@ void main() async {
   PaintingBinding.instance.imageCache.maximumSize = 100;
   PaintingBinding.instance.imageCache.maximumSizeBytes = 35 << 20;
   final startupSpan = PerformanceTrace.start('cold_start_to_first_frame');
+  final initialLocale = await AppLanguage.load(initialize: true);
   await Future.wait([
     EasyLocalization.ensureInitialized(),
     initializeDateFormatting('tr_TR', null),
@@ -68,12 +70,15 @@ void main() async {
         Locale('en'),
       ],
       path: 'assets/translations',
-      fallbackLocale: const Locale('tr'),
-      startLocale: const Locale('tr'),
+      fallbackLocale: initialLocale,
+      startLocale: initialLocale,
       child: const MyApp(),
     ),
   );
-  WidgetsBinding.instance.addPostFrameCallback((_) => startupSpan.end());
+  WidgetsBinding.instance.addPostFrameCallback((_) {
+    startupSpan.end();
+    unawaited(AppLanguage.syncAndroid(initialLocale));
+  });
 }
 
 class MyApp extends StatefulWidget {
@@ -1480,7 +1485,7 @@ class _MyAppState extends State<MyApp> with WidgetsBindingObserver {
               navigatorKey: _navigatorKey,
               navigatorObservers: [_privacyCallObserver, _privacyBackObserver],
               debugShowCheckedModeBanner: false,
-              title: 'NoteCaller',
+              title: context.tr('homeHeader.brandTitle'),
               localizationsDelegates: context.localizationDelegates,
               supportedLocales: context.supportedLocales,
               locale: context.locale,

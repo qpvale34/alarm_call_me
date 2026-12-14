@@ -11,6 +11,7 @@ import android.util.Log
 import android.view.View
 import android.widget.RemoteViews
 import android.widget.RemoteViewsService
+import com.gdelataillade.alarm.services.NotificationLocale
 import androidx.annotation.RequiresApi
 import org.json.JSONArray
 import org.json.JSONObject
@@ -213,7 +214,8 @@ object WidgetItemRenderer {
     fun loadSnapshot(context: Context): Snapshot {
         val widgetData = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
         val currentTab = getCurrentTab(widgetData)
-        val appLocale = stringPreference(widgetData, "app_locale", "tr") ?: "tr"
+        val appLocale = stringPreference(widgetData, "app_locale", null)
+            ?: NotificationLocale.languageCode(context)
         val textPassed = stringPreference(widgetData, "text_passed", defaultPassedText(appLocale))
             ?: defaultPassedText(appLocale)
         val textUntitled = stringPreference(widgetData, "text_untitled", defaultUntitledText(appLocale))

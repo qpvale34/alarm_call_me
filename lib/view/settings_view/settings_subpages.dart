@@ -1,6 +1,7 @@
 import 'dart:io';
 
 import 'package:clock_analog/core/logger.dart';
+import 'package:clock_analog/services/app_language.dart';
 import 'package:clock_analog/services/permission_service.dart';
 import 'package:clock_analog/services/quick_note_preferences.dart';
 import 'package:clock_analog/services/voice_customization_service.dart';
@@ -303,6 +304,7 @@ class LanguageSettingsPage extends StatelessWidget {
         key: Key('lang_option_${locale.languageCode}'),
         onTap: () async {
           await context.setLocale(locale);
+          await AppLanguage.syncAndroid(locale);
           try {
             if (context.mounted) {
               await context.read<NoteCubit>().updateHomeWidget(

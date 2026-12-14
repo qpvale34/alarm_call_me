@@ -72,7 +72,7 @@
     </queries>
 
     <application
-        android:label="Not Asistanı"
+        android:label="@string/app_name"
         android:name="${applicationName}"
         android:icon="@mipmap/launcher_icon"
         android:allowBackup="false"
@@ -103,10 +103,6 @@
             <meta-data
               android:name="flutter_deeplinking_enabled"
               android:value="false" />
-            <intent-filter>
-                <action android:name="android.intent.action.MAIN"/>
-                <category android:name="android.intent.category.LAUNCHER"/>
-            </intent-filter>
             <!-- Deep Link Handler for notecaller:// scheme -->
             <intent-filter>
                 <action android:name="android.intent.action.VIEW" />
@@ -120,13 +116,37 @@
                 <data android:scheme="notecaller" android:host="premium" />
             </intent-filter>
         </activity>
+        <!-- Launchers can load labels in their own locale. Only one alias is
+             visible. Deep links and alarm intents always use MainActivity. -->
+        <activity-alias
+            android:name=".EnglishLauncher"
+            android:enabled="@bool/english_launcher"
+            android:exported="true"
+            android:label="@string/launcher_name_en"
+            android:targetActivity=".MainActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias
+            android:name=".TurkishLauncher"
+            android:enabled="@bool/turkish_launcher"
+            android:exported="true"
+            android:label="@string/launcher_name_tr"
+            android:targetActivity=".MainActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
         <meta-data
             android:name="flutterEmbedding"
             android:value="2" />
         <!-- Home Widget Provider -->
         <receiver android:name=".HomeNoteWidgetProvider"
             android:exported="true"
-            android:label="Not Asistanı">
+            android:label="@string/app_name">
             <intent-filter>
                 <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
                 <action android:name="android.appwidget.action.APPWIDGET_ENABLED" />

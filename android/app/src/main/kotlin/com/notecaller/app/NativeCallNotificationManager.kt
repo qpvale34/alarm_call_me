@@ -43,9 +43,7 @@ class NativeCallNotificationManager(private val context: Context) {
             .ifBlank { strings.getString(AlarmResources.string.note_call_default_title) }
         val body = (args["body"] as? String).orEmpty()
         val imagePath = args["contactImagePath"] as? String
-        val fallbackIntent = context.packageManager
-            .getLaunchIntentForPackage(context.packageName)
-            ?: Intent(Intent.ACTION_MAIN).setPackage(context.packageName)
+        val fallbackIntent = Intent(context, MainActivity::class.java).setAction(Intent.ACTION_MAIN)
         val contentIntent = PendingIntent.getActivity(
             context,
             alarmId,

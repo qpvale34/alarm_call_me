@@ -77,7 +77,7 @@ internal object PrivacyWidgetRedactor {
     }
 
     fun hiddenSubtitle(locale: String): String = when (locale) {
-        "en" -> "Tap to open NoteCaller"
-        else -> "NoteCaller’ı açmak için dokunun"
+        "en" -> "Tap to open Notes Assistant"
+        else -> "Not Asistanı’nı açmak için dokunun"
     }
 }

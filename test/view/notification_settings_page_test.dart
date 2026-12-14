@@ -96,7 +96,7 @@ void main() {
     await reveal(tester, 'notification_test_button');
     expect(
       tester.widget<Text>(control('notification_preview_title')).data,
-      'NoteCaller reminder',
+      'Notes Assistant reminder',
     );
     expect(
       tester.widget<Text>(control('notification_preview_body')).data,

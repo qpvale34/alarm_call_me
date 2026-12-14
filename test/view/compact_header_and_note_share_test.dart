@@ -145,14 +145,14 @@ void main() {
 
     expect(find.text('1 active'), findsOneWidget);
     expect(find.byTooltip('Show / hide info banner'), findsOneWidget);
-    expect(find.text('NoteCaller'), findsOneWidget);
+    expect(find.text('Notes Assistant'), findsOneWidget);
     expect(find.text('What you can add to your notes:'), findsNothing);
     await tester.tap(find.byKey(const Key('active_notes_info_toggle_btn')));
     await tester.pumpAndSettle();
     expect(find.text('What you can add to your notes:'), findsOneWidget);
     expect(
         find.text(
-            'Let NoteCaller call you and read your saved notes aloud as a reminder.'),
+            'Let Notes Assistant call you and read your saved notes aloud as a reminder.'),
         findsOneWidget);
     for (final label in [
       'Text',
@@ -181,7 +181,7 @@ void main() {
     expect(find.text('What you can add to your notes:'), findsNothing);
     expect(
         find.text(
-            'Let NoteCaller call you and read your saved notes aloud as a reminder.'),
+            'Let Notes Assistant call you and read your saved notes aloud as a reminder.'),
         findsNothing);
     await tester.pumpWidget(const SizedBox.shrink());
   });

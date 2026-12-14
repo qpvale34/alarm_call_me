@@ -6,6 +6,7 @@ import android.content.Intent
 import android.net.Uri
 import android.view.View
 import android.widget.RemoteViews
+import com.gdelataillade.alarm.services.NotificationLocale
 
 /** Shared fail-closed premium check for both native widget providers. */
 internal object WidgetPremiumGate {
@@ -25,6 +26,9 @@ internal object WidgetPremiumGate {
         context.packageName,
         R.layout.locked_widget_layout,
     ).apply {
+        val strings = NotificationLocale.localizedContext(context)
+        setTextViewText(R.id.widget_premium_title, strings.getString(R.string.widget_premium_title))
+        setTextViewText(R.id.widget_premium_message, strings.getString(R.string.widget_premium_message))
         setViewVisibility(R.id.widget_premium_title, if (compact) View.GONE else View.VISIBLE)
         setViewVisibility(R.id.widget_premium_message, if (compact) View.GONE else View.VISIBLE)
         setViewVisibility(R.id.widget_premium_compact, if (compact) View.VISIBLE else View.GONE)

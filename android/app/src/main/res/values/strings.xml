@@ -1,13 +1,16 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="app_name">ReminderCall</string>
-    <string name="widget_description">Planlanan notlarınızı ana ekranınızda görüntüleyin ve yönetin</string>
-    <string name="widget_initial_status">Not Asistanı hazırlanıyor…</string>
-    <string name="widget_repeating_reminder">Tekrarlayan hatırlatma</string>
-    <string name="natural_note_widget_label">Hızlı Not</string>
-    <string name="quick_note_add_label">Hızlı Not Ekle</string>
-    <string name="natural_note_widget_description">Doğal dille hızlı bir hatırlatma yazın</string>
-    <string name="widget_premium_title">Premium ile açın</string>
-    <string name="widget_premium_message">NotCaller widget’larını kullanmak için Premium’a geçin</string>
+    <string name="app_name">@string/launcher_name_en</string>
+    <string name="launcher_name_en" translatable="false">Notes Assistant</string>
+    <string name="launcher_name_tr" translatable="false">Not Asistanı</string>
+    <bool name="english_launcher">true</bool>
+    <bool name="turkish_launcher">false</bool>
+    <item type="drawable" name="quick_note_art">@drawable/quick_note_art_en</item>
+    <string name="widget_description">View and manage your scheduled notes on your home screen</string>
+    <string name="natural_note_widget_label">Quick Note</string>
+    <string name="quick_note_add_label">Add quick note</string>
+    <string name="natural_note_widget_description">Write a quick reminder in natural language</string>
+    <string name="widget_premium_title">Unlock with Premium</string>
+    <string name="widget_premium_message">Upgrade to Premium to use Notes Assistant widgets</string>
     <string name="widget_premium_compact" translatable="false">Premium</string>
 </resources>

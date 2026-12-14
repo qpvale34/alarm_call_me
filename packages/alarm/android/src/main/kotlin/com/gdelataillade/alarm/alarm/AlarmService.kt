@@ -19,6 +19,7 @@ import android.os.Build
 import com.gdelataillade.alarm.models.AlarmSettings
 import com.gdelataillade.alarm.services.AlarmRingingLiveData
 import com.gdelataillade.alarm.services.NotificationHandler
+import com.gdelataillade.alarm.services.alarmLaunchIntent
 import com.gdelataillade.alarm.services.NotificationOnKillService
 import io.flutter.Log
 import kotlinx.serialization.json.Json
@@ -71,8 +72,7 @@ class AlarmService : Service() {
 
         // Build the notification
         val notificationHandler = NotificationHandler(this)
-        val appIntent =
-            applicationContext.packageManager.getLaunchIntentForPackage(applicationContext.packageName)
+        val appIntent = applicationContext.alarmLaunchIntent()
         val pendingIntent = PendingIntent.getActivity(
             this,
             id,

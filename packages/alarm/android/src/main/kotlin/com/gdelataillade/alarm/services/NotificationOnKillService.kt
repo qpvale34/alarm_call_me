@@ -57,7 +57,7 @@ class NotificationOnKillService : Service() {
     @RequiresApi(Build.VERSION_CODES.O)
     override fun onTaskRemoved(rootIntent: Intent?) {
         try {
-            val notificationIntent = packageManager.getLaunchIntentForPackage(packageName)
+            val notificationIntent = alarmLaunchIntent()
             val pendingIntent = PendingIntent.getActivity(
                 this,
                 0,

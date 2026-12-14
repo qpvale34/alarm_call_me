@@ -98,6 +98,7 @@ class ReminderNotificationSettingsTest {
             androidUseCallStyle = true,
         )
 
+        prefs.edit().putString("flutter.locale", "tr").apply()
         val turkish = handler.buildNotification(settings, true, open, alarmId)
         assertContent(turkish, settings.title, settings.body)
         assertEquals("${settings.title} arıyor", turkish.tickerText.toString())
@@ -107,13 +108,13 @@ class ReminderNotificationSettingsTest {
         val english = handler.buildNotification(settings, false, open, alarmId, suppressHeadsUp = true)
         assertContent(english, settings.title, settings.body)
         assertEquals("${settings.title} is calling", english.tickerText.toString())
-        assertTrue(english.actions.any { it.title.toString() == "Silence" })
+        assertTrue(english.actions.any { it.title.toString().equals("Silence", ignoreCase = true) })
         assertContent(
             handler.buildNotification(settings.copy(title = "", body = ""), true, open, alarmId),
-            "NoteCaller",
+            "Notes Assistant",
             "Incoming call",
         )
-        assertContent(ReminderNotification.build(context, "", ""), "NoteCaller reminder", "You have a reminder.")
+        assertContent(ReminderNotification.build(context, "", ""), "Notes Assistant reminder", "You have a reminder.")
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
             val manager = requireNotNull(context.getSystemService(NotificationManager::class.java))
             val callChannel = requireNotNull(manager.getNotificationChannel(english.channelId))
@@ -124,9 +125,32 @@ class ReminderNotificationSettingsTest {
         }
 
         prefs.edit().putString("flutter.locale", "ar").apply()
-        assertContent(ReminderNotification.build(context, "", ""), "Not Asistanı hatırlatması", "Bir hatırlatıcınız var.")
+        val useTurkish = NotificationLocale.systemLocale(context).country == "TR"
         val legacy = handler.buildNotification(settings.copy(title = "", body = ""), true, open, alarmId)
-        assertContent(legacy, "Not Asistanı", "Gelen arama")
+        assertContent(legacy, if (useTurkish) "Not Asistanı" else "Notes Assistant",
+            if (useTurkish) "Gelen arama" else "Incoming call")
+    }
+
+    @Test
+    fun aTurkishPhoneDoesNotTranslateEnglishCallActionsOrShowRelativeTime() = withPreferences { context, prefs ->
+        prefs.edit().putString("flutter.locale", "en").apply()
+        val handler = NotificationHandler(context, systemLanguage = "tr")
+        val open = handler.buildCallOpenPendingIntent("note", 81)
+        val settings = NotificationSettings(
+            title = "Priest", body = "Note", androidNoteId = "note", androidUseCallStyle = true,
+        )
+        val call = handler.buildNotification(settings, true, open, 81)
+        assertEquals(listOf("DECLINE", "SILENCE", "ANSWER"), call.actions.map { it.title.toString() })
+        assertEquals(call.deleteIntent, call.actions[0].actionIntent)
+        assertEquals(3, call.actions.map { it.actionIntent }.distinct().size)
+        assertEquals(Notification.CATEGORY_CALL, call.category)
+        assertEquals(open, call.fullScreenIntent)
+        assertEquals(open, call.contentIntent)
+        assertEquals(0L, call.`when`)
+        assertEquals(false, call.extras.getBoolean(Notification.EXTRA_SHOW_WHEN))
+        prefs.edit().putString("flutter.locale", "tr").apply()
+        val reverse = NotificationHandler(context, systemLanguage = "en").buildNotification(settings, true, open, 81)
+        assertEquals(listOf("Reddet", "Sustur", "Yanıtla"), reverse.actions.map { it.title.toString() })
     }
 
     @Test

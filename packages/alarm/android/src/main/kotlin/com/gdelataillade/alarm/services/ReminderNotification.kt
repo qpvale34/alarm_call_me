@@ -64,7 +64,7 @@ object ReminderNotification {
 
         val builder = build(context, title, body, config, channelId ?: TAG)
         if (timeoutMillis > 0) builder.setTimeoutAfter(timeoutMillis)
-        context.packageManager.getLaunchIntentForPackage(context.packageName)?.let { launch ->
+        context.alarmLaunchIntent()?.let { launch ->
             noteId?.let {
                 launch.action = Intent.ACTION_VIEW
                 launch.data = Uri.Builder().scheme("notecaller").authority("note").appendPath(it).build()
