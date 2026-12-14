@@ -3,6 +3,7 @@ import 'package:clock_analog/services/voice_customization_service.dart';
 import 'package:clock_analog/utils/interactive_note_parser.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
+import 'package:flutter/widgets.dart' show StringCharacters;
 import 'package:flutter_tts/flutter_tts.dart';
 
 /// Represents a single Android/iOS system TTS voice exposed by `flutter_tts`.
@@ -372,18 +373,28 @@ class TtsService {
     await _speakSegments(<String>[spoken], localeCode);
   }
 
-  // Match whole keycaps without stripping digits. Unicode format characters
-  // include the joiners and invisible tag letters used by emoji sequences.
-  static final _emojiSequences = RegExp(
-    r'(?:[#*0-9]\uFE0F?\u20E3|[\p{Extended_Pictographic}\p{Regional_Indicator}\p{Emoji_Modifier}\p{Cf}\uFE0E\uFE0F])+',
-    unicode: true,
-  );
+  // Keep flags, skin tones, keycaps and joined family symbols together.
+  static bool _isEmoji(String character) {
+    final code = character.runes.first;
+    return character.contains('\uFE0F') ||
+        character.contains('\u20E3') ||
+        (code >= 0x1F000 && code <= 0x1FAFF) ||
+        (code >= 0x2600 && code <= 0x27BF) ||
+        (code >= 0x23E9 && code <= 0x23F3) ||
+        (code >= 0x25FB && code <= 0x25FE) ||
+        (code >= 0x2B1B && code <= 0x2B1C) ||
+        code == 0x231A ||
+        code == 0x231B ||
+        code == 0x2B50 ||
+        code == 0x2B55;
+  }
 
   /// Preserve word and line boundaries for the checklist parser.
   @visibleForTesting
   static String removeEmojiSequences(String text) {
-    return text
-        .replaceAll(_emojiSequences, ' ')
+    return text.characters
+        .map((character) => _isEmoji(character) ? ' ' : character)
+        .join()
         .replaceAll('\r\n', '\n')
         .replaceAll('\r', '\n')
         .split('\n')
