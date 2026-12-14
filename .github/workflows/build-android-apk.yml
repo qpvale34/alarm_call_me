@@ -121,7 +121,6 @@ jobs:
       - name: Prepare Android tests
         run: |
           flutter pub get
-          echo "flutter.sdk=$FLUTTER_ROOT" >> android/local.properties
           sed -i '/^org\.gradle\.java\.home=/d; /^org\.gradle\.jvmargs=/d' android/gradle.properties
           echo 'org.gradle.jvmargs=-Xmx4096M -XX:MaxMetaspaceSize=1024M -Dfile.encoding=UTF-8' >> android/gradle.properties
           cd android

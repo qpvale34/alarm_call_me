@@ -375,8 +375,7 @@ class TtsService {
   // Match whole keycaps without stripping digits. Unicode format characters
   // include the joiners and invisible tag letters used by emoji sequences.
   static final _emojiSequences = RegExp(
-    r'(?:[#*0-9]\uFE0F?\u20E3|[\p{Extended_Pictographic}\p{Regional_Indicator}'
-    r'\p{Emoji_Modifier}\p{Cf}\uFE0E\uFE0F])+',
+    r'(?:[#*0-9]\uFE0F?\u20E3|[\p{Extended_Pictographic}\p{Regional_Indicator}\p{Emoji_Modifier}\p{Cf}\uFE0E\uFE0F])+',
     unicode: true,
   );
 
