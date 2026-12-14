@@ -1485,7 +1485,7 @@ class _MyAppState extends State<MyApp> with WidgetsBindingObserver {
               navigatorKey: _navigatorKey,
               navigatorObservers: [_privacyCallObserver, _privacyBackObserver],
               debugShowCheckedModeBanner: false,
-              title: context.tr('homeHeader.brandTitle'),
+              onGenerateTitle: (context) => context.tr('homeHeader.brandTitle'),
               localizationsDelegates: context.localizationDelegates,
               supportedLocales: context.supportedLocales,
               locale: context.locale,

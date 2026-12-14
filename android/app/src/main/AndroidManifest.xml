@@ -103,6 +103,14 @@
             <meta-data
               android:name="flutter_deeplinking_enabled"
               android:value="false" />
+            <!-- Flutter's launch probe looks for an activity, not an alias.
+                 Restrict this stable entry to the app URI so the ordinary
+                 launcher query (which has no data) sees just one icon. -->
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+                <data android:scheme="notecaller" android:host="open_app" />
+            </intent-filter>
             <!-- Deep Link Handler for notecaller:// scheme -->
             <intent-filter>
                 <action android:name="android.intent.action.VIEW" />

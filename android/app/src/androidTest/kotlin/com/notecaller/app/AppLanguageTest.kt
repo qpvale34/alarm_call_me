@@ -4,6 +4,7 @@ import android.content.Context
 import android.content.ContextWrapper
 import android.content.Intent
 import android.graphics.drawable.BitmapDrawable
+import android.net.Uri
 import android.widget.ImageView
 import android.widget.TextView
 import androidx.test.platform.app.InstrumentationRegistry
@@ -30,6 +31,7 @@ class AppLanguageTest {
         val pm = context.packageManager
         val launcher = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER)
             .setPackage(context.packageName)
+        val direct = Intent(launcher).setData(Uri.parse("notecaller://open_app"))
         val pending = NotificationHandler(context).buildCallOpenPendingIntent("language", 382)
         val initial = NotificationLocale.languageCode(context)
         try {
@@ -38,6 +40,7 @@ class AppLanguageTest {
                 val entry = pm.queryIntentActivities(launcher, 0).single()
                 assertEquals(name, entry.loadLabel(pm).toString())
                 assertEquals(MainActivity::class.java.name, entry.activityInfo.targetActivity)
+                assertEquals(MainActivity::class.java.name, pm.queryIntentActivities(direct, 0).single().activityInfo.name)
                 assertEquals(pending, NotificationHandler(context).buildCallOpenPendingIntent("language", 382))
             }
         } finally {

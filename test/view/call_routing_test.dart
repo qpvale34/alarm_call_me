@@ -196,6 +196,12 @@ void main() {
   testWidgets('visible snoozed call keeps the English notification label',
       (tester) async {
     await openApp(tester);
+    expect(
+      find.byWidgetPredicate(
+        (widget) => widget is Title && widget.title == 'Notes Assistant',
+      ),
+      findsWidgets,
+    );
     final displayedNames = <String>[];
     messenger.setMockMethodCallHandler(_notificationChannel, (call) async {
       if (call.method == 'setCallUiVisible') {
