@@ -89,7 +89,7 @@ Map<String, dynamic> _trTranslations = <String, dynamic>{};
 Widget _wrapWithApp(Widget child, {required NoteCubit cubit}) {
   const surface = Color(0xFFE0E5EC);
   return EasyLocalization(
-    supportedLocales: const [Locale('tr'), Locale('en'), Locale('ar')],
+    supportedLocales: const [Locale('tr'), Locale('en')],
     path: 'assets/translations',
     fallbackLocale: const Locale('tr'),
     startLocale: const Locale('tr'),
@@ -228,7 +228,7 @@ void main() {
 
     await tester.pumpWidget(
       EasyLocalization(
-        supportedLocales: const [Locale('tr'), Locale('en'), Locale('ar')],
+        supportedLocales: const [Locale('tr'), Locale('en')],
         path: 'assets/translations',
         fallbackLocale: const Locale('tr'),
         startLocale: const Locale('tr'),

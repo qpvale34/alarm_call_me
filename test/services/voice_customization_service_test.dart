@@ -5,6 +5,29 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 void main() {
   group('VoiceCustomizationService', () {
+    test('migrates legacy Arabic reading mode and keeps selected system voice',
+        () async {
+      SharedPreferences.setMockInitialValues(<String, Object>{
+        'pref_tts_reading_language': 'ar',
+        'pref_tts_system_voice_name': 'arabic-installed-voice',
+        'pref_tts_system_voice_locale': 'ar-SA',
+      });
+      final service = VoiceCustomizationService();
+      service.resetForTesting();
+
+      final migrated = await service.load(force: true);
+
+      expect(migrated.readingLanguageMode, 'auto');
+      expect(migrated.selectedSystemVoiceName, 'arabic-installed-voice');
+      expect(migrated.selectedSystemVoiceLocale, 'ar-SA');
+      expect(
+        UserCustomizationPreferences(readingLanguageMode: 'ar')
+            .sanitized()
+            .readingLanguageMode,
+        'auto',
+      );
+    });
+
     test('persists, clamps, and resets all voice & call preferences', () async {
       SharedPreferences.setMockInitialValues(<String, Object>{});
       final service = VoiceCustomizationService();

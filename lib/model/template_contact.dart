@@ -73,6 +73,11 @@ class TemplateContacts {
       imagePath: 'assets/images/imam.webp',
     ),
     TemplateContact(
+      id: 'priest',
+      name: 'contact.priest',
+      imagePath: 'assets/images/priest.webp',
+    ),
+    TemplateContact(
       id: 'pharmacist',
       name: 'contact.pharmacist',
       imagePath: 'assets/images/eczaci.webp',

@@ -26,11 +26,11 @@ import 'package:share_plus/share_plus.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 class _MemAssetLoader extends AssetLoader {
-  const _MemAssetLoader(this._tr);
-  final Map<String, dynamic> _tr;
+  const _MemAssetLoader();
 
   @override
-  Future<Map<String, dynamic>> load(String path, Locale locale) async => _tr;
+  Future<Map<String, dynamic>> load(String path, Locale locale) async =>
+      locale.languageCode == 'en' ? _enJson : _trJson;
 }
 
 class _TestPremium extends PremiumService {
@@ -65,14 +65,19 @@ class _NoOpWidgetSync extends HomeWidgetSyncHelper {
 }
 
 late Map<String, dynamic> _trJson;
+late Map<String, dynamic> _enJson;
 
-Widget _wrapWithApp(Widget child, {required NoteCubit cubit}) {
+Widget _wrapWithApp(
+  Widget child, {
+  required NoteCubit cubit,
+  Locale locale = const Locale('tr'),
+}) {
   return EasyLocalization(
-    supportedLocales: const <Locale>[Locale('tr'), Locale('en'), Locale('ar')],
+    supportedLocales: const <Locale>[Locale('tr'), Locale('en')],
     path: 'assets/translations',
     fallbackLocale: const Locale('tr'),
-    startLocale: const Locale('tr'),
-    assetLoader: _MemAssetLoader(_trJson),
+    startLocale: locale,
+    assetLoader: const _MemAssetLoader(),
     saveLocale: false,
     child: BlocProvider<NoteCubit>.value(
       value: cubit,
@@ -101,8 +106,84 @@ void main() {
     SharedPreferences.setMockInitialValues(<String, Object>{});
     _trJson = jsonDecode(File('assets/translations/tr.json').readAsStringSync())
         as Map<String, dynamic>;
+    _enJson = jsonDecode(File('assets/translations/en.json').readAsStringSync())
+        as Map<String, dynamic>;
     await EasyLocalization.ensureInitialized();
     await initializeDateFormatting('tr');
+  });
+
+  testWidgets('Active header and expanded info are English and hide cleanly',
+      (tester) async {
+    SharedPreferences.setMockInitialValues(<String, Object>{});
+    VoiceCustomizationService().resetForTesting();
+    final db = _FakeDb();
+    final now = DateTime.now();
+    db.store['english-note'] = NoteModel(
+      id: 'english-note',
+      title: 'Meeting',
+      textContent: 'Prepare slides',
+      contactId: 'manager',
+      contactName: 'Manager',
+      alarmTime: now.add(const Duration(hours: 2)),
+      alarmId: 102,
+      createdAt: now,
+      updatedAt: now,
+    );
+    final cubit = NoteCubit(
+      dbHelper: db,
+      alarmCoordinator: const AlarmCoordinator(),
+      widgetSyncHelper: _NoOpWidgetSync(),
+    );
+    addTearDown(cubit.close);
+    await cubit.loadNotes(showLoading: false);
+    await tester.pumpWidget(_wrapWithApp(
+      const ActiveNotesView(),
+      cubit: cubit,
+      locale: const Locale('en'),
+    ));
+    await tester.pumpAndSettle();
+
+    expect(find.text('1 active'), findsOneWidget);
+    expect(find.byTooltip('Show / hide info banner'), findsOneWidget);
+    expect(find.text('NoteCaller'), findsOneWidget);
+    expect(find.text('What you can add to your notes:'), findsNothing);
+    await tester.tap(find.byKey(const Key('active_notes_info_toggle_btn')));
+    await tester.pumpAndSettle();
+    expect(find.text('What you can add to your notes:'), findsOneWidget);
+    expect(
+        find.text(
+            'Let NoteCaller call you and read your saved notes aloud as a reminder.'),
+        findsOneWidget);
+    for (final label in [
+      'Text',
+      'Photo',
+      'Video',
+      'Voice',
+      'Audio file',
+      'Link & YouTube',
+      'Ringtone'
+    ]) {
+      expect(find.text(label), findsOneWidget,
+          reason: 'expanded panel label: $label');
+    }
+    final activeContext = tester.element(find.byType(ActiveNotesView));
+    await activeContext.setLocale(const Locale('tr'));
+    await tester.pumpAndSettle();
+    expect(find.text('Notlarına ekleyebileceklerin:'), findsOneWidget);
+    expect(find.text('1 aktif'), findsOneWidget);
+    expect(find.text('What you can add to your notes:'), findsNothing);
+    await activeContext.setLocale(const Locale('en'));
+    await tester.pumpAndSettle();
+    expect(find.text('What you can add to your notes:'), findsOneWidget);
+    expect(find.text('1 active'), findsOneWidget);
+    await tester.tap(find.byKey(const Key('active_notes_info_toggle_btn')));
+    await tester.pumpAndSettle();
+    expect(find.text('What you can add to your notes:'), findsNothing);
+    expect(
+        find.text(
+            'Let NoteCaller call you and read your saved notes aloud as a reminder.'),
+        findsNothing);
+    await tester.pumpWidget(const SizedBox.shrink());
   });
 
   group('NoteShareService', () {

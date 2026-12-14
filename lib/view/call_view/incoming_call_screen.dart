@@ -130,7 +130,7 @@ class _IncomingCallScreenState extends State<IncomingCallScreen>
     super.dispose();
   }
 
-  // Stop this occurrence through the serialized per-note alarm queue.
+  // Mute this occurrence while keeping answer and decline available.
   Future<void> _muteAlarm() async {
     if (_muteInFlight || _muted || _navigationActionInFlight) return;
     _muteInFlight = true;

@@ -52,7 +52,7 @@ Widget _wrapApp(
   Map<String, dynamic>? translations,
 }) {
   return EasyLocalization(
-    supportedLocales: const <Locale>[Locale('tr'), Locale('en'), Locale('ar')],
+    supportedLocales: const <Locale>[Locale('tr'), Locale('en')],
     path: 'assets/translations',
     fallbackLocale: const Locale('tr'),
     startLocale: locale,
@@ -274,21 +274,17 @@ void main() {
     expect(_group('sound'), findsOneWidget);
   });
 
-  testWidgets('category dialogs fit narrow Arabic screens with large text', (
+  testWidgets('category dialogs fit narrow English screens with large text', (
     tester,
   ) async {
     await tester.binding.setSurfaceSize(const Size(320, 720));
     addTearDown(() => tester.binding.setSurfaceSize(null));
     SharedPreferences.setMockInitialValues({});
-    final translations = jsonDecode(
-      File('assets/translations/ar.json').readAsStringSync(),
-    ) as Map<String, dynamic>;
     await tester.pumpWidget(
       _wrapApp(
         _hub(),
-        locale: const Locale('ar'),
+        locale: const Locale('en'),
         scale: 1.5,
-        translations: translations,
       ),
     );
     await tester.pumpAndSettle();
@@ -296,7 +292,7 @@ void main() {
     for (final group in ['sound', 'security', 'data', 'app', 'support']) {
       await _openGroup(tester, group);
       final dialog = _dialog(group);
-      expect(Directionality.of(tester.element(dialog)), ui.TextDirection.rtl);
+      expect(Directionality.of(tester.element(dialog)), ui.TextDirection.ltr);
       expect(tester.takeException(), isNull);
       Navigator.of(tester.element(dialog)).pop();
       await tester.pumpAndSettle();

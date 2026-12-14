@@ -8,8 +8,10 @@ import android.net.Uri
 import android.os.Build
 import android.provider.Settings
 import com.gdelataillade.alarm.alarm.AlarmService
+import com.gdelataillade.alarm.alarm.R as AlarmResources
 import com.gdelataillade.alarm.models.NotificationSettings
 import com.gdelataillade.alarm.services.NotificationHandler
+import com.gdelataillade.alarm.services.NotificationLocale
 
 /**
  * App-level notification controls.
@@ -36,10 +38,10 @@ class NativeCallNotificationManager(private val context: Context) {
         val alarmId = (args["alarmId"] as? Number)?.toInt() ?: return
         if (alarmId !in AlarmService.ringingAlarmIds) return
         val noteId = args["noteId"] as? String ?: return
-        val title = (args["callerName"] as? String)?.takeIf { it.isNotBlank() }
-            ?: "Not Asistanı"
-        val body = (args["body"] as? String)?.takeIf { it.isNotBlank() }
-            ?: "Arama"
+        val strings = NotificationLocale.localizedContext(context)
+        val title = (args["callerName"] as? String).orEmpty()
+            .ifBlank { strings.getString(AlarmResources.string.note_call_default_title) }
+        val body = (args["body"] as? String).orEmpty()
         val imagePath = args["contactImagePath"] as? String
         val fallbackIntent = context.packageManager
             .getLaunchIntentForPackage(context.packageName)
@@ -54,7 +56,6 @@ class NativeCallNotificationManager(private val context: Context) {
             NotificationSettings(
                 title = title,
                 body = body,
-                stopButton = "Reddet",
                 icon = "ic_notification_call",
                 androidLargeIconPath = imagePath,
                 androidNoteId = noteId,

@@ -41,9 +41,11 @@ if (project.hasProperty('dart-defines')) {
     }
 }
 def configuredAdMobAppId = dartDefines['ADMOB_ANDROID_APP_ID']
+def useRewardedTestAds = dartDefines['ADMOB_ANDROID_TEST_REWARDED'] == 'true' &&
+        configuredAdMobAppId == 'ca-app-pub-3940256099942544~3347511713'
 def isValidAdMobAppId = configuredAdMobAppId ==~ /ca-app-pub-[0-9]{16}~[0-9]{10}/
 def releaseAdMobAppId = isValidAdMobAppId &&
-        !configuredAdMobAppId.startsWith('ca-app-pub-3940256099942544')
+        (useRewardedTestAds || !configuredAdMobAppId.startsWith('ca-app-pub-3940256099942544'))
         ? configuredAdMobAppId
         : 'ca-app-pub-0000000000000000~0000000000'
 

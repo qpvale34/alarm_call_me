@@ -106,9 +106,7 @@ class _SettingsViewState extends State<SettingsView> {
   String _currentLanguageLabel(BuildContext context) {
     switch (context.locale.languageCode) {
       case 'en':
-        return '🇬🇧 English';
-      case 'ar':
-        return '🇸🇦 العربية';
+        return '🇺🇸 English';
       default:
         return '🇹🇷 Türkçe';
     }
@@ -668,7 +666,7 @@ class _SettingsViewState extends State<SettingsView> {
               ),
               subtitle: trOrFallback(
                 'settingsHub.languageSubtitle',
-                'Arayüz dilini Türkçe, English veya العربية olarak değiştirin',
+                'Switch interface language between Türkçe and English',
               ),
               badgeText: _currentLanguageLabel(context),
               badgeColor: Colors.indigo,

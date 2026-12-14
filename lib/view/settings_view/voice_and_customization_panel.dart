@@ -46,7 +46,6 @@ class _VoiceAndCustomizationPanelState extends State<VoiceAndCustomizationPanel>
   static const _languageNames = {
     'tr': 'Türkçe',
     'en': 'English',
-    'ar': 'العربية',
   };
 
   late final VoiceCustomizationService _prefsService =

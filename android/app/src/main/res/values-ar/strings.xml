@@ -1,7 +1,0 @@
-<?xml version="1.0" encoding="utf-8"?>
-<resources>
-    <string name="natural_note_widget_label">ملاحظة سريعة</string>
-    <string name="natural_note_widget_description">اكتب تذكيرًا سريعًا بلغتك الطبيعية</string>
-    <string name="widget_premium_title">افتح مع Premium</string>
-    <string name="widget_premium_message">قم بالترقية لاستخدام أدوات NoteCaller</string>
-</resources>

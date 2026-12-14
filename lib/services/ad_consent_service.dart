@@ -10,7 +10,7 @@ class AdConsentService extends ChangeNotifier {
 
   static final instance = AdConsentService._();
 
-  Future<void>? _consentRequest;
+  Future<bool>? _consentRequest;
   Future<InitializationStatus>? _mobileAdsInitialization;
   bool _canRequestAds = false;
   bool _privacyOptionsRequired = false;
@@ -19,11 +19,14 @@ class AdConsentService extends ChangeNotifier {
   bool get privacyOptionsRequired => _privacyOptionsRequired;
 
   Future<void> requestConsent() async {
-    if (AdPolicy.androidBannerId == null) return;
-    await (_consentRequest ??= _requestConsent());
+    if (!AdPolicy.adsConfigured) return;
+    final request = _consentRequest ??= _requestConsent();
+    if (!await request && identical(_consentRequest, request)) {
+      _consentRequest = null;
+    }
   }
 
-  Future<void> _requestConsent() async {
+  Future<bool> _requestConsent() async {
     try {
       final updated = Completer<bool>();
       ConsentInformation.instance.requestConsentInfoUpdate(
@@ -34,21 +37,28 @@ class AdConsentService extends ChangeNotifier {
           updated.complete(false);
         },
       );
-      if (await updated.future) {
+      var succeeded = await updated.future.timeout(
+        const Duration(seconds: 15),
+        onTimeout: () => false,
+      );
+      if (succeeded) {
         await ConsentForm.loadAndShowConsentFormIfRequired((error) {
           if (error != null) {
             AppLogger.log('Ad consent form failed: ${error.message}');
+            succeeded = false;
           }
         });
       }
       await _readConsent();
+      return succeeded;
     } catch (error, stackTrace) {
       AppLogger.error('Ad consent failed', error, stackTrace);
+      return false;
     }
   }
 
   Future<void> refreshPrivacyOptions() async {
-    if (AdPolicy.androidBannerId == null) return;
+    if (!AdPolicy.adsConfigured) return;
     try {
       await _readPrivacyOptions();
       notifyListeners();
@@ -90,6 +100,15 @@ class AdConsentService extends ChangeNotifier {
   }
 
   Future<void> initializeAds() async {
-    await (_mobileAdsInitialization ??= MobileAds.instance.initialize());
+    final initialization = _mobileAdsInitialization ??=
+        MobileAds.instance.initialize().timeout(const Duration(seconds: 15));
+    try {
+      await initialization;
+    } catch (_) {
+      if (identical(_mobileAdsInitialization, initialization)) {
+        _mobileAdsInitialization = null;
+      }
+      rethrow;
+    }
   }
 }

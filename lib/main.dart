@@ -66,7 +66,6 @@ void main() async {
       supportedLocales: const [
         Locale('tr'),
         Locale('en'),
-        Locale('ar'),
       ],
       path: 'assets/translations',
       fallbackLocale: const Locale('tr'),

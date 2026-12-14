@@ -1,6 +1,0 @@
-<resources>
-    <string name="note_reminders_channel">تذكيرات الملاحظات</string>
-    <string name="note_reminder_generic_title">تذكير NoteCaller</string>
-    <string name="note_reminder_generic_body">لديك تذكير.</string>
-    <string name="note_call_silence">كتم الصوت</string>
-</resources>

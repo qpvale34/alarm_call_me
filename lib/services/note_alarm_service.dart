@@ -219,6 +219,7 @@ class NoteAlarmService {
     return AlarmSettings(
       id: resolvedAlarmId,
       dateTime: scheduledTime,
+      warningNotificationOnKill: false,
       assetAudioPath: resolveRingtonePath(note),
       notificationSettings: NotificationSettings(
         title: note.deliveryMode == NoteDeliveryMode.notification
@@ -412,6 +413,7 @@ class NoteAlarmService {
     return AlarmSettings(
       id: resolvedAlarmId,
       dateTime: scheduledTime,
+      warningNotificationOnKill: false,
       assetAudioPath: resolveRingtonePath(note),
       notificationSettings: NotificationSettings(
         title: note.deliveryMode == NoteDeliveryMode.notification

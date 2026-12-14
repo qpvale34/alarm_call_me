@@ -311,7 +311,7 @@ class UserCustomizationPreferences {
     final safeSnooze =
         cleanedSnooze.isEmpty ? defaultSnoozePresets : cleanedSnooze;
     final safeLang =
-        const <String>{'auto', 'tr', 'en', 'ar'}.contains(readingLanguageMode)
+        const <String>{'auto', 'tr', 'en'}.contains(readingLanguageMode)
             ? readingLanguageMode
             : 'auto';
 

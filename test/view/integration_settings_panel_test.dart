@@ -91,6 +91,18 @@ void main() {
     addTearDown(() => FilePickerPlatform.instance = original);
   });
 
+  testWidgets('unencrypted backup appears between encrypted backup and restore',
+      (tester) async {
+    await _pumpPanel(tester, unlocked: true);
+    final encrypted = find.byKey(const Key('backup_encrypted_export_btn'));
+    final plain = find.byKey(const Key('backup_plain_export_btn'));
+    final restore = find.byKey(const Key('backup_restore_btn'));
+    expect(find.text('Şifresiz yedek oluştur'), findsOneWidget);
+    expect(
+        tester.getCenter(encrypted).dy, lessThan(tester.getCenter(plain).dy));
+    expect(tester.getCenter(plain).dy, lessThan(tester.getCenter(restore).dy));
+  });
+
   testWidgets('locked backup actions open Premium before starting',
       (tester) async {
     var keepPicks = 0;

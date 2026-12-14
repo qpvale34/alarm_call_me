@@ -280,13 +280,7 @@ class _SearchNotesViewState extends State<SearchNotesView> {
       case 'daily':
         return const <String>['daily', 'gunluk', 'her gun', 'every day'];
       case 'monthly':
-        return const <String>[
-          'monthly',
-          'aylik',
-          'her ay',
-          'every month',
-          'شهري'
-        ];
+        return const <String>['monthly', 'aylik', 'her ay', 'every month'];
       case 'weekly':
         final dayKeywords = <String>[];
         for (final day in repeatDays ?? const <int>[]) {

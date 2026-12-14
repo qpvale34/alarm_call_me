@@ -17,6 +17,7 @@ import android.util.Log
 import android.view.KeyEvent
 import android.view.WindowManager
 import com.gdelataillade.alarm.services.NotificationHandler
+import com.gdelataillade.alarm.services.NotificationOnKillService
 import io.flutter.embedding.android.FlutterActivity
 import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.plugin.common.MethodChannel
@@ -47,6 +48,7 @@ class MainActivity : FlutterActivity() {
 
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
+        NotificationOnKillService.clearPostedWarning(this)
         appUpdateController?.dispose()
         appUpdateController = PlayAppUpdateController(
             this, flutterEngine.dartExecutor.binaryMessenger,

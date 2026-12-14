@@ -33,7 +33,7 @@ class AlarmStorage(context: Context) {
         withContext(Dispatchers.Default) {
             val key = stringPreferencesKey("$PREFIX${alarmSettings.id}")
             val preferences = dataStore.edit { it[key] = encoded }
-            warningFlags[key] = encoded to alarmSettings.warningNotificationOnKill
+            warningFlags[key] = encoded to alarmSettings.requiresKillWarning
             hasWarning(preferences)
         }
 
@@ -68,7 +68,7 @@ class AlarmStorage(context: Context) {
     }
 
     fun hasWarningNotificationOnKill(): Boolean = runBlocking {
-        getSavedAlarms().any { it.warningNotificationOnKill }
+        getSavedAlarms().any { it.requiresKillWarning }
     }
 
     private fun hasWarning(preferences: Preferences): Boolean {
@@ -78,7 +78,7 @@ class AlarmStorage(context: Context) {
             if (!key.name.startsWith(PREFIX) || value !is String) return@any false
             val cached = warningFlags[key]
             if (cached != null && cached.first == value) return@any cached.second
-            val warning = decodeAlarm(key, value)?.warningNotificationOnKill == true
+            val warning = decodeAlarm(key, value)?.requiresKillWarning == true
             warningFlags[key] = value to warning
             warning
         }

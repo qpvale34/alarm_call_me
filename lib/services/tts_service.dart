@@ -115,15 +115,15 @@ class TtsService {
     } catch (_) {}
   }
 
-  /// Resolves the target language code (`'tr'`, `'en'`, `'ar'`) combining user
+  /// Resolves the target language code (`'tr'`, `'en'`) combining user
   /// preference and active app locale.
   String resolveTargetLanguage(String? appLocaleCode) {
     final prefLang = _prefsService.current.readingLanguageMode;
-    if (prefLang != 'auto') return prefLang;
+    if (prefLang == 'en' || prefLang == 'tr') return prefLang;
     final normalized = (appLocaleCode ?? 'tr').toLowerCase().split(
           RegExp(r'[-_]'),
         )[0];
-    if (normalized == 'en' || normalized == 'ar' || normalized == 'tr') {
+    if (normalized == 'en' || normalized == 'tr') {
       return normalized;
     }
     return 'tr';
@@ -133,8 +133,6 @@ class TtsService {
     switch (langCode.toLowerCase()) {
       case 'en':
         return 'en-US';
-      case 'ar':
-        return 'ar-SA';
       default:
         return 'tr-TR';
     }
@@ -367,9 +365,32 @@ class TtsService {
   }
 
   Future<void> speak(String text, {String? localeCode}) async {
-    final spoken = InteractiveNoteParser.toSpokenText(text).trim();
+    final spoken = InteractiveNoteParser.toSpokenText(
+      removeEmojiSequences(text),
+    ).trim();
     if (spoken.isEmpty) return;
     await _speakSegments(<String>[spoken], localeCode);
+  }
+
+  // Match whole keycaps without stripping digits. Unicode format characters
+  // include the joiners and invisible tag letters used by emoji sequences.
+  static final _emojiSequences = RegExp(
+    r'(?:[#*0-9]\uFE0F?\u20E3|[\p{Extended_Pictographic}\p{Regional_Indicator}'
+    r'\p{Emoji_Modifier}\p{Cf}\uFE0E\uFE0F])+',
+    unicode: true,
+  );
+
+  /// Preserve word and line boundaries for the checklist parser.
+  @visibleForTesting
+  static String removeEmojiSequences(String text) {
+    return text
+        .replaceAll(_emojiSequences, ' ')
+        .replaceAll('\r\n', '\n')
+        .replaceAll('\r', '\n')
+        .split('\n')
+        .map((line) => line.replaceAll(RegExp(r'[ \t]+'), ' ').trim())
+        .join('\n')
+        .trim();
   }
 
   /// Uses an explicit preview language without writing voice preferences.
@@ -379,7 +400,8 @@ class TtsService {
     required String languageCode,
     SystemTtsVoice? voice,
   }) async {
-    if (_isSpeaking || text.trim().isEmpty) return false;
+    final spokenPreview = removeEmojiSequences(text).trim();
+    if (_isSpeaking || spokenPreview.isEmpty) return false;
     final operation = ++_operation;
     _previewOperation = operation;
     _isSpeaking = true;
@@ -420,7 +442,7 @@ class TtsService {
         return true;
       });
       if (!configured || operation != _operation) return false;
-      return await _flutterTts.speak(text.trim()) == 1 &&
+      return await _flutterTts.speak(spokenPreview) == 1 &&
           operation == _operation;
     } catch (e) {
       AppLogger.log('TTS Service: Preview error: $e');
@@ -450,19 +472,23 @@ class TtsService {
     (String, String)? noteVoice,
   }) async {
     final prefs = await _prefsService.load();
-    final spokenNote = InteractiveNoteParser.toSpokenText(text).trim();
+    final spokenNote = InteractiveNoteParser.toSpokenText(
+      removeEmojiSequences(text),
+    ).trim();
     final effectiveGreeting = prefs.speakGreetingEnabled
         ? (prefs.customGreeting.isNotEmpty ? prefs.customGreeting : greeting)
         : '';
     final effectiveFarewell = prefs.speakGreetingEnabled
         ? (prefs.customFarewell.isNotEmpty ? prefs.customFarewell : farewell)
         : '';
+    final spokenGreeting = removeEmojiSequences(effectiveGreeting).trim();
+    final spokenFarewell = removeEmojiSequences(effectiveFarewell).trim();
 
     final segments = <String>[
-      if (effectiveGreeting.trim().isNotEmpty) effectiveGreeting.trim(),
+      if (spokenGreeting.isNotEmpty) spokenGreeting,
       if (spokenNote.isNotEmpty)
         for (var i = 0; i < prefs.autoRepeatCount; i++) spokenNote,
-      if (effectiveFarewell.trim().isNotEmpty) effectiveFarewell.trim(),
+      if (spokenFarewell.isNotEmpty) spokenFarewell,
     ];
     if (segments.isEmpty) {
       _completionHandler?.call();

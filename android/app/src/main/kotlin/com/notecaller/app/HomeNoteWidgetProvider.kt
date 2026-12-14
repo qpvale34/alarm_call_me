@@ -779,7 +779,6 @@ class HomeNoteWidgetProvider : AppWidgetProvider() {
         val note = if (hidden) null else snapshot?.items?.firstOrNull()
         val labels = when (locale) {
             "en" -> listOf("Note", "Voice", "Photo", "Link", "Active", "Past", "No notes")
-            "ar" -> listOf("ملاحظة", "صوت", "صورة", "رابط", "نشط", "الماضي", "لا توجد ملاحظات")
             else -> listOf("Not", "Ses", "Resim", "Link", "Aktif", "Geçmiş", "Not yok")
         }
         return RemoteViews(context.packageName, R.layout.widget_initial).apply {
@@ -844,12 +843,10 @@ class HomeNoteWidgetProvider : AppWidgetProvider() {
             // 1. Localized quick action labels & tab labels with live counts
             val activeBase = when (appLocale) {
                 "en" -> "Active"
-                "ar" -> "نشط"
                 else -> "Aktif"
             }
             val pastBase = when (appLocale) {
                 "en" -> "Past"
-                "ar" -> "الماضي"
                 else -> "Geçmiş"
             }
             val activeLabel = if (snapshot.activeCount > 0) {
@@ -870,7 +867,6 @@ class HomeNoteWidgetProvider : AppWidgetProvider() {
 
             val actionLabels = when (appLocale) {
                 "en" -> listOf("Note", "Voice", "Photo", "Link")
-                "ar" -> listOf("ملاحظة", "صوت", "صورة", "رابط")
                 else -> listOf("Not", "Ses", "Resim", "Link")
             }
             val actionIds = intArrayOf(
@@ -906,7 +902,6 @@ class HomeNoteWidgetProvider : AppWidgetProvider() {
                 val emptyTitle = when {
                     hidden -> PrivacyWidgetRedactor.hiddenTitle(appLocale)
                     appLocale == "en" -> if (currentTab == "active") "No Active Notes" else "No Past Notes"
-                    appLocale == "ar" -> if (currentTab == "active") "لا توجد ملاحظات نشطة" else "لا توجد ملاحظات سابقة"
                     else -> if (currentTab == "active") "Aktif Not Yok" else "Geçmiş Not Yok"
                 }
                 val emptySub = if (hidden) {
@@ -918,11 +913,6 @@ class HomeNoteWidgetProvider : AppWidgetProvider() {
                         } else {
                             "$otherTabCount notes in Active tab"
                         }
-                        "ar" -> if (currentTab == "active") {
-                            "يوجد $otherTabCount في الماضي"
-                        } else {
-                            "يوجد $otherTabCount في النشط"
-                        }
                         else -> if (currentTab == "active") {
                             "Geçmiş sekmesinde $otherTabCount not var"
                         } else {
@@ -932,7 +922,6 @@ class HomeNoteWidgetProvider : AppWidgetProvider() {
                 } else {
                     when (appLocale) {
                         "en" -> "Tap to open app & sync"
-                        "ar" -> "اضغط لفتح التطبيق والمزامنة"
                         else -> "Uygulamayı açmak için dokunun"
                     }
                 }
@@ -1027,7 +1016,6 @@ class HomeNoteWidgetProvider : AppWidgetProvider() {
                             when {
                                 titleOnly -> ""
                                 snapshot.appLocale == "en" -> if (item.isNotification) "Notification reminder" else "Call reminder"
-                                snapshot.appLocale == "ar" -> if (item.isNotification) "تذكير بإشعار" else "تذكير بمكالمة"
                                 else -> if (item.isNotification) "Bildirim hatırlatması" else "Arama hatırlatması"
                             },
                         )
@@ -1134,7 +1122,6 @@ class HomeNoteWidgetProvider : AppWidgetProvider() {
     ) {
         val label = when (locale) {
             "en" -> if (grid) "Show list" else "Show grid"
-            "ar" -> if (grid) "عرض القائمة" else "عرض الشبكة"
             else -> if (grid) "Listeyi göster" else "Izgarayı göster"
         }
         if (recovery) {

@@ -25,7 +25,7 @@ void main() {
   setUpAll(() async {
     SharedPreferences.setMockInitialValues({});
     await EasyLocalization.ensureInitialized();
-    for (final locale in ['tr', 'ar']) {
+    for (final locale in ['tr', 'en']) {
       translations[locale] = jsonDecode(
         await File('assets/translations/$locale.json').readAsString(),
       ) as Map<String, dynamic>;
@@ -33,9 +33,9 @@ void main() {
   });
 
   Widget app({bool rtl = false, double scale = 1}) => EasyLocalization(
-        supportedLocales: const [Locale('tr'), Locale('ar')],
+        supportedLocales: const [Locale('tr'), Locale('en')],
         path: 'assets/translations',
-        startLocale: rtl ? const Locale('ar') : const Locale('tr'),
+        startLocale: rtl ? const Locale('en') : const Locale('tr'),
         saveLocale: false,
         assetLoader: _TranslationsLoader(translations),
         child: NeumorphicTheme(
@@ -104,7 +104,7 @@ void main() {
     await tester.pumpWidget(const SizedBox.shrink());
   });
 
-  testWidgets('sound page supports narrow Arabic layout and larger text',
+  testWidgets('sound page supports narrow English layout and larger text',
       (tester) async {
     await tester.binding.setSurfaceSize(const Size(320, 700));
     addTearDown(() => tester.binding.setSurfaceSize(null));
@@ -113,7 +113,7 @@ void main() {
     final key = find.byKey(const Key('sound_key_both'));
     await reveal(tester, key);
     expect(key, findsOneWidget);
-    expect(Directionality.of(tester.element(key)), TextDirection.rtl);
+    expect(Directionality.of(tester.element(key)), TextDirection.ltr);
     expect(tester.takeException(), isNull);
     await tester.pumpWidget(const SizedBox.shrink());
   });

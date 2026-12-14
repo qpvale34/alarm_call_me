@@ -11,10 +11,15 @@ import android.widget.RemoteViews
 internal object WidgetPremiumGate {
     private const val KEY = "premium_unlocked"
 
-    fun isUnlocked(context: Context): Boolean = context.getSharedPreferences(
-        WidgetItemRenderer.PREFS_NAME,
-        Context.MODE_PRIVATE,
-    ).all[KEY] == true
+    fun isUnlocked(context: Context): Boolean {
+        val data = context.getSharedPreferences(
+            WidgetItemRenderer.PREFS_NAME,
+            Context.MODE_PRIVATE,
+        ).all
+        if (data[KEY] == true) return true
+        val expiration = (data["premium_reward_expires_at"] as? String)?.toLongOrNull() ?: return false
+        return expiration > System.currentTimeMillis()
+    }
 
     fun lockedViews(context: Context, compact: Boolean = false): RemoteViews = RemoteViews(
         context.packageName,

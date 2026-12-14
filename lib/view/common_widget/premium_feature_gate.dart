@@ -1,5 +1,6 @@
 import 'package:clock_analog/services/premium_service.dart';
 import 'package:clock_analog/view/settings_view/premium_page.dart';
+import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
 
 /// Waits for the upgrade route to close, then checks the actual entitlement.
@@ -24,22 +25,26 @@ class PremiumFeatureGate extends StatefulWidget {
 
 class _PremiumFeatureGateState extends State<PremiumFeatureGate> {
   bool _allowed = false;
+  bool _checking = false;
+
+  PremiumService get _premium => widget.service ?? PremiumService.instance;
 
   @override
   void initState() {
     super.initState();
-    final premium = widget.service ?? PremiumService.instance;
-    _allowed = premium.ready && premium.unlocked;
+    _allowed = _premium.ready && _premium.unlocked;
     if (!_allowed) {
       WidgetsBinding.instance.addPostFrameCallback((_) => _check());
     }
   }
 
   Future<void> _check() async {
+    if (!mounted || _checking) return;
+    _checking = true;
+    final allowed =
+        await ensurePremiumAccess(Navigator.of(context), service: _premium);
     if (!mounted) return;
-    final allowed = await ensurePremiumAccess(Navigator.of(context),
-        service: widget.service);
-    if (!mounted) return;
+    _checking = false;
     if (allowed) {
       setState(() => _allowed = true);
     } else {
@@ -48,6 +53,20 @@ class _PremiumFeatureGateState extends State<PremiumFeatureGate> {
   }
 
   @override
-  Widget build(BuildContext context) =>
-      _allowed ? widget.builder(context) : const SizedBox.shrink();
+  Widget build(BuildContext context) => ListenableBuilder(
+        listenable: _premium,
+        builder: (context, _) {
+          if (!_allowed) return const SizedBox.shrink();
+          if (_premium.unlocked) return widget.builder(context);
+          return Scaffold(
+            appBar: AppBar(),
+            body: Center(
+              child: FilledButton(
+                onPressed: _check,
+                child: Text('premium.title'.tr()),
+              ),
+            ),
+          );
+        },
+      );
 }

@@ -16,8 +16,7 @@
   "language": {
     "title": "Language Selection",
     "turkish": "Türkçe",
-    "english": "English",
-    "arabic": "العربية"
+    "english": "English"
   },
   "permissions": {
     "microphone": "Microphone",
@@ -122,6 +121,7 @@
     "soldier": "Soldier",
     "teacher": "Teacher",
     "imam": "Imam",
+    "priest": "Priest",
     "pharmacist": "Pharmacist",
     "custom": "Custom Contact",
     "customLabel": "Custom"
@@ -251,7 +251,7 @@
     "title": "Portable Backup",
     "subtitle": "Encrypted backup includes media files and requires a password to restore. Plain JSON contains no media, only text and alarm data.",
     "encryptedExport": "Create Encrypted Backup",
-    "plainExport": "Create Plain JSON Backup",
+    "plainExport": "Create Unencrypted Backup",
     "restore": "Restore Backup",
     "too_large": "The backup exceeds the safe size limit.",
     "invalid": "The backup is invalid or corrupted.",
@@ -370,11 +370,12 @@
     "onlineVoice": "Online",
     "tuningSubtitle": "Adjust how your notes are read aloud.",
     "sample_tr": "Saat üçte eczaneye uğrayıp ilacını almayı unutma.",
-    "sample_en": "Your train leaves at nine. Remember to take your ticket.",
-    "sample_ar": "موعدك غدًا في المكتبة. تذكّر أن تحضر كتابك المفضّل."
+    "sample_en": "Your train leaves at nine. Remember to take your ticket."
   },
   "homeHeader": {
     "brandTitle": "NoteCaller",
+    "sloganTitle": "NoteCaller",
+    "sloganBody": "Let NoteCaller call you and read your saved notes aloud as a reminder.",
     "activeCount": "{count} active",
     "infoTooltip": "Show / hide info banner"
   },
@@ -526,7 +527,7 @@
     "personalizationTitle": "Call & Editor Personalization",
     "personalizationSubtitle": "Snooze times, default contact, haptic feedback and editor preferences",
     "languageTitle": "App Language",
-    "languageSubtitle": "Switch interface language between Türkçe, English, and العربية",
+    "languageSubtitle": "Switch interface language between Türkçe and English",
     "permissionsTitle": "Permissions & System",
     "permissionsSubtitle": "Alarms, notifications, full-screen call, battery, and auto-start",
     "backupTitle": "Backup & Google Keep Import",
@@ -647,6 +648,12 @@
     "codeFailed": "Premium access could not be saved.",
     "adPrivacy": "Ad privacy options",
     "privacyFailed": "Ad privacy options could not be opened.",
+    "rewardDescription": "Finish one ad to unlock all Premium features for 24 hours.",
+    "rewardAction": "Watch ad · 24 hours of Premium",
+    "rewardUnavailable": "An ad is unavailable right now. Try again later.",
+    "rewardDismissed": "Finish the ad to unlock 24 hours of Premium.",
+    "rewardFailed": "Your 24 hours of Premium could not be saved.",
+    "rewardActive": "Premium features and ad-free use are active until {}.",
     "noteTools": "Calendar, sharing and colors",
     "noteToolsDescription": "Add notes to your calendar, share text and attachments, and personalize title and note colors.",
     "badgeLabel": "Premium feature"

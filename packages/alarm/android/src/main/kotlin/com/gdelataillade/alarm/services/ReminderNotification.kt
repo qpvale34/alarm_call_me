@@ -89,8 +89,9 @@ object ReminderNotification {
         config: Config,
         channelId: String,
     ): NotificationCompat.Builder {
-        val genericTitle = context.getString(R.string.note_reminder_generic_title)
-        val genericBody = context.getString(R.string.note_reminder_generic_body)
+        val strings = NotificationLocale.localizedContext(context)
+        val genericTitle = strings.getString(R.string.note_reminder_generic_title)
+        val genericBody = strings.getString(R.string.note_reminder_generic_body)
         val shownTitle = title.takeIf { config.showTitle && it.isNotBlank() } ?: genericTitle
         val shownBody = body.takeIf { config.showContent && it.isNotBlank() } ?: genericBody
         val builder = baseBuilder(context, channelId)
@@ -128,7 +129,9 @@ object ReminderNotification {
 
         val manager = context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
         val channelId = config.channelId
-        if (manager.getNotificationChannel(channelId) == null) {
+        val name = NotificationLocale.localizedContext(context).getString(R.string.note_reminders_channel)
+        val existingChannel = manager.getNotificationChannel(channelId)
+        if (existingChannel == null) {
             val importance = if (config.headsUp) {
                 NotificationManager.IMPORTANCE_HIGH
             } else {
@@ -138,7 +141,6 @@ object ReminderNotification {
                 .setUsage(AudioAttributes.USAGE_NOTIFICATION)
                 .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
                 .build()
-            val name = context.getString(R.string.note_reminders_channel)
             val channel = NotificationChannel(channelId, name, importance).apply {
                 setSound(config.sound, audioAttributes)
                 enableVibration(config.vibration)
@@ -146,6 +148,9 @@ object ReminderNotification {
                 lockscreenVisibility = config.visibility
             }
             manager.createNotificationChannel(channel)
+        } else if (existingChannel.name.toString() != name) {
+            existingChannel.name = name
+            manager.createNotificationChannel(existingChannel)
         }
         return channelId
     }

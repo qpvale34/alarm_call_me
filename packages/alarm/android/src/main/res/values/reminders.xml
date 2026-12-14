@@ -3,4 +3,10 @@
     <string name="note_reminder_generic_title">NoteCaller reminder</string>
     <string name="note_reminder_generic_body">You have a reminder.</string>
     <string name="note_call_silence">Silence</string>
+    <string name="note_call_channel">Alarm notifications</string>
+    <string name="note_call_default_title">NoteCaller</string>
+    <string name="note_call_default_body">Incoming call</string>
+    <string name="note_call_ticker">%1$s is calling</string>
+    <string name="note_call_answer">Answer</string>
+    <string name="note_call_decline">Decline</string>
 </resources>

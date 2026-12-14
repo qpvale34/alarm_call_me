@@ -250,6 +250,7 @@ void main() {
       }
     }
     expect(AdPolicy.androidBannerId, AdPolicy.testBannerId);
+    expect(AdPolicy.androidRewardedId, AdPolicy.testRewardedId);
   });
 
   test('locked widget route opens Premium and preserves natural note shares',

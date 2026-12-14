@@ -557,7 +557,7 @@ void main() {
     });
   });
 
-  group('Localization JSON parity (tr, en, ar)', () {
+  group('Localization JSON parity (tr, en)', () {
     Set<String> flattenKeys(Map<String, dynamic> map, [String prefix = '']) {
       final result = <String>{};
       for (final entry in map.entries) {
@@ -573,25 +573,18 @@ void main() {
       return result;
     }
 
-    test('tr.json, en.json, and ar.json have 100% identical key sets', () {
+    test('tr.json and en.json have 100% identical key sets', () {
       final trMap = jsonDecode(
         File('assets/translations/tr.json').readAsStringSync(),
       ) as Map<String, dynamic>;
       final enMap = jsonDecode(
         File('assets/translations/en.json').readAsStringSync(),
       ) as Map<String, dynamic>;
-      final arMap = jsonDecode(
-        File('assets/translations/ar.json').readAsStringSync(),
-      ) as Map<String, dynamic>;
-
       final trKeys = flattenKeys(trMap);
       final enKeys = flattenKeys(enMap);
-      final arKeys = flattenKeys(arMap);
 
       expect(enKeys.difference(trKeys), isEmpty);
       expect(trKeys.difference(enKeys), isEmpty);
-      expect(arKeys.difference(trKeys), isEmpty);
-      expect(trKeys.difference(arKeys), isEmpty);
     });
   });
 }

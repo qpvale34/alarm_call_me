@@ -2,6 +2,7 @@ package com.notecaller.app
 
 import android.app.Activity
 import android.app.Notification
+import android.app.NotificationManager
 import android.app.PendingIntent
 import android.content.Context
 import android.content.ContextWrapper
@@ -16,6 +17,7 @@ import androidx.test.platform.app.InstrumentationRegistry
 import com.gdelataillade.alarm.alarm.R as AlarmResources
 import com.gdelataillade.alarm.models.NotificationSettings
 import com.gdelataillade.alarm.services.NotificationHandler
+import com.gdelataillade.alarm.services.NotificationLocale
 import com.gdelataillade.alarm.services.ReminderNotification
 import java.util.UUID
 import org.junit.Assert.assertEquals
@@ -59,7 +61,8 @@ class ReminderNotificationSettingsTest {
         val open = handler.buildCallOpenPendingIntent("note-73", alarmId)
         val incoming = handler.buildNotification(settings, true, open, alarmId)
         val visible = handler.buildNotification(settings, false, open, alarmId, suppressHeadsUp = true)
-        val silenceLabel = context.getString(AlarmResources.string.note_call_silence)
+        val silenceLabel = NotificationLocale.localizedContext(context)
+            .getString(AlarmResources.string.note_call_silence)
         val incomingSilence = incoming.actions.single { it.title.toString() == silenceLabel }
         val visibleSilence = visible.actions.single { it.title.toString() == silenceLabel }
 
@@ -80,6 +83,50 @@ class ReminderNotificationSettingsTest {
         assertNotEquals(incomingSilence.actionIntent, incoming.contentIntent)
         assertTrue(visible.flags and Notification.FLAG_ONLY_ALERT_ONCE != 0)
         assertNull(visible.fullScreenIntent)
+    }
+
+    @Test
+    fun notificationTextTracksTheAppLanguageAndPreservesNoteContent() = withPreferences { context, prefs ->
+        val handler = NotificationHandler(context)
+        val noteId = "localized-note"
+        val alarmId = 74
+        val open = handler.buildCallOpenPendingIntent(noteId, alarmId)
+        val settings = NotificationSettings(
+            title = "  Çağrı  ",
+            body = "Kullanıcının notu.",
+            androidNoteId = noteId,
+            androidUseCallStyle = true,
+        )
+
+        val turkish = handler.buildNotification(settings, true, open, alarmId)
+        assertContent(turkish, settings.title, settings.body)
+        assertEquals("${settings.title} arıyor", turkish.tickerText.toString())
+        assertTrue(turkish.actions.any { it.title.toString() == "Sustur" })
+
+        prefs.edit().putString("flutter.locale", "en").apply()
+        val english = handler.buildNotification(settings, false, open, alarmId, suppressHeadsUp = true)
+        assertContent(english, settings.title, settings.body)
+        assertEquals("${settings.title} is calling", english.tickerText.toString())
+        assertTrue(english.actions.any { it.title.toString() == "Silence" })
+        assertContent(
+            handler.buildNotification(settings.copy(title = "", body = ""), true, open, alarmId),
+            "NoteCaller",
+            "Incoming call",
+        )
+        assertContent(ReminderNotification.build(context, "", ""), "NoteCaller reminder", "You have a reminder.")
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            val manager = requireNotNull(context.getSystemService(NotificationManager::class.java))
+            val callChannel = requireNotNull(manager.getNotificationChannel(english.channelId))
+            val reminderChannelId = requireNotNull(ReminderNotification.ensureCurrentChannel(context))
+            val reminderChannel = requireNotNull(manager.getNotificationChannel(reminderChannelId))
+            assertEquals("Alarm notifications", callChannel.name.toString())
+            assertEquals("Note reminders", reminderChannel.name.toString())
+        }
+
+        prefs.edit().putString("flutter.locale", "ar").apply()
+        assertContent(ReminderNotification.build(context, "", ""), "Not Asistanı hatırlatması", "Bir hatırlatıcınız var.")
+        val legacy = handler.buildNotification(settings.copy(title = "", body = ""), true, open, alarmId)
+        assertContent(legacy, "Not Asistanı", "Gelen arama")
     }
 
     @Test
@@ -107,8 +154,9 @@ class ReminderNotificationSettingsTest {
     fun sameReminderUsesCurrentContentAndLockScreenSettings() = withPreferences { context, prefs ->
         val title = "Note title"
         val body = "Note contents"
-        val genericTitle = context.getString(AlarmResources.string.note_reminder_generic_title)
-        val genericBody = context.getString(AlarmResources.string.note_reminder_generic_body)
+        val strings = NotificationLocale.localizedContext(context)
+        val genericTitle = strings.getString(AlarmResources.string.note_reminder_generic_title)
+        val genericBody = strings.getString(AlarmResources.string.note_reminder_generic_body)
 
         val initial = ReminderNotification.build(context, title, body)
         assertContent(initial, title, body)

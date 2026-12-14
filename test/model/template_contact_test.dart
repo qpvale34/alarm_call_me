@@ -26,6 +26,14 @@ void main() {
       'assets/images/imam.webp',
     );
     expect(
+      TemplateContacts.getById('priest')?.name,
+      'contact.priest',
+    );
+    expect(
+      TemplateContacts.getById('priest')?.imagePath,
+      'assets/images/priest.webp',
+    );
+    expect(
       TemplateContacts.getById('pharmacist')?.imagePath,
       'assets/images/eczaci.webp',
     );

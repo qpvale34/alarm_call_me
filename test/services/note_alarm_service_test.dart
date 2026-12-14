@@ -13,6 +13,23 @@ void main() {
     await VoiceCustomizationService().load(force: true);
   });
 
+  test('normal and snoozed notes never request a task removal warning', () {
+    final note = NoteModel(
+      id: 'no-kill-warning',
+      title: 'Reminder',
+      contactId: 'c1',
+      contactName: 'Ada',
+      alarmTime: DateTime(2027, 1, 1, 9),
+      alarmId: 456,
+    );
+    for (final settings in [
+      NoteAlarmService.buildAlarmSettings(note, note.alarmTime),
+      NoteAlarmService.buildSnoozeSettings(note, note.alarmTime),
+    ]) {
+      expect(settings.warningNotificationOnKill, isFalse);
+    }
+  });
+
   test(
       'saved default ringtone applies to normal and snoozed notes, custom wins',
       () async {

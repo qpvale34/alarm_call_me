@@ -36,7 +36,6 @@ class NotificationHandler(private val context: Context) {
     companion object {
         private const val TAG = "NotificationHandler"
         const val CHANNEL_ID = "alarm_plugin_channel"
-        private const val CHANNEL_NAME = "Alarm Notification"
         private const val AVATAR_SIZE_PX = 192
         private const val FALLBACK_AVATAR_ASSET = "flutter_assets/assets/images/manager.webp"
     }
@@ -44,15 +43,11 @@ class NotificationHandler(private val context: Context) {
     fun buildCallOpenPendingIntent(noteId: String, alarmId: Int): PendingIntent =
         callActivityIntent("open", noteId, alarmId, 10)
 
-    init {
-        createNotificationChannel()
-    }
-
-    private fun createNotificationChannel() {
+    private fun createNotificationChannel(name: String) {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
             val channel = NotificationChannel(
                 CHANNEL_ID,
-                CHANNEL_NAME,
+                name,
                 NotificationManager.IMPORTANCE_HIGH
             ).apply {
                 setSound(null, null)
@@ -75,6 +70,8 @@ class NotificationHandler(private val context: Context) {
         alarmId: Int,
         suppressHeadsUp: Boolean = false,
     ): Notification {
+        val strings = NotificationLocale.localizedContext(context)
+        createNotificationChannel(strings.getString(R.string.note_call_channel))
         val defaultIconResId =
             context.packageManager.getApplicationInfo(context.packageName, 0).icon
         val iconResId = if (notificationSettings.icon != null) {
@@ -95,6 +92,7 @@ class NotificationHandler(private val context: Context) {
         if (notificationSettings.androidUseCallStyle && !noteId.isNullOrBlank()) {
             return buildIncomingCallNotification(
                 notificationSettings,
+                strings,
                 fullScreen,
                 alarmId,
                 noteId,
@@ -136,6 +134,7 @@ class NotificationHandler(private val context: Context) {
 
     private fun buildIncomingCallNotification(
         settings: NotificationSettings,
+        strings: Context,
         fullScreen: Boolean,
         alarmId: Int,
         noteId: String,
@@ -146,9 +145,10 @@ class NotificationHandler(private val context: Context) {
     ): Notification {
         val openIntent = callActivityIntent("open", noteId, alarmId, 10)
         val answerIntent = callActivityIntent("answer", noteId, alarmId, 20)
-        val callerName = settings.title.trim().ifEmpty {
-            settings.body.trim().ifEmpty { "Not Asistan" }
+        val callerName = settings.title.ifBlank {
+            settings.body.ifBlank { strings.getString(R.string.note_call_default_title) }
         }
+        val body = settings.body.ifBlank { strings.getString(R.string.note_call_default_body) }
         val personBuilder = Person.Builder().setName(callerName).setImportant(true)
         if (avatar != null) {
             personBuilder.setIcon(IconCompat.createWithBitmap(avatar))
@@ -158,8 +158,8 @@ class NotificationHandler(private val context: Context) {
         val builder = NotificationCompat.Builder(context, CHANNEL_ID)
             .setSmallIcon(iconResId)
             .setContentTitle(callerName)
-            .setContentText(settings.body)
-            .setTicker("$callerName arıyor")
+            .setContentText(body)
+            .setTicker(strings.getString(R.string.note_call_ticker, callerName))
             .setCategory(NotificationCompat.CATEGORY_CALL)
             .setPriority(NotificationCompat.PRIORITY_MAX)
             .setForegroundServiceBehavior(NotificationCompat.FOREGROUND_SERVICE_IMMEDIATE)
@@ -180,16 +180,13 @@ class NotificationHandler(private val context: Context) {
             )
         }.onFailure {
             Log.w(TAG, "Falling back from CallStyle notification", it)
-            val declineLabel = settings.stopButton?.takeIf { label ->
-                label.isNotBlank()
-            } ?: "Reddet"
-            builder.addAction(0, declineLabel, declineIntent)
-            builder.addAction(0, "Yanıtla", answerIntent)
+            builder.addAction(0, strings.getString(R.string.note_call_decline), declineIntent)
+            builder.addAction(0, strings.getString(R.string.note_call_answer), answerIntent)
         }
 
         builder.addAction(
             0,
-            context.getString(R.string.note_call_silence),
+            strings.getString(R.string.note_call_silence),
             alarmActionPendingIntent(alarmId, AlarmReceiver.ACTION_ALARM_SILENCE),
         )
         if (fullScreen && !suppressHeadsUp) {

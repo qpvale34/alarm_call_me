@@ -127,7 +127,7 @@ class AlarmApiImpl(
     internal fun restoreAlarms(callback: (Result<Unit>) -> Unit) {
         runOperation(callback) {
             val alarms = alarmStorage.getSavedAlarms()
-            val warningRequired = alarms.any { it.warningNotificationOnKill }
+            val warningRequired = alarms.any { it.requiresKillWarning }
             Log.i(TAG, "Rescheduling ${alarms.size} alarms")
             for (alarm in alarms) {
                 try {

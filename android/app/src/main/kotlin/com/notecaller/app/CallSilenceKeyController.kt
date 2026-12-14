@@ -3,10 +3,17 @@ package com.notecaller.app
 import android.content.Context
 import android.view.KeyEvent
 import com.gdelataillade.alarm.alarm.AlarmService
+import com.gdelataillade.alarm.services.callSilenceKey
 import io.flutter.plugin.common.BinaryMessenger
 import io.flutter.plugin.common.MethodChannel
 
-internal class CallSilenceKeyController(context: Context, messenger: BinaryMessenger) {
+internal class CallSilenceKeyController(
+    context: Context,
+    messenger: BinaryMessenger,
+    private val silenceActiveCall: () -> Boolean = {
+        AlarmService.instance?.silenceActiveCalls() == true
+    },
+) {
     private val preferences = context.getSharedPreferences("FlutterSharedPreferences", Context.MODE_PRIVATE)
     private val channel = MethodChannel(messenger, "com.notecaller.app/call_silence_keys")
     private val consumedKeys = mutableSetOf<Int>()
@@ -41,20 +48,22 @@ internal class CallSilenceKeyController(context: Context, messenger: BinaryMesse
         if (event.repeatCount > 0) return event.keyCode in consumedKeys
 
         consumedKeys.remove(event.keyCode)
-        if (!listening || !isAssigned(key)) return false
-
+        if (!isAssigned(key)) return false
+        // The lock-screen activity can receive keys before Flutter has a route
+        // or has registered its method channel listener.
+        val silenced = silenceActiveCall()
+        if (!silenced && !listening) return false
         consumedKeys.add(event.keyCode)
-        channel.invokeMethod("key", key)
+        if (silenced) {
+            listening = false
+        } else {
+            channel.invokeMethod("key", key)
+        }
         return true
     }
 
     private fun isAssigned(key: String): Boolean {
-        val savedPreferences = preferences.all
-        val assignment = when (val saved = savedPreferences["flutter.pref_call_silence_key"]) {
-            "both", "volumeUp", "volumeDown", "none" -> saved
-            null -> if (savedPreferences["flutter.pref_call_volume_mute_enabled"] == false) "none" else "both"
-            else -> "both"
-        }
+        val assignment = callSilenceKey(preferences.all)
         return assignment == "both" || assignment == key
     }
 

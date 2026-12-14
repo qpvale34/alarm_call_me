@@ -341,7 +341,7 @@ void main() {
     expect(health.permissions.opened, ['notification', 'notification']);
   });
 
-  testWidgets('counts update live and narrow RTL layout shows metric summaries',
+  testWidgets('counts update live and narrow Turkish layout shows summaries',
       (tester) async {
     tester.view.devicePixelRatio = 1;
     tester.view.physicalSize = const Size(300, 540);
@@ -350,12 +350,12 @@ void main() {
     final notes = _Notes();
     addTearDown(notes.close);
     PerformanceTrace.record('db_write_note', 12);
-    await openPage(tester, notes, _Health(), language: 'ar', textScale: 2);
+    await openPage(tester, notes, _Health(), language: 'tr', textScale: 2);
 
     final pending = find.byKey(const ValueKey('alarm-health-pending'));
     final errors = find.byKey(const ValueKey('alarm-health-errors'));
     await scrollTo(tester, pending);
-    expect(Directionality.of(tester.element(pending)), ui.TextDirection.rtl);
+    expect(Directionality.of(tester.element(pending)), ui.TextDirection.ltr);
     expect(tester.widget<Text>(pending).data, '0');
 
     notes.updateNotes([

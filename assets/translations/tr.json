@@ -16,8 +16,7 @@
   "language": {
     "title": "Dil Seçimi",
     "turkish": "Türkçe",
-    "english": "English",
-    "arabic": "العربية"
+    "english": "English"
   },
   "permissions": {
     "microphone": "Mikrofon",
@@ -122,6 +121,7 @@
     "soldier": "Asker",
     "teacher": "Öğretmen",
     "imam": "İmam",
+    "priest": "Papaz",
     "pharmacist": "Eczacı",
     "custom": "Özel Kişi",
     "customLabel": "Özel"
@@ -251,7 +251,7 @@
     "title": "Taşınabilir Yedek",
     "subtitle": "Şifreli yedek medya dosyalarını içerir ve geri yüklemek için parola gerektirir. Düz JSON medya içermez; yalnızca metin ve alarm bilgilerini içerir.",
     "encryptedExport": "Şifreli Yedek Oluştur",
-    "plainExport": "Düz JSON Yedek Oluştur",
+    "plainExport": "Şifresiz yedek oluştur",
     "restore": "Yedek Yükle",
     "too_large": "Yedek güvenli boyut sınırını aşıyor.",
     "invalid": "Yedek içeriği geçersiz veya bozulmuş.",
@@ -370,11 +370,12 @@
     "onlineVoice": "Çevrimiçi",
     "tuningSubtitle": "Notlarınızın nasıl seslendirileceğini ayarlayın.",
     "sample_tr": "Saat üçte eczaneye uğrayıp ilacını almayı unutma.",
-    "sample_en": "Your train leaves at nine. Remember to take your ticket.",
-    "sample_ar": "موعدك غدًا في المكتبة. تذكّر أن تحضر كتابك المفضّل."
+    "sample_en": "Your train leaves at nine. Remember to take your ticket."
   },
   "homeHeader": {
     "brandTitle": "Not Asistanı",
+    "sloganTitle": "Not Asistanı",
+    "sloganBody": "Kaydettiğiniz notları Not Asistanı sizi arayarak hatırlatsın ve size okusun.",
     "activeCount": "{count} aktif",
     "infoTooltip": "Bilgilendirmeyi göster / gizle"
   },
@@ -526,7 +527,7 @@
     "personalizationTitle": "Arama & Editör Kişiselleştirme",
     "personalizationSubtitle": "Erteleme süreleri, varsayılan kişi, dokunsal geri bildirim ve editör ayarları",
     "languageTitle": "Uygulama Dili",
-    "languageSubtitle": "Arayüz dilini Türkçe, English veya العربية olarak değiştirin",
+    "languageSubtitle": "Arayüz dilini Türkçe veya English olarak değiştirin",
     "permissionsTitle": "Uygulama İzinleri & Sistem",
     "permissionsSubtitle": "Alarm, bildirim, tam ekran arama, pil ve otomatik başlatma",
     "backupTitle": "Yedekleme & Google Keep Aktarımı",
@@ -647,6 +648,12 @@
     "codeFailed": "Premium erişimi kaydedilemedi.",
     "adPrivacy": "Reklam gizliliği seçenekleri",
     "privacyFailed": "Reklam gizliliği seçenekleri açılamadı.",
+    "rewardDescription": "Bir reklamı sonuna kadar izle, tüm Premium özellikleri 24 saat kullan.",
+    "rewardAction": "Reklam izle · 24 saat Premium",
+    "rewardUnavailable": "Şu anda reklam yok. Daha sonra tekrar dene.",
+    "rewardDismissed": "24 saat Premium kullanmak için reklamı sonuna kadar izle.",
+    "rewardFailed": "24 saatlik Premium erişimin kaydedilemedi.",
+    "rewardActive": "Premium özellikler ve reklamsız kullanım {} tarihine kadar etkin.",
     "noteTools": "Takvim, paylaşım ve renkler",
     "noteToolsDescription": "Notunu takvime ekle, metin ve eklerini paylaş; başlık ve not renklerini kişiselleştir.",
     "badgeLabel": "Premium özellik"

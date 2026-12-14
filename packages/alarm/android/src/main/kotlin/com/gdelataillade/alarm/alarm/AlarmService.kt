@@ -222,7 +222,10 @@ class AlarmService : Service() {
         }
         releaseIdleAudio()
 
-        if (isCallAlarm && (id in vibratingAlarmIds || audioService?.getPlayingMediaPlayersIds()?.contains(id) == true)) {
+        // Restored calls may predate androidNoteId. Track the occurrence even
+        // when MediaPlayer has not yet reported isPlaying on the first frame.
+        if (!alarmSettings.notificationSettings.androidNotificationOnly &&
+            (vibrate || (!silent && volume != 0.0))) {
             volumeMonitor.start(id, preferences)
         }
 
@@ -296,6 +299,8 @@ class AlarmService : Service() {
             }
         }
     }
+
+    fun silenceActiveCalls(): Boolean = volumeMonitor.silenceActive()
 
     fun silenceRingingAlarm(id: Int): Boolean {
         if (id !in ringingAlarmIds) return false

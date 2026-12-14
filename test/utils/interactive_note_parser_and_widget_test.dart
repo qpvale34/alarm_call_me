@@ -105,7 +105,7 @@ late Map<String, dynamic> _trJson;
 
 Widget _wrapWithApp(Widget child, {NoteCubit? cubit, bool dark = false}) {
   Widget wrapped = EasyLocalization(
-    supportedLocales: const <Locale>[Locale('tr'), Locale('en'), Locale('ar')],
+    supportedLocales: const <Locale>[Locale('tr'), Locale('en')],
     path: 'assets/translations',
     fallbackLocale: const Locale('tr'),
     startLocale: const Locale('tr'),

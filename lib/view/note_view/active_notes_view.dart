@@ -128,10 +128,6 @@ class _ActiveNotesViewState extends State<ActiveNotesView> {
                               bottom: 8,
                             ),
                             child: NoteContentInfoBanner(
-                              title: trOrFallback(
-                                'note.infoBannerTitle',
-                                'Notlarına ekleyebileceklerin:',
-                              ),
                               showDismiss: true,
                               onDismiss: () =>
                                   _hideInfoBanner(hasNotes: hasNotes),
@@ -148,10 +144,6 @@ class _ActiveNotesViewState extends State<ActiveNotesView> {
                               bottom: 6,
                             ),
                             child: NoteContentInfoBanner(
-                              title: trOrFallback(
-                                'note.infoBannerTitle',
-                                'Notlarına ekleyebileceklerin:',
-                              ),
                               showDismiss: true,
                               onDismiss: () =>
                                   _hideInfoBanner(hasNotes: hasNotes),
@@ -166,10 +158,12 @@ class _ActiveNotesViewState extends State<ActiveNotesView> {
                   emptyMessage: trOrFallback(
                     'note.activeEmptyTitle',
                     'Aktif Not Yok',
+                    context: context,
                   ),
                   emptyDescription: trOrFallback(
                     'note.activeEmptySubtitle',
                     'Yeni bir not ekleyerek başlayın.',
+                    context: context,
                   ),
                 ),
               ),
@@ -192,6 +186,7 @@ class _ActiveNotesViewState extends State<ActiveNotesView> {
     final countLabel = trOrFallback(
       'homeHeader.activeCount',
       '{count} aktif',
+      context: context,
     ).replaceAll('{count}', '$activeCount');
 
     return Padding(
@@ -219,7 +214,8 @@ class _ActiveNotesViewState extends State<ActiveNotesView> {
               children: [
                 Flexible(
                   child: Text(
-                    trOrFallback('homeHeader.brandTitle', 'Not Asistanı'),
+                    trOrFallback('homeHeader.brandTitle', 'Not Asistanı',
+                        context: context),
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     style: const TextStyle(
@@ -255,6 +251,7 @@ class _ActiveNotesViewState extends State<ActiveNotesView> {
             message: trOrFallback(
               'homeHeader.infoTooltip',
               'Bilgilendirmeyi göster / gizle',
+              context: context,
             ),
             child: DecoratedBox(
               decoration: BoxDecoration(

@@ -2,6 +2,7 @@ import 'dart:convert';
 import 'dart:io';
 import 'dart:ui' as ui show TextDirection;
 
+import 'package:clock_analog/services/premium_reward_ad.dart';
 import 'package:clock_analog/view/settings_view/premium_page.dart';
 import 'package:clock_analog/view/settings_view/premium_unlock_celebration.dart';
 import 'package:clock_analog/services/premium_service.dart';
@@ -13,14 +14,32 @@ import 'package:flutter_neumorphic_plus/flutter_neumorphic.dart'
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
-class _ArabicTranslations extends AssetLoader {
-  const _ArabicTranslations(this.translations);
+class _TestTranslations extends AssetLoader {
+  const _TestTranslations(this.translations);
 
   final Map<String, dynamic> translations;
 
   @override
   Future<Map<String, dynamic>> load(String path, Locale locale) async =>
       translations;
+}
+
+class _EarnedRewardAd extends PremiumRewardAd {
+  int shows = 0;
+
+  @override
+  bool get available => true;
+
+  @override
+  Future<PremiumRewardAdResult> show({
+    required VoidCallback onEarned,
+    required bool Function() canShow,
+  }) async {
+    if (!canShow()) return PremiumRewardAdResult.unavailable;
+    shows++;
+    onEarned();
+    return PremiumRewardAdResult.dismissed;
+  }
 }
 
 const _testOwnerCode = 'owner-code-test-fixture';
@@ -33,7 +52,7 @@ void main() {
     await EasyLocalization.ensureInitialized();
   });
 
-  testWidgets('narrow RTL settings open Premium and apply the demo code', (
+  testWidgets('narrow settings open Premium and apply the demo code', (
     tester,
   ) async {
     tester.view.physicalSize = const Size(320, 640);
@@ -48,15 +67,15 @@ void main() {
     addTearDown(premium.dispose);
 
     final translations = jsonDecode(
-      File('assets/translations/ar.json').readAsStringSync(),
+      File('assets/translations/en.json').readAsStringSync(),
     ) as Map<String, dynamic>;
     await tester.pumpWidget(
       EasyLocalization(
-        supportedLocales: const [Locale('ar')],
-        startLocale: const Locale('ar'),
+        supportedLocales: const [Locale('en')],
+        startLocale: const Locale('en'),
         saveLocale: false,
         path: 'assets/translations',
-        assetLoader: _ArabicTranslations(translations),
+        assetLoader: _TestTranslations(translations),
         child: Builder(
           builder: (context) => MaterialApp(
             locale: context.locale,
@@ -76,17 +95,17 @@ void main() {
 
     final page = find.byType(PremiumPage);
     expect(page, findsOneWidget);
-    expect(Directionality.of(tester.element(page)), ui.TextDirection.rtl);
-    expect(find.text('أداة الملاحظات'), findsOneWidget);
-    expect(find.text('أداة تدوين الملاحظات السريع'), findsOneWidget);
-    expect(find.text('تصفح بلا إعلانات'), findsOneWidget);
+    expect(Directionality.of(tester.element(page)), ui.TextDirection.ltr);
+    expect(find.text('Notes widget'), findsOneWidget);
+    expect(find.text('Natural quick note widget'), findsOneWidget);
+    expect(find.text('Ad-free browsing'), findsOneWidget);
 
     final field = find.byType(TextField);
     await tester.scrollUntilVisible(field, 120);
     await tester.enterText(field, '000000');
     await tester.testTextInput.receiveAction(TextInputAction.done);
     await tester.pumpAndSettle();
-    expect(find.text('الرمز غير صالح.'), findsOneWidget);
+    expect(find.text('Invalid code.'), findsOneWidget);
 
     await tester.enterText(field, _testOwnerCode);
     await tester.testTextInput.receiveAction(TextInputAction.done);
@@ -99,7 +118,7 @@ void main() {
       find.byKey(const Key('premium_active_status')),
       -200,
     );
-    expect(find.text('مفعّل'), findsOneWidget);
+    expect(find.text('Active'), findsOneWidget);
     expect(tester.takeException(), isNull);
 
     final backLabel =
@@ -107,7 +126,7 @@ void main() {
     await tester.tap(find.byTooltip(backLabel));
     await tester.pumpAndSettle();
     expect(tile, findsOneWidget);
-    expect(find.text('مفعّل'), findsOneWidget);
+    expect(find.text('Active'), findsOneWidget);
   }, variant: TargetPlatformVariant.only(TargetPlatform.windows));
 
   testWidgets('hides the owner code field when no code is configured',
@@ -128,6 +147,41 @@ void main() {
       200,
     );
     expect(find.byType(TextField, skipOffstage: false), findsNothing);
+  });
+
+  testWidgets('offers an opt-in ad and reopens the offer at reward expiry',
+      (tester) async {
+    SharedPreferences.setMockInitialValues({});
+    var now = DateTime.utc(2026, 12, 14);
+    final ad = _EarnedRewardAd();
+    final service = PremiumService(
+      purchaseProductId: '',
+      ownerCode: '',
+      rewardAd: ad,
+      now: () => now,
+      publishEntitlement: (_) async {},
+    );
+    addTearDown(service.dispose);
+    await tester.pumpWidget(MaterialApp(home: PremiumPage(service: service)));
+    await tester.pumpAndSettle();
+
+    final offer = find.text('premium.rewardAction'.tr());
+    final active = find.byKey(const Key('premium_active_status'));
+    expect(offer, findsOneWidget);
+    expect(ad.shows, 0);
+    await tester.tap(offer);
+    await tester.pumpAndSettle();
+    expect(ad.shows, 1);
+    await tester.tap(find.byKey(const Key('premium_unlock_celebration_close')));
+    await tester.pumpAndSettle();
+    expect(active, findsOneWidget);
+    expect(offer, findsNothing);
+
+    now = now.add(const Duration(hours: 24));
+    await tester.pump(const Duration(hours: 24));
+    expect(active, findsNothing);
+    expect(offer, findsOneWidget);
+    expect(ad.shows, 1);
   });
 
   testWidgets(

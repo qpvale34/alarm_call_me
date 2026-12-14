@@ -463,13 +463,11 @@ object WidgetItemRenderer {
         if (item.isNotification) {
             when (locale) {
                 "en" -> "Notification"
-                "ar" -> "إشعار"
                 else -> "Bildirim"
             }
         } else {
             when (locale) {
                 "en" -> "Call"
-                "ar" -> "مكالمة"
                 else -> "Arama"
             }
         }
@@ -530,7 +528,6 @@ object WidgetItemRenderer {
                 when {
                     titleOnly -> ""
                     snapshot.appLocale == "en" -> if (item.isNotification) "Notification reminder" else "Call reminder"
-                    snapshot.appLocale == "ar" -> if (item.isNotification) "تذكير بإشعار" else "تذكير بمكالمة"
                     else -> if (item.isNotification) "Bildirim hatırlatması" else "Arama hatırlatması"
                 },
             )
@@ -637,19 +634,16 @@ object WidgetItemRenderer {
 
     private fun defaultPassedText(locale: String): String = when (locale) {
         "en" -> "Passed"
-        "ar" -> "فائت"
         else -> "Geçti"
     }
 
     private fun defaultUntitledText(locale: String): String = when (locale) {
         "en" -> "Untitled"
-        "ar" -> "بدون عنوان"
         else -> "Başlıksız"
     }
 
     private fun defaultMediaText(locale: String): String = when (locale) {
         "en" -> "Media Note"
-        "ar" -> "ملاحظة وسائط"
         else -> "Medya Notu"
     }
 }

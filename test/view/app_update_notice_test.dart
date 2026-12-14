@@ -110,7 +110,7 @@ void main() {
   });
 
   testWidgets(
-      'narrow Arabic update page localizes status and scrolls without overflow',
+      'narrow English update page localizes status and scrolls without overflow',
       (tester) async {
     tester.view.physicalSize = const Size(320, 400);
     tester.view.devicePixelRatio = 1;
@@ -119,8 +119,8 @@ void main() {
     final channel = _Channel()..status = 'current';
     final service = AppUpdateService(
         channel: channel, prefs: _Prefs(), eligibility: () async => true);
-    await _mount(tester, AppUpdatePage(service: service), locale: 'ar');
-    expect(find.text('محدّث'), findsOneWidget);
+    await _mount(tester, AppUpdatePage(service: service), locale: 'en');
+    expect(find.text('Up to date'), findsOneWidget);
     final action = find.byKey(const Key('app_update_page_action'));
     final theme = Theme.of(tester.element(action));
     expect(tester.widget<NeumorphicButton>(action).style?.color,

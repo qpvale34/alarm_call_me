@@ -249,15 +249,9 @@ class LanguageSettingsPage extends StatelessWidget {
     ),
     (
       locale: Locale('en'),
-      flag: '🇬🇧',
+      flag: '🇺🇸',
       name: 'English',
       nativeDesc: 'English user interface',
-    ),
-    (
-      locale: Locale('ar'),
-      flag: '🇸🇦',
-      name: 'العربية',
-      nativeDesc: 'واجهة باللغة العربية (RTL)',
     ),
   ];
 
@@ -274,7 +268,7 @@ class LanguageSettingsPage extends StatelessWidget {
           Text(
             trOrFallback(
               'settingsHub.languageSubtitle',
-              'Arayüz dilini Türkçe, English veya العربية olarak değiştirin',
+              'Switch interface language between Türkçe and English',
             ),
             style: TextStyle(fontSize: 13.5, color: Colors.grey.shade600),
           ),

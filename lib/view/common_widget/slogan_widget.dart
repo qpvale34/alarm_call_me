@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:easy_localization/easy_localization.dart';
 
 class SloganWidget extends StatelessWidget {
   const SloganWidget({super.key});
@@ -31,8 +32,8 @@ class SloganWidget extends StatelessWidget {
           padding: const EdgeInsets.all(16),
           child: Column(
             children: [
-              const Text(
-                "Not Asistanı",
+              Text(
+                context.tr('homeHeader.sloganTitle'),
                 style: TextStyle(
                   fontSize: 18,
                   fontWeight: FontWeight.bold,
@@ -48,7 +49,7 @@ class SloganWidget extends StatelessWidget {
                   const SizedBox(width: 12),
                   Expanded(
                     child: Text(
-                      "Aldığınız notlarınızı not asistanı sizi arayarak size hatırlatsın, notunuzu size okusun.",
+                      context.tr('homeHeader.sloganBody'),
                       style: TextStyle(
                         fontSize: 14,
                         color: Theme.of(context)

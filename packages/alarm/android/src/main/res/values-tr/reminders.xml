@@ -3,4 +3,10 @@
     <string name="note_reminder_generic_title">Not Asistanı hatırlatması</string>
     <string name="note_reminder_generic_body">Bir hatırlatıcınız var.</string>
     <string name="note_call_silence">Sustur</string>
+    <string name="note_call_channel">Alarm bildirimleri</string>
+    <string name="note_call_default_title">Not Asistanı</string>
+    <string name="note_call_default_body">Gelen arama</string>
+    <string name="note_call_ticker">%1$s arıyor</string>
+    <string name="note_call_answer">Yanıtla</string>
+    <string name="note_call_decline">Reddet</string>
 </resources>

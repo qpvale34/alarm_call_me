@@ -193,6 +193,28 @@ void main() {
     await Alarm.stopAll();
   });
 
+  testWidgets('visible snoozed call keeps the English notification label',
+      (tester) async {
+    await openApp(tester);
+    final displayedNames = <String>[];
+    messenger.setMockMethodCallHandler(_notificationChannel, (call) async {
+      if (call.method == 'setCallUiVisible') {
+        displayedNames.add(call.arguments['callerName'] as String);
+      }
+      return null;
+    });
+    for (final snoozed in [false, true]) {
+      await CallNotificationService.markCallUiVisible(
+        note: note,
+        alarmId: note.alarmId,
+        snoozed: snoozed,
+      );
+    }
+    expect(displayedNames, ['NoteCaller', 'NoteCaller (Snoozed)']);
+    await tester.pumpWidget(const SizedBox.shrink());
+    await tester.pump(const Duration(seconds: 20));
+  });
+
   testWidgets('cold call launch and ringing produce one incoming route',
       (tester) async {
     final preferences = await SharedPreferences.getInstance();

@@ -193,9 +193,7 @@ class HomeWidgetSyncHelper {
     final candidate =
         (_lastWidgetLocale ?? PlatformDispatcher.instance.locale.languageCode)
             .toLowerCase();
-    if (candidate == 'en' || candidate == 'ar') {
-      return candidate;
-    }
+    if (candidate == 'en') return candidate;
     return 'tr';
   }
 
@@ -411,19 +409,16 @@ class HomeWidgetSyncHelper {
 
   static String _defaultPassedText(String locale) {
     if (locale == 'en') return 'Passed';
-    if (locale == 'ar') return 'مضى';
     return 'Geçti';
   }
 
   static String _defaultUntitledText(String locale) {
     if (locale == 'en') return 'Untitled';
-    if (locale == 'ar') return 'بدون عنوان';
     return 'Başlıksız';
   }
 
   static String _defaultMediaText(String locale) {
     if (locale == 'en') return 'Media Note';
-    if (locale == 'ar') return 'ملاحظة وسائط';
     return 'Medya Notu';
   }
 }

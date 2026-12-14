@@ -76,7 +76,8 @@ class NoteContentInfoBanner extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final resolvedTitle = title ??
-        trOrFallback('note.infoBannerTitle', 'Notlarına ekleyebileceklerin:');
+        trOrFallback('note.infoBannerTitle', 'Notlarına ekleyebileceklerin:',
+            context: context);
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final scaffoldBg = Theme.of(context).scaffoldBackgroundColor;
 
@@ -150,8 +151,9 @@ class NoteContentInfoBanner extends StatelessWidget {
               spacing: 8,
               runSpacing: 8,
               children: _featureSpecs.map((spec) {
-                final label =
-                    trOrFallback(spec.translationKey, spec.fallbackLabel);
+                final label = trOrFallback(
+                    spec.translationKey, spec.fallbackLabel,
+                    context: context);
                 return DecoratedBox(
                   decoration: BoxDecoration(
                     color: scaffoldBg,
@@ -246,8 +248,9 @@ class _CollapsibleNoteContentInfoBannerState
                 const SizedBox(width: 10),
                 Expanded(
                   child: Text(
-                    trOrFallback('note.infoBannerTitle',
-                        'Notlarına ekleyebileceklerin:'),
+                    trOrFallback(
+                        'note.infoBannerTitle', 'Notlarına ekleyebileceklerin:',
+                        context: context),
                     style: theme.textTheme.bodyMedium
                         ?.copyWith(fontWeight: FontWeight.w600),
                   ),

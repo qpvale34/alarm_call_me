@@ -37,6 +37,7 @@ class _PremiumPageState extends State<PremiumPage> {
   bool _wasUnlocked = false;
   bool _celebrationOpen = false;
   String? _codeError;
+  String? _rewardMessage;
 
   @override
   void initState() {
@@ -88,8 +89,24 @@ class _PremiumPageState extends State<PremiumPage> {
     }
   }
 
+  Future<void> _watchRewardAd() async {
+    setState(() => _rewardMessage = null);
+    final status = await _premium.watchRewardAd(
+      canShow: () => mounted && ModalRoute.of(context)?.isCurrent == true,
+    );
+    if (!mounted) return;
+    setState(() {
+      _rewardMessage = switch (status) {
+        PremiumRewardStatus.unavailable => 'premium.rewardUnavailable',
+        PremiumRewardStatus.dismissed => 'premium.rewardDismissed',
+        PremiumRewardStatus.failed => 'premium.rewardFailed',
+        PremiumRewardStatus.granted || PremiumRewardStatus.ignored => null,
+      };
+    });
+  }
+
   void _onPremiumChanged() {
-    if (!_premium.ready) return;
+    if (!_premium.ready || _premium.rewardAdBusy) return;
     if (!_entitlementBaselineSet) {
       _entitlementBaselineSet = true;
       _wasUnlocked = _premium.unlocked;
@@ -201,6 +218,9 @@ class _PremiumPageState extends State<PremiumPage> {
           builder: (context, _) {
             final price = _premium.price;
             final billingMessage = _billingMessage;
+            final rewardExpiry = _premium.rewardExpiry;
+            final temporary =
+                !_premium.permanentlyUnlocked && rewardExpiry != null;
             return ListView(
               padding: const EdgeInsets.fromLTRB(20, 12, 20, 28),
               children: [
@@ -235,7 +255,41 @@ class _PremiumPageState extends State<PremiumPage> {
                           ],
                         ),
                         const SizedBox(height: 12),
-                        Text('premium.activeStatusMessage'.tr()),
+                        Text(temporary
+                            ? 'premium.rewardActive'.tr(args: [
+                                DateFormat.yMMMd(
+                                  Localizations.localeOf(context).toString(),
+                                ).add_jm().format(rewardExpiry.toLocal()),
+                              ])
+                            : 'premium.activeStatusMessage'.tr()),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(height: 16),
+                ],
+                if (_premium.ready &&
+                    !_premium.unlocked &&
+                    _premium.rewardAdAvailable) ...[
+                  _card(
+                    Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        Text('premium.rewardDescription'.tr()),
+                        const SizedBox(height: 8),
+                        _action(
+                          'premium.rewardAction'.tr(),
+                          _premium.rewardAdBusy || _openingPrivacyOptions
+                              ? null
+                              : _watchRewardAd,
+                          primary: true,
+                        ),
+                        if (_premium.rewardAdBusy)
+                          const LinearProgressIndicator(),
+                        if (_rewardMessage case final message?)
+                          Semantics(
+                            liveRegion: true,
+                            child: Text(message.tr()),
+                          ),
                       ],
                     ),
                   ),
@@ -354,7 +408,7 @@ class _PremiumPageState extends State<PremiumPage> {
                 if (!_premium.ready) ...[
                   const SizedBox(height: 20),
                   const Center(child: CircularProgressIndicator()),
-                ] else if (!_premium.unlocked) ...[
+                ] else if (!_premium.permanentlyUnlocked) ...[
                   const SizedBox(height: 16),
                   _card(
                     Column(
@@ -425,7 +479,9 @@ class _PremiumPageState extends State<PremiumPage> {
                   const SizedBox(height: 16),
                   _action(
                     'premium.adPrivacy'.tr(),
-                    _openingPrivacyOptions ? null : _openPrivacyOptions,
+                    _openingPrivacyOptions || _premium.rewardAdBusy
+                        ? null
+                        : _openPrivacyOptions,
                   ),
                 ],
               ],

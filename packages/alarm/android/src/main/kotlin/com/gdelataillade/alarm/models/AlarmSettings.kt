@@ -29,6 +29,11 @@ data class AlarmSettings(
     val allowAlarmOverlap: Boolean = false, // Defaults to false for backward compatibility
     val androidStopAlarmOnTermination: Boolean = true, // Defaults to true for backward compatibility
 ) {
+    // Older note alarms persisted the plugin's warning flag as true. Their
+    // AlarmManager intents survive removing the app task from recents.
+    val requiresKillWarning: Boolean
+        get() = warningNotificationOnKill && notificationSettings.androidNoteId.isNullOrBlank()
+
     companion object {
         fun fromWire(e: AlarmSettingsWire): AlarmSettings {
             return AlarmSettings(
