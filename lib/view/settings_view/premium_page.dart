@@ -310,24 +310,24 @@ class _PremiumPageState extends State<PremiumPage> {
                   ),
                   const SizedBox(height: 16),
                 ],
-                if (_premium.ready &&
-                    !_premium.permanentlyUnlocked &&
-                    !_premium.playConfigured)
-                  _featureCard(
-                    key: const Key('premium_play_placeholder'),
-                    contentPadding: EdgeInsets.zero,
-                    leading: NeumorphicIconBadge(
-                      icon: Icons.shop_outlined,
-                      iconColor: primary,
-                      size: 40,
-                      iconSize: 22,
-                    ),
-                    title: Text('premium.playPlaceholderTitle'.tr()),
-                    subtitle: Text('premium.playComingSoon'.tr()),
-                  ),
                 Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
+                    if (_premium.ready &&
+                        !_premium.permanentlyUnlocked &&
+                        !_premium.playConfigured)
+                      _featureCard(
+                        key: const Key('premium_play_placeholder'),
+                        contentPadding: EdgeInsets.zero,
+                        leading: NeumorphicIconBadge(
+                          icon: Icons.shop_outlined,
+                          iconColor: primary,
+                          size: 40,
+                          iconSize: 22,
+                        ),
+                        title: Text('premium.playPlaceholderTitle'.tr()),
+                        subtitle: Text('premium.playComingSoon'.tr()),
+                      ),
                     _featureCard(
                       key: const Key('premium_feature_notesWidget'),
                       contentPadding: EdgeInsets.zero,

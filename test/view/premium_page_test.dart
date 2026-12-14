@@ -152,6 +152,7 @@ void main() {
 
   testWidgets('offers an opt-in ad and reopens the offer at reward expiry',
       (tester) async {
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
     SharedPreferences.setMockInitialValues({});
     var now = DateTime.utc(2026, 12, 14);
     final ad = _EarnedRewardAd();
@@ -273,6 +274,10 @@ void main() {
         ),
       );
       await tester.pumpAndSettle();
+      await tester.scrollUntilVisible(
+        find.byKey(const Key('premium_feature_notesWidget')),
+        100,
+      );
       const features = [
         'notesWidget',
         'quickWidget',
@@ -304,6 +309,8 @@ void main() {
         find.byIcon(Icons.workspace_premium_rounded),
         findsNWidgets(features.length),
       );
+      await tester.drag(find.byType(ListView), const Offset(0, 900));
+      await tester.pumpAndSettle();
       await service.unlockWithOwnerCode(_testOwnerCode);
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 100));

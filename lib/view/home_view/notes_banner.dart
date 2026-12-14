@@ -15,7 +15,13 @@ class NotesBanner extends StatelessWidget {
   final AdConsentService? consent;
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) => MediaQuery.fromView(
+        // Scaffold consumes the keyboard inset when resizing its body.
+        view: View.of(context),
+        child: Builder(builder: _buildBanner),
+      );
+
+  Widget _buildBanner(BuildContext context) {
     final id = AdPolicy.androidBannerId;
     if (id == null ||
         ModalRoute.isCurrentOf(context) != true ||
