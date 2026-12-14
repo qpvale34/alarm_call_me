@@ -11,9 +11,14 @@ on:
         description: Run Android notification, volume key and widget tests
         type: boolean
         default: false
+      widget_previews_only:
+        description: Render the two widget picker images without building a release
+        type: boolean
+        default: false
 
 jobs:
   build-apk:
+    if: ${{ !inputs.widget_previews_only }}
     runs-on: ubuntu-latest
     timeout-minutes: 30
 
@@ -104,7 +109,7 @@ jobs:
           retention-days: 14
 
   android-verification:
-    if: inputs.verify_android
+    if: inputs.verify_android || inputs.widget_previews_only
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
@@ -139,4 +144,13 @@ jobs:
           arch: x86_64
           disable-animations: true
           working-directory: android
-          script: bash gradlew :app:connectedDebugAndroidTest --console=plain -Ptarget-platform=android-x64
+          script: |
+            bash gradlew :app:connectedDebugAndroidTest --console=plain -Ptarget-platform=android-x64 ${{ inputs.widget_previews_only && '-Pandroid.testInstrumentationRunnerArguments.class=com.notecaller.app.WidgetPreviewLayoutTest -Pandroid.testInstrumentationRunnerArguments.renderPreviews=true' || '' }}
+            if [ "${{ inputs.widget_previews_only }}" = true ]; then adb pull /data/local/tmp/widget_en.png . && adb pull /data/local/tmp/widget_tr.png .; fi
+      - name: Export widget picker images
+        if: inputs.widget_previews_only
+        uses: actions/upload-artifact@v4
+        with:
+          name: widget-previews
+          path: android/widget_*.png
+          if-no-files-found: error

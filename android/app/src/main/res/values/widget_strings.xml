@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="widget_preview_action_note">Not</string>
+    <string name="widget_preview_action_voice">Ses</string>
+    <string name="widget_preview_action_image">Resim</string>
+    <string name="widget_preview_action_link">Bağlantı</string>
+    <string name="widget_preview_tab_active">Aktif</string>
+    <string name="widget_preview_tab_past">Geçmiş</string>
+    <string name="widget_preview_item_1_title">Sabah Toplantısı</string>
+    <string name="widget_preview_item_1_content">Sunum slaytlarını gözden geçir</string>
+    <string name="widget_preview_item_1_date">09:30</string>
+    <string name="widget_preview_item_2_title">Market Alışverişi</string>
+    <string name="widget_preview_item_2_content">Süt, ekmek ve kahve al</string>
+    <string name="widget_preview_item_2_date">18:00</string>
+</resources>
