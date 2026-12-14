@@ -183,6 +183,15 @@ flutter {
 
 dependencies {
     implementation 'com.google.android.play:app-update:2.1.0'
+    // Flutter integration_test also brings AndroidX Test into the debug app.
+    // AGP requires its runtime and the instrumentation APK to agree.
+    constraints {
+        debugImplementation 'androidx.test:runner:1.6.2'
+        debugImplementation 'androidx.test:core:1.6.1'
+        debugImplementation 'androidx.test:rules:1.6.1'
+        debugImplementation 'androidx.test.espresso:espresso-core:3.6.1'
+        debugImplementation 'junit:junit:4.13.2'
+    }
     androidTestImplementation 'androidx.test:runner:1.6.2'
     androidTestImplementation 'androidx.test:core:1.6.1'
     androidTestImplementation 'androidx.test.ext:junit:1.2.1'
