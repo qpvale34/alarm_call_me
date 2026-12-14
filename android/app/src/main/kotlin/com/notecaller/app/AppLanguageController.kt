@@ -44,24 +44,39 @@ internal object AppLanguageController {
         }.onFailure { Log.w("AppLanguage", "Could not update widget language", it) }
     }
 
-    internal fun selectLauncher(context: Context, language: String) {
+    internal fun selectLauncher(
+        context: Context,
+        language: String,
+        systemLanguage: String = NotificationLocale.systemLocale(context).language,
+    ) {
         val pm = context.packageManager
+        val standard = ComponentName(context.packageName, "${context.packageName}.DefaultLauncher")
         val english = ComponentName(context.packageName, "${context.packageName}.EnglishLauncher")
         val turkish = ComponentName(context.packageName, "${context.packageName}.TurkishLauncher")
-        val (show, hide) = if (language == "tr") turkish to english else english to turkish
+        // Leave the original icon in place when the system already labels it correctly.
+        val show = when {
+            systemLanguage == language -> standard
+            language == "tr" -> turkish
+            else -> english
+        }
         val enabled = PackageManager.COMPONENT_ENABLED_STATE_ENABLED
         val disabled = PackageManager.COMPONENT_ENABLED_STATE_DISABLED
         val flags = PackageManager.DONT_KILL_APP
-        if (pm.getComponentEnabledSetting(show) == enabled && pm.getComponentEnabledSetting(hide) == disabled) return
+        val changes = listOf(show, standard, english, turkish).distinct().mapNotNull { entry ->
+            val visible = when (val state = pm.getComponentEnabledSetting(entry)) {
+                PackageManager.COMPONENT_ENABLED_STATE_DEFAULT -> entry == standard
+                else -> state == enabled
+            }
+            if (visible == (entry == show)) null else entry to (if (entry == show) enabled else disabled)
+        }
+        if (changes.isEmpty()) return
         if (Build.VERSION.SDK_INT >= 33) {
-            pm.setComponentEnabledSettings(listOf(
-                PackageManager.ComponentEnabledSetting(show, enabled, flags),
-                PackageManager.ComponentEnabledSetting(hide, disabled, flags),
-            ))
+            pm.setComponentEnabledSettings(changes.map { (entry, state) ->
+                PackageManager.ComponentEnabledSetting(entry, state, flags)
+            })
         } else {
             // Always make the new entry available before hiding the previous one.
-            pm.setComponentEnabledSetting(show, enabled, flags)
-            pm.setComponentEnabledSetting(hide, disabled, flags)
+            changes.forEach { (entry, state) -> pm.setComponentEnabledSetting(entry, state, flags) }
         }
     }
 

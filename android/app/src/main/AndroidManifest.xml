@@ -127,8 +127,19 @@
         <!-- Launchers can load labels in their own locale. Only one alias is
              visible. Deep links and alarm intents always use MainActivity. -->
         <activity-alias
+            android:name=".DefaultLauncher"
+            android:enabled="true"
+            android:exported="true"
+            android:label="@string/app_name"
+            android:targetActivity=".MainActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias
             android:name=".EnglishLauncher"
-            android:enabled="@bool/english_launcher"
+            android:enabled="false"
             android:exported="true"
             android:label="@string/launcher_name_en"
             android:targetActivity=".MainActivity">
@@ -139,7 +150,7 @@
         </activity-alias>
         <activity-alias
             android:name=".TurkishLauncher"
-            android:enabled="@bool/turkish_launcher"
+            android:enabled="false"
             android:exported="true"
             android:label="@string/launcher_name_tr"
             android:targetActivity=".MainActivity">

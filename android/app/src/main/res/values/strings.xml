@@ -3,8 +3,6 @@
     <string name="app_name">@string/launcher_name_en</string>
     <string name="launcher_name_en" translatable="false">Notes Assistant</string>
     <string name="launcher_name_tr" translatable="false">Not Asistanı</string>
-    <bool name="english_launcher">true</bool>
-    <bool name="turkish_launcher">false</bool>
     <item type="drawable" name="quick_note_art">@drawable/quick_note_art_en</item>
     <string name="widget_description">View and manage your scheduled notes on your home screen</string>
     <string name="natural_note_widget_label">Quick Note</string>

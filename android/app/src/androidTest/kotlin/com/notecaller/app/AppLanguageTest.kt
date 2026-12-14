@@ -36,7 +36,8 @@ class AppLanguageTest {
         val initial = NotificationLocale.languageCode(context)
         try {
             for ((language, name) in listOf("tr" to "Not Asistanı", "en" to "Notes Assistant")) {
-                AppLanguageController.selectLauncher(context, language)
+                val phone = if (language == "en") "tr" else "en"
+                AppLanguageController.selectLauncher(context, language, systemLanguage = phone)
                 val entry = pm.queryIntentActivities(launcher, 0).single()
                 assertEquals(name, entry.loadLabel(pm).toString())
                 assertEquals(MainActivity::class.java.name, entry.activityInfo.targetActivity)
@@ -46,6 +47,7 @@ class AppLanguageTest {
         } finally {
             AppLanguageController.selectLauncher(context, initial)
         }
+        assertEquals(1, pm.queryIntentActivities(launcher, 0).size)
     }
 
     @Test
