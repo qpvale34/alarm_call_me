@@ -133,29 +133,33 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
         final appTheme = AppThemes.getTheme(themeType);
         final bgColor = appTheme.backgroundColor;
         final inactiveColor = Colors.grey.shade500;
+        final browsing = _currentIndex == 0 || _currentIndex == 1;
 
         return Scaffold(
           backgroundColor: bgColor,
           body: RepaintBoundary(
-            child: Column(children: [
-              if (_currentIndex == 0 || _currentIndex == 1)
-                AppUpdateNotice(service: _updateService),
-              Expanded(
+            child: SafeArea(
+              top: browsing,
+              left: false,
+              right: false,
+              bottom: false,
+              child: Column(children: [
+                if (browsing)
+                  AppUpdateNotice(
+                    service: _updateService,
+                    fallback: const NotesBanner(),
+                  ),
+                Expanded(
                   child: IndexedStack(
-                index: _currentIndex,
-                children:
-                    List.generate(_tabs.length, (index) => _buildTab(index)),
-              )),
-            ]),
+                    index: _currentIndex,
+                    children: List.generate(_tabs.length, _buildTab),
+                  ),
+                ),
+              ]),
+            ),
           ),
-          bottomNavigationBar: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              if (_currentIndex == 0 || _currentIndex == 1) const NotesBanner(),
-              RepaintBoundary(
-                child: _buildIntegratedBottomNav(bgColor, inactiveColor),
-              ),
-            ],
+          bottomNavigationBar: RepaintBoundary(
+            child: _buildIntegratedBottomNav(bgColor, inactiveColor),
           ),
           floatingActionButtonLocation: FloatingActionButtonLocation.endFloat,
           floatingActionButton: _currentIndex < 3

@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:clock_analog/services/ad_consent_service.dart';
+import 'package:clock_analog/services/ad_policy.dart';
 import 'package:clock_analog/services/premium_service.dart';
 import 'package:clock_analog/view/common_widget/premium_badge.dart';
 import 'package:clock_analog/view/common_widget/neumorphic_controls.dart';
@@ -45,7 +46,9 @@ class _PremiumPageState extends State<PremiumPage> {
     _premium = widget.service ?? PremiumService.instance;
     _premium.addListener(_onPremiumChanged);
     _onPremiumChanged();
-    unawaited(_premium.loadProduct());
+    unawaited(_premium.playConfigured
+        ? _premium.loadProduct()
+        : _premium.initialize());
     unawaited(_consent.refreshPrivacyOptions());
   }
 
@@ -92,7 +95,10 @@ class _PremiumPageState extends State<PremiumPage> {
   Future<void> _watchRewardAd() async {
     setState(() => _rewardMessage = null);
     final status = await _premium.watchRewardAd(
-      canShow: () => mounted && ModalRoute.of(context)?.isCurrent == true,
+      canShow: () =>
+          mounted &&
+          WidgetsBinding.instance.lifecycleState == AppLifecycleState.resumed &&
+          ModalRoute.of(context)?.isCurrent == true,
     );
     if (!mounted) return;
     setState(() {
@@ -120,7 +126,10 @@ class _PremiumPageState extends State<PremiumPage> {
     if (_celebrationOpen) return;
     _celebrationOpen = true;
     WidgetsBinding.instance.addPostFrameCallback((_) async {
-      if (!mounted) return;
+      if (!mounted || ModalRoute.of(context)?.isCurrent != true) {
+        _celebrationOpen = false;
+        return;
+      }
       await showDialog<void>(
         context: context,
         builder: (_) => const PremiumUnlockCelebration(),
@@ -285,6 +294,12 @@ class _PremiumPageState extends State<PremiumPage> {
                         ),
                         if (_premium.rewardAdBusy)
                           const LinearProgressIndicator(),
+                        if (AdPolicy.usingTestAds)
+                          Text(
+                            'premium.testAdDescription'.tr(),
+                            textAlign: TextAlign.center,
+                            style: theme.bodySmall,
+                          ),
                         if (_rewardMessage case final message?)
                           Semantics(
                             liveRegion: true,
@@ -295,6 +310,21 @@ class _PremiumPageState extends State<PremiumPage> {
                   ),
                   const SizedBox(height: 16),
                 ],
+                if (_premium.ready &&
+                    !_premium.permanentlyUnlocked &&
+                    !_premium.playConfigured)
+                  _featureCard(
+                    key: const Key('premium_play_placeholder'),
+                    contentPadding: EdgeInsets.zero,
+                    leading: NeumorphicIconBadge(
+                      icon: Icons.shop_outlined,
+                      iconColor: primary,
+                      size: 40,
+                      iconSize: 22,
+                    ),
+                    title: Text('premium.playPlaceholderTitle'.tr()),
+                    subtitle: Text('premium.playComingSoon'.tr()),
+                  ),
                 Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
@@ -409,44 +439,44 @@ class _PremiumPageState extends State<PremiumPage> {
                   const SizedBox(height: 20),
                   const Center(child: CircularProgressIndicator()),
                 ] else if (!_premium.permanentlyUnlocked) ...[
-                  const SizedBox(height: 16),
-                  _card(
-                    Column(
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      children: [
-                        Text('premium.oneTime'.tr(), style: theme.titleMedium),
-                        const SizedBox(height: 8),
-                        if (_premium.busy) const LinearProgressIndicator(),
-                        if (price != null)
-                          _action(
-                            'premium.buy'.tr(args: [price]),
-                            _premium.busy ||
-                                    _premium.billingStatus ==
-                                        PremiumBillingStatus.pending
-                                ? null
-                                : _premium.buy,
-                            primary: true,
-                          )
-                        else if (!_premium.playConfigured)
-                          Text('premium.playUnavailable'.tr())
-                        else if (!_premium.busy &&
-                            _premium.billingStatus !=
-                                PremiumBillingStatus.pending)
-                          _action(
-                              'premium.retryPlay'.tr(), _premium.loadProduct),
-                        if (_premium.playConfigured)
+                  if (_premium.playConfigured) ...[
+                    const SizedBox(height: 16),
+                    _card(
+                      Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          Text('premium.oneTime'.tr(),
+                              style: theme.titleMedium),
+                          const SizedBox(height: 8),
+                          if (_premium.busy) const LinearProgressIndicator(),
+                          if (price != null)
+                            _action(
+                              'premium.buy'.tr(args: [price]),
+                              _premium.busy ||
+                                      _premium.billingStatus ==
+                                          PremiumBillingStatus.pending
+                                  ? null
+                                  : _premium.buy,
+                              primary: true,
+                            )
+                          else if (!_premium.busy &&
+                              _premium.billingStatus !=
+                                  PremiumBillingStatus.pending)
+                            _action(
+                                'premium.retryPlay'.tr(), _premium.loadProduct),
                           TextButton(
                             onPressed: _premium.busy ? null : _premium.restore,
                             child: Text('premium.restore'.tr()),
                           ),
-                        if (billingMessage != null)
-                          Semantics(
-                            liveRegion: true,
-                            child: Text(billingMessage.tr()),
-                          ),
-                      ],
+                          if (billingMessage != null)
+                            Semantics(
+                              liveRegion: true,
+                              child: Text(billingMessage.tr()),
+                            ),
+                        ],
+                      ),
                     ),
-                  ),
+                  ],
                   if (_premium.ownerCodeAvailable) ...[
                     const SizedBox(height: 16),
                     _card(

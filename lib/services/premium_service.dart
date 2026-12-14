@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:clock_analog/core/logger.dart';
+import 'package:clock_analog/services/ad_policy.dart';
 import 'package:clock_analog/services/premium_reward_ad.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/widgets.dart';
@@ -38,7 +39,7 @@ class PremiumService extends ChangeNotifier with WidgetsBindingObserver {
       bool.fromEnvironment('PREMIUM_OWNER_CODE_ENABLED', defaultValue: true);
   static const _key = 'premium_unlocked';
   static const _rewardExpiryKey = 'premium_reward_expires_at';
-  static const _rewardDuration = Duration(hours: 24);
+  static const _rewardDuration = Duration(minutes: 30);
 
   final InAppPurchase? _billing;
   final String _productId;
@@ -79,6 +80,7 @@ class PremiumService extends ChangeNotifier with WidgetsBindingObserver {
   PremiumBillingStatus get billingStatus => _billingStatus;
   bool get playConfigured =>
       _productId.trim().isNotEmpty &&
+      (_billing != null || !AdPolicy.usingTestAds) &&
       !kIsWeb &&
       defaultTargetPlatform == TargetPlatform.android;
 

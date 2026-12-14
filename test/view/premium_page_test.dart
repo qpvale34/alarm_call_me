@@ -142,10 +142,11 @@ void main() {
     await tester.pumpWidget(MaterialApp(home: PremiumPage(service: service)));
     await tester.pumpAndSettle();
 
-    await tester.scrollUntilVisible(
-      find.text('premium.playUnavailable'.tr()),
-      200,
-    );
+    expect(find.byKey(const Key('premium_play_placeholder')), findsOneWidget);
+    expect(find.text('premium.playComingSoon'.tr()), findsOneWidget);
+    expect(find.text('premium.restore'.tr()), findsNothing);
+    expect(find.text('premium.retryPlay'.tr()), findsNothing);
+    expect(service.playConfigured, isFalse);
     expect(find.byType(TextField, skipOffstage: false), findsNothing);
   });
 
@@ -177,8 +178,8 @@ void main() {
     expect(active, findsOneWidget);
     expect(offer, findsNothing);
 
-    now = now.add(const Duration(hours: 24));
-    await tester.pump(const Duration(hours: 24));
+    now = now.add(const Duration(minutes: 30));
+    await tester.pump(const Duration(minutes: 30));
     expect(active, findsNothing);
     expect(offer, findsOneWidget);
     expect(ad.shows, 1);

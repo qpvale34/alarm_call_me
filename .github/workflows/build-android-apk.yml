@@ -4,9 +4,9 @@ on:
   workflow_dispatch:
     inputs:
       test_rewarded:
-        description: Use Google sample ads for a development APK
+        description: Use Google test banners and rewarded ads in the development APK
         type: boolean
-        default: false
+        default: true
       verify_android:
         description: Run Android notification, volume key and widget tests
         type: boolean

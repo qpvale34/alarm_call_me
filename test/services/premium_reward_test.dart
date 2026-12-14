@@ -50,7 +50,7 @@ void main() {
     widgetUpdates = [];
   });
 
-  test('one earned ad persists 24 hours of Premium across service restarts',
+  test('one earned ad persists 30 minutes of Premium across service restarts',
       () async {
     final premium = makeService();
     addTearDown(premium.dispose);
@@ -72,7 +72,7 @@ void main() {
     expect(await premium.watchRewardAd(), PremiumRewardStatus.ignored);
     expect(ad.shows, 1);
 
-    final expiry = now.add(const Duration(hours: 24));
+    final expiry = now.add(const Duration(minutes: 30));
     final prefs = await SharedPreferences.getInstance();
     expect(prefs.getInt(expiryKey), expiry.millisecondsSinceEpoch);
     expect(prefs.getBool('premium_unlocked'), isNull);
@@ -81,6 +81,32 @@ void main() {
     await restarted.initialize();
     expect(restarted.rewardExpiry, expiry);
     expect(restarted.unlocked, isTrue);
+  });
+
+  test('reopening stays active just before and locks at 30-minute expiry',
+      () async {
+    final premium = makeService();
+    addTearDown(premium.dispose);
+    await premium.initialize();
+
+    final claim = premium.watchRewardAd();
+    await Future<void>.delayed(Duration.zero);
+    ad.earn();
+    ad.result.complete(PremiumRewardAdResult.dismissed);
+    expect(await claim, PremiumRewardStatus.granted);
+
+    now = now.add(const Duration(minutes: 29, seconds: 59));
+    final justBefore = makeService();
+    addTearDown(justBefore.dispose);
+    await justBefore.initialize();
+    expect(justBefore.unlocked, isTrue);
+
+    now = now.add(const Duration(seconds: 1));
+    final atExpiry = makeService();
+    addTearDown(atExpiry.dispose);
+    await atExpiry.initialize();
+    expect(atExpiry.unlocked, isFalse);
+    expect(atExpiry.rewardExpiry, isNull);
   });
 
   test('unavailable and closed ads grant nothing and allow retry', () async {

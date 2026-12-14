@@ -4,30 +4,46 @@ import 'package:clock_analog/core/logger.dart';
 import 'package:clock_analog/services/ad_consent_service.dart';
 import 'package:clock_analog/services/ad_policy.dart';
 import 'package:clock_analog/services/premium_service.dart';
+import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
 import 'package:google_mobile_ads/google_mobile_ads.dart';
 
 class NotesBanner extends StatelessWidget {
-  const NotesBanner({super.key});
+  const NotesBanner({super.key, this.service, this.consent});
+
+  final PremiumService? service;
+  final AdConsentService? consent;
 
   @override
   Widget build(BuildContext context) {
     final id = AdPolicy.androidBannerId;
-    if (id == null || ModalRoute.isCurrentOf(context) != true) {
+    if (id == null ||
+        ModalRoute.isCurrentOf(context) != true ||
+        MediaQuery.viewInsetsOf(context).bottom > 0) {
       return const SizedBox.shrink();
     }
-    final premium = PremiumService.instance;
+    final premium = service ?? PremiumService.instance;
     return ListenableBuilder(
       listenable: premium,
       builder: (_, __) {
         if (!premium.ready || premium.unlocked) return const SizedBox.shrink();
-        return LayoutBuilder(
-          builder: (_, constraints) {
-            if (constraints.maxWidth < AdSize.banner.width) {
-              return const SizedBox.shrink();
-            }
-            return _BannerSlot(id: id);
-          },
+        return SafeArea(
+          top: false,
+          bottom: false,
+          child: LayoutBuilder(
+            builder: (_, constraints) {
+              if (!constraints.hasBoundedWidth) return const SizedBox.shrink();
+              final width = constraints.maxWidth.floor();
+              if (width < AdSize.banner.width) return const SizedBox.shrink();
+              return _BannerSlot(
+                key: ValueKey((width, premium, consent)),
+                id: id,
+                width: width,
+                premium: premium,
+                consent: consent ?? AdConsentService.instance,
+              );
+            },
+          ),
         );
       },
     );
@@ -35,16 +51,25 @@ class NotesBanner extends StatelessWidget {
 }
 
 class _BannerSlot extends StatefulWidget {
-  const _BannerSlot({required this.id});
+  const _BannerSlot({
+    super.key,
+    required this.id,
+    required this.width,
+    required this.premium,
+    required this.consent,
+  });
 
   final String id;
+  final int width;
+  final PremiumService premium;
+  final AdConsentService consent;
 
   @override
   State<_BannerSlot> createState() => _BannerSlotState();
 }
 
 class _BannerSlotState extends State<_BannerSlot> {
-  final _consent = AdConsentService.instance;
+  AdConsentService get _consent => widget.consent;
   BannerAd? _ad;
   bool _loaded = false;
   bool _loading = false;
@@ -63,7 +88,7 @@ class _BannerSlotState extends State<_BannerSlot> {
 
   void _onConsentChanged() {
     if (!AdPolicy.allowBanner(
-      premium: PremiumService.instance.unlocked,
+      premium: widget.premium.unlocked,
       mainNotesBrowse: true,
       consent: _consent.canRequestAds,
     )) {
@@ -79,13 +104,18 @@ class _BannerSlotState extends State<_BannerSlot> {
     _attempted = true;
     try {
       await _consent.initializeAds();
-      if (!mounted ||
-          !_consent.canRequestAds ||
-          PremiumService.instance.unlocked) {
+      if (!mounted || !_consent.canRequestAds || widget.premium.unlocked) {
+        return;
+      }
+      final size =
+          await AdSize.getCurrentOrientationAnchoredAdaptiveBannerAdSize(
+        widget.width,
+      );
+      if (!mounted || !_consent.canRequestAds || widget.premium.unlocked) {
         return;
       }
       final ad = BannerAd(
-        size: AdSize.banner,
+        size: size ?? AdSize.banner,
         adUnitId: widget.id,
         request: const AdRequest(),
         listener: BannerAdListener(
@@ -127,17 +157,38 @@ class _BannerSlotState extends State<_BannerSlot> {
   @override
   Widget build(BuildContext context) {
     final ad = _ad;
-    if (!_loaded || ad == null) return const SizedBox.shrink();
-    return SafeArea(
-      top: false,
-      bottom: false,
-      child: Center(
-        child: SizedBox(
-          width: ad.size.width.toDouble(),
-          height: ad.size.height.toDouble(),
-          child: AdWidget(ad: ad),
+    final Widget content;
+    if (_loaded && ad != null) {
+      content = SizedBox(
+        width: ad.size.width.toDouble(),
+        height: ad.size.height.toDouble(),
+        child: AdWidget(ad: ad),
+      );
+    } else if (widget.id == AdPolicy.testBannerId) {
+      // Local, non-clickable preview only. Never request an ad before consent.
+      final colors = Theme.of(context).colorScheme;
+      content = Container(
+        key: const Key('notes_test_banner'),
+        alignment: Alignment.center,
+        height: AdSize.banner.height.toDouble(),
+        color: colors.surfaceContainerLow,
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(Icons.ad_units_outlined,
+                size: 18, color: colors.onSurfaceVariant),
+            const SizedBox(width: 8),
+            Text('premium.testAdLabel'.tr(),
+                style: Theme.of(context).textTheme.labelMedium),
+          ],
         ),
-      ),
+      );
+    } else {
+      return const SizedBox.shrink();
+    }
+    return Padding(
+      padding: const EdgeInsets.only(top: 4, bottom: 10),
+      child: Center(child: content),
     );
   }
 
@@ -145,6 +196,7 @@ class _BannerSlotState extends State<_BannerSlot> {
   void dispose() {
     _consent.removeListener(_onConsentChanged);
     final ad = _ad;
+    _ad = null;
     if (ad != null) unawaited(ad.dispose());
     super.dispose();
   }

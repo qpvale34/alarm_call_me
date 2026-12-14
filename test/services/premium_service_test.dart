@@ -234,6 +234,66 @@ void main() {
     expect(premium.price, billing.product.price);
   });
 
+  test('the development APK uses both sample units and cannot take payments',
+      () {
+    final units = AdPolicy.resolveAndroidUnits(
+      appId: AdPolicy.testAppId,
+      bannerId: '',
+      rewardedId: '',
+      testAds: true,
+      release: true,
+    );
+    expect(units.banner, AdPolicy.testBannerId);
+    expect(units.rewarded, AdPolicy.testRewardedId);
+    final demo = PremiumService(purchaseProductId: 'premium');
+    addTearDown(demo.dispose);
+    expect(demo.playConfigured, isFalse);
+  });
+
+  test('test and live ad IDs cannot be mixed', () {
+    const publisher = 'ca-app-pub-1000000000000000';
+    const app = '$publisher~1000000000';
+    const banner = '$publisher/2000000000';
+    const reward = '$publisher/3000000000';
+    const disabled = (banner: null, rewarded: null);
+    expect(
+        AdPolicy.resolveAndroidUnits(
+          appId: app,
+          bannerId: banner,
+          rewardedId: reward,
+          testAds: true,
+          release: true,
+        ),
+        disabled);
+    expect(
+        AdPolicy.resolveAndroidUnits(
+          appId: AdPolicy.testAppId,
+          bannerId: AdPolicy.testBannerId,
+          rewardedId: AdPolicy.testRewardedId,
+          testAds: false,
+          release: true,
+        ),
+        disabled);
+    expect(
+        AdPolicy.resolveAndroidUnits(
+          appId: app,
+          bannerId: banner,
+          rewardedId: reward,
+          testAds: false,
+          release: true,
+        ),
+        (banner: banner, rewarded: reward));
+    expect(
+        AdPolicy.resolveAndroidUnits(
+          appId: app,
+          bannerId: banner,
+          rewardedId: banner,
+          testAds: false,
+          release: true,
+        ).rewarded,
+        isNull);
+  });
+
   test('ads require free browsing and consent', () {
     for (final unlocked in [true, false]) {
       for (final browse in [true, false]) {

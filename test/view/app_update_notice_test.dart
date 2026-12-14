@@ -1,7 +1,10 @@
 import 'dart:convert';
 import 'dart:io';
+import 'package:clock_analog/services/ad_consent_service.dart';
 import 'package:clock_analog/services/app_update_service.dart';
+import 'package:clock_analog/services/premium_service.dart';
 import 'package:clock_analog/view/home_view/app_update_notice.dart';
+import 'package:clock_analog/view/home_view/notes_banner.dart';
 import 'package:clock_analog/view/settings_view/app_update_page.dart';
 import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/services.dart';
@@ -42,6 +45,22 @@ class _Prefs implements AppUpdatePreferences {
   Future<int?> getInt(String key) async => null;
   @override
   Future<void> setInt(String key, int value) async {}
+}
+
+class _PendingConsent extends ChangeNotifier implements AdConsentService {
+  int requests = 0;
+
+  @override
+  bool get canRequestAds => false;
+
+  @override
+  Future<void> requestConsent() async {
+    requests++;
+  }
+
+  @override
+  dynamic noSuchMethod(Invocation invocation) =>
+      throw StateError('Unexpected ad request: ${invocation.memberName}');
 }
 
 Future<void> _mount(WidgetTester tester, Widget child,
@@ -100,6 +119,56 @@ void main() {
     await tester.pumpWidget(const SizedBox.shrink());
     service.dispose();
   });
+
+  testWidgets('test banner yields to the keyboard, updates and Premium',
+      (tester) async {
+    SharedPreferences.setMockInitialValues({});
+    tester.view.physicalSize = const Size(320, 640);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    addTearDown(tester.view.resetViewInsets);
+    final channel = _Channel();
+    final service = AppUpdateService(
+        channel: channel, prefs: _Prefs(), eligibility: () async => true);
+    final consent = _PendingConsent();
+    final premium = PremiumService(
+      ownerCode: 'temporary-fixture',
+      publishEntitlement: (_) async {},
+    );
+    addTearDown(service.dispose);
+    addTearDown(premium.dispose);
+    addTearDown(consent.dispose);
+    await premium.initialize();
+    await _mount(
+        tester,
+        AppUpdateNotice(
+          service: service,
+          fallback: NotesBanner(service: premium, consent: consent),
+        ));
+    final banner = find.byKey(const Key('notes_test_banner'));
+    expect(banner, findsOneWidget);
+    expect(tester.getSize(banner), const Size(320, 50));
+    expect(consent.requests, 1);
+    tester.view.viewInsets = const FakeViewPadding(bottom: 180);
+    await tester.pumpAndSettle();
+    expect(banner, findsNothing);
+    tester.view.resetViewInsets();
+    await tester.pumpAndSettle();
+    expect(banner, findsOneWidget);
+    await channel.emit('available');
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('app_update_notice')), findsOneWidget);
+    expect(banner, findsNothing);
+    await channel.emit('current');
+    await tester.pumpAndSettle();
+    expect(banner, findsOneWidget);
+    await premium.unlockWithOwnerCode('temporary-fixture');
+    await tester.pumpAndSettle();
+    expect(banner, findsNothing);
+    expect(tester.takeException(), isNull);
+    await tester.pumpWidget(const SizedBox.shrink());
+  }, variant: TargetPlatformVariant.only(TargetPlatform.android));
 
   testWidgets('unavailable state stays silent on home', (tester) async {
     final service = AppUpdateService(channel: _Channel(), prefs: _Prefs());
