@@ -182,6 +182,8 @@
     "errorPlay": "Could not play audio:",
     "links": "Links",
     "linkHint": "Add URL (https://...)",
+    "addLink": "Add link",
+    "recordStopHint": "Tap to stop, hold to cancel",
     "invalidLink": "Invalid web link",
     "ok": "OK",
     "errorUpdate": "Error updating note",

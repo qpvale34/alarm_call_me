@@ -143,6 +143,98 @@ class NeumorphicIconButton extends StatelessWidget {
   }
 }
 
+/// Compact editor control with a full-cell touch target and a soft raised face.
+class NeumorphicToolButton extends StatelessWidget {
+  const NeumorphicToolButton({
+    super.key,
+    required this.icon,
+    required this.label,
+    required this.onPressed,
+    this.detail,
+    this.selected,
+    this.count = 0,
+    this.onLongPress,
+  });
+
+  final IconData icon;
+  final String label;
+  final String? detail;
+  final bool? selected;
+  final int count;
+  final VoidCallback? onPressed;
+  final VoidCallback? onLongPress;
+
+  @override
+  Widget build(BuildContext context) {
+    final active = selected == true;
+    const accent = Colors.pinkAccent;
+    final surface = Theme.of(context).scaffoldBackgroundColor;
+    final radius = BorderRadius.circular(12);
+    final description = [
+      label,
+      if (detail != null) detail!,
+      if (count > 0) '$count'
+    ].join(' · ');
+    final face = Container(
+      width: 40,
+      height: 40,
+      alignment: Alignment.center,
+      decoration: BoxDecoration(
+        color: active
+            ? Color.alphaBlend(accent.withValues(alpha: .13), surface)
+            : surface,
+        borderRadius: radius,
+        border: active ? Border.all(color: accent.withValues(alpha: .5)) : null,
+        boxShadow: _softDualShadows(context, 2, pressed: active),
+      ),
+      child: Icon(icon,
+          size: 22,
+          color: onPressed == null ? Theme.of(context).disabledColor : accent),
+    );
+    return Semantics(
+      button: true,
+      selected: selected,
+      enabled: onPressed != null,
+      label: description,
+      child: Tooltip(
+        message: description,
+        excludeFromSemantics: true,
+        triggerMode: onLongPress == null
+            ? TooltipTriggerMode.longPress
+            : TooltipTriggerMode.manual,
+        child: Material(
+          type: MaterialType.transparency,
+          child: InkWell(
+            onTap: onPressed,
+            onLongPress: onLongPress,
+            borderRadius: radius,
+            child: SizedBox(
+              height: 52,
+              child: Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 3),
+                child: Center(
+                  child: count == 0
+                      ? face
+                      : ExcludeSemantics(
+                          child: Badge.count(
+                            count: count,
+                            maxCount: 9,
+                            backgroundColor: accent,
+                            textColor: Colors.white,
+                            offset: const Offset(-3, 3),
+                            child: face,
+                          ),
+                        ),
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
 /// A label-free, accessible color choice for personalization controls.
 class NeumorphicColorSwatch extends StatelessWidget {
   final Color color;

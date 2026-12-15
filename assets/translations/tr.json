@@ -182,6 +182,8 @@
     "errorPlay": "Ses çalınamadı:",
     "links": "Bağlantılar",
     "linkHint": "URL ekle (https://...)",
+    "addLink": "Bağlantı ekle",
+    "recordStopHint": "Durdurmak için dokun, iptal etmek için basılı tut",
     "invalidLink": "Geçersiz web bağlantısı",
     "ok": "Tamam",
     "errorUpdate": "Not güncellenirken hata oluştu.",

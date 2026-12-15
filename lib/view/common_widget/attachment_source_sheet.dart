@@ -1,7 +1,5 @@
 import 'package:flutter_neumorphic_plus/flutter_neumorphic.dart';
 
-import 'neumorphic_controls.dart';
-
 Future<T?> showAttachmentSourceSheet<T>(
   BuildContext context, {
   required String title,
@@ -77,53 +75,4 @@ Future<T?> showAttachmentSourceSheet<T>(
       ),
     ),
   );
-}
-
-class AttachmentSourceButton extends StatelessWidget {
-  const AttachmentSourceButton({
-    super.key,
-    required this.icon,
-    required this.label,
-    required this.onPressed,
-    this.detail,
-  });
-
-  final IconData icon;
-  final String label;
-  final VoidCallback onPressed;
-  final String? detail;
-
-  @override
-  Widget build(BuildContext context) {
-    return NeumorphicButton(
-      onPressed: onPressed,
-      style: NeumorphicStyle(
-        depth: 4,
-        intensity: 0.6,
-        color: Theme.of(context).scaffoldBackgroundColor,
-        boxShape: NeumorphicBoxShape.roundRect(BorderRadius.circular(12)),
-      ),
-      padding: const EdgeInsets.all(12),
-      child: Row(
-        children: [
-          NeumorphicIconBadge(icon: icon, iconColor: Colors.pinkAccent),
-          const SizedBox(width: 12),
-          Expanded(child: Text(label)),
-          if (detail != null) ...[
-            const SizedBox(width: 8),
-            Flexible(
-              child: Text(
-                detail!,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: Theme.of(context).textTheme.bodySmall,
-              ),
-            ),
-          ],
-          const SizedBox(width: 8),
-          const Icon(Icons.arrow_drop_down, color: Colors.pinkAccent),
-        ],
-      ),
-    );
-  }
 }

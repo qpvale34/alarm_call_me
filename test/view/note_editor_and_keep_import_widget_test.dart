@@ -142,6 +142,115 @@ void main() {
     await initializeDateFormatting('en');
   });
 
+  Future<void> openLongNote(WidgetTester tester, {double width = 360}) async {
+    tester.view.devicePixelRatio = 1;
+    tester.view.physicalSize = Size(width, 640);
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    final cubit = NoteCubit(
+        dbHelper: _FakeNoteDb(),
+        alarmCoordinator: _FakeAlarmCoordinator(),
+        widgetSyncHelper: _NoOpWidgetSync());
+    addTearDown(cubit.close);
+    final note = NoteModel(
+      id: 'long-note',
+      title: 'Test',
+      contactId: 'assistant',
+      contactName: 'Test',
+      textContent: List.generate(60, (i) => 'Line $i').join('\n'),
+      alarmTime: DateTime(2099, 6, 3, 13, 40),
+      alarmId: 7,
+    );
+    await tester.pumpWidget(
+        _wrapWithApp(NoteEditorView(existingNote: note), cubit: cubit));
+    await tester.pumpAndSettle();
+  }
+
+  testWidgets('editor tools fit two rows on phones and one on wide screens',
+      (tester) async {
+    await openLongNote(tester, width: 320);
+    final tools = find.descendant(
+        of: find.byKey(const Key('editor-tool-layout')),
+        matching: find.byType(NeumorphicToolButton));
+    for (final width in [320.0, 390.0, 800.0]) {
+      tester.view.physicalSize = Size(width, 640);
+      await tester.pumpAndSettle();
+      expect(tools, findsNWidgets(13));
+      final rows = <int, int>{};
+      for (var i = 0; i < 13; i++) {
+        final rect = tester.getRect(tools.at(i));
+        expect(rect.left, greaterThanOrEqualTo(0));
+        expect(rect.right, lessThanOrEqualTo(width));
+        expect(rect.width, greaterThanOrEqualTo(40));
+        rows.update(rect.center.dy.round(), (count) => count + 1,
+            ifAbsent: () => 1);
+      }
+      expect(rows.values, width < 800 ? [7, 6] : [13]);
+      expect(tester.takeException(), isNull);
+    }
+  });
+
+  for (final down in [true, false]) {
+    testWidgets(
+        'one drag moves the text then the page at the ${down ? "end" : "start"}',
+        (tester) async {
+      await openLongNote(tester);
+      final field = find.byKey(const Key('note_editor_content_field'));
+      final page = tester
+          .widget<SingleChildScrollView>(
+              find.byKey(const Key('note-editor-page')))
+          .controller!
+          .position;
+      final inner = tester
+          .state<ScrollableState>(
+              find.descendant(of: field, matching: find.byType(Scrollable)))
+          .position;
+      expect(inner.maxScrollExtent, greaterThan(100));
+      expect(page.maxScrollExtent, greaterThan(200));
+      page.jumpTo(page.maxScrollExtent / 2);
+      final edge = down ? inner.maxScrollExtent : inner.minScrollExtent;
+      final direction = down ? 1.0 : -1.0;
+      inner.jumpTo(edge - direction * 75);
+      await tester.pumpAndSettle();
+      final pageStart = page.pixels;
+      final gesture = await tester.startGesture(tester.getCenter(field));
+      await gesture.moveBy(Offset(0, -direction * 40));
+      await tester.pump();
+      expect(page.pixels, pageStart);
+      await gesture.moveBy(Offset(0, -direction * 85));
+      await tester.pump();
+      expect(inner.pixels, closeTo(edge, 0.1));
+      final afterBoundary = page.pixels;
+      expect((afterBoundary - pageStart) * direction, greaterThan(0));
+      await gesture.moveBy(Offset(0, -direction * 35));
+      await tester.pump();
+      expect((page.pixels - afterBoundary) * direction, closeTo(35, 1));
+      await gesture.up();
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
+    });
+  }
+
+  testWidgets('link icon reveals input and retains the attached URL',
+      (tester) async {
+    await openLongNote(tester);
+    final link = find.byKey(const Key('editor-add-link'));
+    final input = find.byWidgetPredicate(
+        (w) => w is TextField && w.keyboardType == TextInputType.url);
+    expect(input, findsNothing);
+    await tester.ensureVisible(link);
+    await tester.pumpAndSettle();
+    await tester.tap(link);
+    await tester.pumpAndSettle();
+    expect(tester.widget<TextField>(input).focusNode!.hasFocus, isTrue);
+    await tester.enterText(input, 'https://example.com/page');
+    await tester.testTextInput.receiveAction(TextInputAction.done);
+    await tester.pumpAndSettle();
+    expect(input, findsNothing);
+    expect(find.text('https://example.com/page'), findsOneWidget);
+    expect(tester.widget<NeumorphicToolButton>(link).count, 1);
+  });
+
   testWidgets('New note focuses content on the opening frame when enabled',
       (tester) async {
     final prefs = VoiceCustomizationService()..resetForTesting();
