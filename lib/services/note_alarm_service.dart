@@ -792,8 +792,10 @@ class NoteAlarmService {
           return;
         }
 
-        if (owned.any((alarm) => isAlarmCurrentlyRingingOrDue(alarm, current)))
+        if (owned
+            .any((alarm) => isAlarmCurrentlyRingingOrDue(alarm, current))) {
           return;
+        }
 
         final scheduledTime = resolveScheduledTime(note, now: current);
         if (scheduledTime == null) {
