@@ -26,7 +26,8 @@ class _PremiumRewardDialogState extends State<PremiumRewardDialog> {
       _message = null;
     });
     final status = await widget.service.watchRewardAd(
-      canShow: () => _current &&
+      canShow: () =>
+          _current &&
           WidgetsBinding.instance.lifecycleState == AppLifecycleState.resumed,
     );
     if (!mounted) return;
@@ -85,20 +86,26 @@ class _PremiumRewardDialogState extends State<PremiumRewardDialog> {
                 Row(children: [
                   Neumorphic(
                     style: const NeumorphicStyle(
-                      depth: 3, boxShape: NeumorphicBoxShape.circle(),
+                      depth: 3,
+                      boxShape: NeumorphicBoxShape.circle(),
                     ),
                     padding: const EdgeInsets.all(9),
                     child: Icon(Icons.workspace_premium_rounded, color: accent),
                   ),
                   const SizedBox(width: 12),
-                  Expanded(child: Text('premium.title'.tr(), style: theme.textTheme.titleLarge)),
+                  Expanded(
+                      child: Text('premium.title'.tr(),
+                          style: theme.textTheme.titleLarge)),
                 ]),
                 const SizedBox(height: 18),
-                Text('premium.rewardQuestion'.tr(), style: theme.textTheme.bodyLarge),
+                Text('premium.rewardQuestion'.tr(),
+                    style: theme.textTheme.bodyLarge),
                 if (_message != null) ...[
                   const SizedBox(height: 12),
-                  Semantics(liveRegion: true, child: Text(_message!.tr(),
-                    style: TextStyle(color: theme.colorScheme.error))),
+                  Semantics(
+                      liveRegion: true,
+                      child: Text(_message!.tr(),
+                          style: TextStyle(color: theme.colorScheme.error))),
                 ],
                 const SizedBox(height: 20),
                 NeumorphicButton(
@@ -107,19 +114,27 @@ class _PremiumRewardDialogState extends State<PremiumRewardDialog> {
                   style: NeumorphicStyle(
                     depth: 2,
                     color: surface,
-                    boxShape: NeumorphicBoxShape.roundRect(BorderRadius.circular(14)),
+                    boxShape:
+                        NeumorphicBoxShape.roundRect(BorderRadius.circular(14)),
                   ),
-                  padding: const EdgeInsets.symmetric(vertical: 14, horizontal: 12),
-                  child: Row(mainAxisAlignment: MainAxisAlignment.center, children: [
-                    if (_busy)
-                      const SizedBox.square(dimension: 22, child: CircularProgressIndicator(strokeWidth: 2))
-                    else
-                      Icon(Icons.play_circle_fill_rounded,
-                        color: dark ? rose.darkAccent : rose.lightAccent),
-                    const SizedBox(width: 8),
-                    Flexible(child: Text('premium.rewardAccept'.tr(), textAlign: TextAlign.center,
-                      style: theme.textTheme.titleMedium)),
-                  ]),
+                  padding:
+                      const EdgeInsets.symmetric(vertical: 14, horizontal: 12),
+                  child: Row(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: [
+                        if (_busy)
+                          const SizedBox.square(
+                              dimension: 22,
+                              child: CircularProgressIndicator(strokeWidth: 2))
+                        else
+                          Icon(Icons.play_circle_fill_rounded,
+                              color: dark ? rose.darkAccent : rose.lightAccent),
+                        const SizedBox(width: 8),
+                        Flexible(
+                            child: Text('premium.rewardAccept'.tr(),
+                                textAlign: TextAlign.center,
+                                style: theme.textTheme.titleMedium)),
+                      ]),
                 ),
                 const SizedBox(height: 8),
                 Wrap(alignment: WrapAlignment.spaceBetween, children: [

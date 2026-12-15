@@ -104,9 +104,7 @@ class _TrashPageState extends State<TrashPage> {
           }
         }
       } else if (mounted) {
-        _snack(
-            t('trash.failed', 'İşlem başarısız.'),
-            error: true);
+        _snack(t('trash.failed', 'İşlem başarısız.'), error: true);
       }
     } catch (error, stackTrace) {
       AppLogger.error('Failed to restore trashed note', error, stackTrace);

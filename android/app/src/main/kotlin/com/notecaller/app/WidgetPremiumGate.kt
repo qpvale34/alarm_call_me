@@ -34,7 +34,7 @@ internal object WidgetPremiumGate {
         setViewVisibility(R.id.widget_premium_compact, if (compact) View.VISIBLE else View.GONE)
         val intent = Intent(context, MainActivity::class.java).apply {
             action = Intent.ACTION_VIEW
-            data = Uri.parse("notecaller://premium")
+            data = Uri.parse(if (compact) "notecaller://natural_note" else "notecaller://premium")
             setPackage(context.packageName)
             addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP)
         }

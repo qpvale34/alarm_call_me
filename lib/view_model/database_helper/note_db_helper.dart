@@ -186,9 +186,10 @@ class NoteDbHelper {
           onUpgrade: (db, oldVersion, newVersion) async {
             migrationStarted = true;
             if (oldVersion < 17) {
-            await _addColumnIfMissing(db, 'notes', 'snoozeAsNotification', 'INTEGER NOT NULL DEFAULT 0');
-          }
-          if (oldVersion < 15) await createTrashTable(db);
+              await _addColumnIfMissing(db, 'notes', 'snoozeAsNotification',
+                  'INTEGER NOT NULL DEFAULT 0');
+            }
+            if (oldVersion < 15) await createTrashTable(db);
             if (oldVersion < 16) {
               await _addColumnIfMissing(db, 'notes', 'readerVoiceName', 'TEXT');
               await _addColumnIfMissing(
@@ -566,7 +567,8 @@ class NoteDbHelper {
   Future<int> updateAlarmStateIfCurrent(NoteModel note) =>
       _writeAlarmState(note, checkRevision: true);
 
-  Future<int> _writeAlarmState(NoteModel note, {required bool checkRevision}) async {
+  Future<int> _writeAlarmState(NoteModel note,
+      {required bool checkRevision}) async {
     final dbClient = await db;
     return dbClient.update(
       'notes',

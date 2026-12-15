@@ -1528,14 +1528,18 @@ class _MyAppState extends State<MyApp> with WidgetsBindingObserver {
                     return Stack(
                       children: [
                         BlocListener<NoteCubit, NoteState>(
-                        listenWhen: (_, state) => state is NoteLoaded && state.notificationFallback,
-                        listener: (context, _) {
-                          ScaffoldMessenger.of(context).showSnackBar(
-                            SnackBar(content: Text('note.alarmNotificationFallback'.tr())),
-                          );
-                        },
-                        child: PrivacyGate(callActive: _privacyCallActive, child: child!),
-                      ),
+                          listenWhen: (_, state) =>
+                              state is NoteLoaded && state.notificationFallback,
+                          listener: (context, _) {
+                            ScaffoldMessenger.of(context).showSnackBar(
+                              SnackBar(
+                                  content: Text(
+                                      'note.alarmNotificationFallback'.tr())),
+                            );
+                          },
+                          child: PrivacyGate(
+                              callActive: _privacyCallActive, child: child!),
+                        ),
                         if (isInBackground)
                           Container(
                             color: appTheme.backgroundColor,

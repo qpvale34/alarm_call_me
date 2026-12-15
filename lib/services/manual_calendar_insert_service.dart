@@ -1,4 +1,5 @@
 import 'package:clock_analog/model/note_model.dart';
+import 'package:clock_analog/utils/localization_utils.dart';
 import 'package:clock_analog/utils/repeat_utils.dart';
 import 'package:flutter/services.dart';
 
@@ -30,7 +31,7 @@ class ManualCalendarInsertService {
         {
           'title': note.title.trim().isNotEmpty
               ? note.title.trim()
-              : 'Not Asistanı Hatırlatması',
+              : trOrFallback('note.calendarTitle', 'Not Asistanı Hatırlatması'),
           'description': description,
           'beginMillis': start.millisecondsSinceEpoch,
           'endMillis': end.millisecondsSinceEpoch,
@@ -45,7 +46,7 @@ class ManualCalendarInsertService {
       return ManualCalendarInsertResult(
         opened: false,
         saved: false,
-        message: error.message ?? 'Takvim uygulaması açılamadı.',
+        message: error.message,
       );
     }
   }
@@ -61,6 +62,6 @@ class ManualCalendarInsertService {
   String _descriptionFor(NoteModel note) {
     final content = note.textContent?.trim();
     if (content != null && content.isNotEmpty) return content;
-    return 'Not Asistanı notu: ${note.contactName}';
+    return "${trOrFallback('note.calendarDescription', 'Not Asistanı notu')}: ${note.contactName}";
   }
 }

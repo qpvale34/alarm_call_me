@@ -84,9 +84,7 @@ class _NoteListContentState extends State<NoteListContent> {
                 if (!messenger.mounted) return;
                 messenger.showSnackBar(SnackBar(
                     content: Text(
-                  (restored
-                          ? 'recovery.restored'
-                          : 'recovery.restoreFailed')
+                  (restored ? 'recovery.restored' : 'recovery.restoreFailed')
                       .tr(),
                 )));
               },
@@ -1360,7 +1358,7 @@ class _NoteListContentState extends State<NoteListContent> {
     if (!result.opened) {
       messenger.showSnackBar(
         SnackBar(
-          content: Text(result.message ?? 'Takvim uygulaması açılamadı.'),
+          content: Text(result.message ?? 'note.calendarError'.tr()),
           backgroundColor: Colors.red.shade700,
         ),
       );
@@ -1369,9 +1367,7 @@ class _NoteListContentState extends State<NoteListContent> {
     messenger.showSnackBar(
       SnackBar(
         content: Text(
-          result.saved
-              ? 'Takvime kaydedildi.'
-              : 'Takvim ekranı açıldı. Kaydet’i seçerek tamamlayın.',
+          result.saved ? 'note.calendarSaved'.tr() : 'note.calendarOpened'.tr(),
         ),
       ),
     );

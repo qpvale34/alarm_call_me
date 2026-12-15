@@ -13,6 +13,7 @@ import 'package:clock_analog/model/template_contact.dart';
 import 'package:clock_analog/services/alarm_coordinator.dart';
 import 'package:clock_analog/services/home_widget_sync_helper.dart';
 import 'package:clock_analog/services/note_alarm_service.dart';
+import 'package:clock_analog/utils/localization_utils.dart';
 import 'package:clock_analog/view_model/database_helper/note_db_helper.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
@@ -69,12 +70,16 @@ class NoteCubit extends Cubit<NoteState> {
     if (!_alarmIdsHydrated) await _hydrateSchedules();
     // Reserve before awaiting the write, so simultaneous saves see one another.
     final conflict = hasAlarmMinuteConflict(
-      requested, _notes.followedBy(_writingSchedules),
-      now: DateTime.now(), snoozeOnly: snoozeOnly,
+      requested,
+      _notes.followedBy(_writingSchedules),
+      now: DateTime.now(),
+      snoozeOnly: snoozeOnly,
     );
-    final note = !conflict ? requested : snoozeOnly
-        ? requested.copyWith(snoozeAsNotification: true)
-        : requested.copyWith(deliveryMode: NoteDeliveryMode.notification);
+    final note = !conflict
+        ? requested
+        : snoozeOnly
+            ? requested.copyWith(snoozeAsNotification: true)
+            : requested.copyWith(deliveryMode: NoteDeliveryMode.notification);
     _writingSchedules.add(note);
     try {
       if (!await write(note)) return null;
@@ -335,7 +340,8 @@ class NoteCubit extends Cubit<NoteState> {
             'Alarm scheduling failed after note creation', error, stackTrace);
         final failedNote = await _markAlarmError(note, error);
         emit(NoteError(
-          'Not kaydedildi ancak alarm kurulamadı. Listeden yeniden deneyin.',
+          trOrFallback('note.syncSaved',
+              'Not kaydedildi ancak hatırlatma kurulamadı. Not listesinden yeniden deneyin.'),
         ));
         return failedNote;
       }
@@ -452,7 +458,8 @@ class NoteCubit extends Cubit<NoteState> {
         await _markAlarmError(pendingNote, error);
         if (!isClosed) {
           emit(NoteError(
-            'Not güncellendi ancak alarm senkronize edilemedi. Yeniden deneyin.',
+            trOrFallback('note.syncSaved',
+                'Not kaydedildi ancak hatırlatma kurulamadı. Not listesinden yeniden deneyin.'),
           ));
         }
       }
@@ -655,10 +662,10 @@ class NoteCubit extends Cubit<NoteState> {
             _deletedIds.remove(id);
             _trashedIds.remove(id);
             return true;
-        });
-        if (written == null) return false;
-        restored = written;
-        if (enabled) {
+          });
+          if (written == null) return false;
+          restored = written;
+          if (enabled) {
             try {
               restored = await _completeOrTrackAlarmSync(
                   restored, await _setAlarm(restored, replaceExisting: false));
@@ -724,7 +731,8 @@ class NoteCubit extends Cubit<NoteState> {
             'Alarm enabled state could not be synchronized', error, stackTrace);
         await _markAlarmError(pendingNote, error);
         emit(NoteError(
-          'Alarm durumu kaydedildi ancak senkronize edilemedi. Yeniden deneyin.',
+          trOrFallback('note.syncSaved',
+              'Not kaydedildi ancak hatırlatma kurulamadı. Not listesinden yeniden deneyin.'),
         ));
       }
     } catch (e) {
@@ -790,7 +798,8 @@ class NoteCubit extends Cubit<NoteState> {
       }
     } catch (error) {
       await _markAlarmError(pending, error);
-      emit(NoteError('Alarm yeniden kurulamadı: $error'));
+      emit(NoteError(trOrFallback(
+          'note.syncRetryFailed', 'Hatırlatma yeniden kurulamadı.')));
     }
   }
 
@@ -825,7 +834,8 @@ class NoteCubit extends Cubit<NoteState> {
     } catch (error, stackTrace) {
       AppLogger.error('Snooze scheduling failed', error, stackTrace);
       await _markAlarmError(pending, error);
-      emit(NoteError('Erteleme planlanamadı. Listeden yeniden deneyin.'));
+      emit(NoteError(trOrFallback(
+          'call.snoozeError', 'Erteleme kurulamadı. Tekrar deneyin.')));
       return null;
     }
   }
@@ -900,7 +910,9 @@ class NoteCubit extends Cubit<NoteState> {
     }
     _invalidateListCache();
     if (!isClosed) {
-      emit(NoteLoaded(_notes, listVersion: _listCacheKey, notificationFallback: notificationFallback));
+      emit(NoteLoaded(_notes,
+          listVersion: _listCacheKey,
+          notificationFallback: notificationFallback));
     }
     unawaited(updateHomeWidget());
   }
@@ -980,7 +992,8 @@ class NoteCubit extends Cubit<NoteState> {
             await _markAlarmError(current, error);
             if (!isClosed) {
               emit(NoteError(
-                'Alarm kapsamı tamamlanamadı. Listeden yeniden deneyin.',
+                trOrFallback('note.syncCoverageFailed',
+                    'Tekrarlanan hatırlatmaların tümü kurulamadı. Not listesinden yeniden deneyin.'),
               ));
             }
           }
@@ -1025,7 +1038,8 @@ class NoteCubit extends Cubit<NoteState> {
           await _markAlarmError(pending, error);
           if (!isClosed) {
             emit(NoteError(
-              'Alarm kapsamı tamamlanamadı. Listeden yeniden deneyin.',
+              trOrFallback('note.syncCoverageFailed',
+                  'Tekrarlanan hatırlatmaların tümü kurulamadı. Not listesinden yeniden deneyin.'),
             ));
           }
         }

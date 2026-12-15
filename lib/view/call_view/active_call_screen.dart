@@ -338,9 +338,9 @@ class _ActiveCallScreenState extends State<ActiveCallScreen>
           SnackBar(
             content: Text(
               trOrFallback(
-                      'call.snoozeError',
-                      'Erteleme kurulamadı. Tekrar deneyin.',
-                    ),
+                'call.snoozeError',
+                'Erteleme kurulamadı. Tekrar deneyin.',
+              ),
             ),
           ),
         );

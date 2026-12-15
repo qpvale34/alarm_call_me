@@ -77,7 +77,8 @@ class NoteAlarmService {
       await _gateway.setAlarm(settings);
     } catch (error) {
       if (error is! AlarmException && error is! PlatformException) rethrow;
-      if (settings.dateTime.difference(DateTime.now()) < const Duration(seconds: 1)) {
+      if (settings.dateTime.difference(DateTime.now()) <
+          const Duration(seconds: 1)) {
         rethrow;
       }
       invalidateAlarmsCache();
@@ -538,7 +539,8 @@ class NoteAlarmService {
     }
 
     return _sameDelivery(note, alarm) &&
-        alarm.dateTime.millisecondsSinceEpoch == scheduledTime.millisecondsSinceEpoch;
+        alarm.dateTime.millisecondsSinceEpoch ==
+            scheduledTime.millisecondsSinceEpoch;
   }
 
   static bool _sameDelivery(NoteModel note, AlarmSettings alarm) =>
@@ -584,7 +586,9 @@ class NoteAlarmService {
 
     final scheduledKeys = <int>{};
     for (final alarm in alarms) {
-      if (_alarmBelongsToNote(alarm, note) && !isSnoozeAlarm(alarm) && _sameDelivery(note, alarm)) {
+      if (_alarmBelongsToNote(alarm, note) &&
+          !isSnoozeAlarm(alarm) &&
+          _sameDelivery(note, alarm)) {
         scheduledKeys.add(alarm.dateTime.millisecondsSinceEpoch);
       }
     }
@@ -788,7 +792,8 @@ class NoteAlarmService {
           return;
         }
 
-        if (owned.any((alarm) => isAlarmCurrentlyRingingOrDue(alarm, current))) return;
+        if (owned.any((alarm) => isAlarmCurrentlyRingingOrDue(alarm, current)))
+          return;
 
         final scheduledTime = resolveScheduledTime(note, now: current);
         if (scheduledTime == null) {
@@ -799,7 +804,8 @@ class NoteAlarmService {
         }
 
         // A snooze or a stale call at another time cannot cover this reminder.
-        if (owned.any((alarm) => alarm.id == note.alarmId &&
+        if (owned.any((alarm) =>
+            alarm.id == note.alarmId &&
             isAlarmScheduledForNoteAt(alarm, note, scheduledTime))) {
           return;
         }
@@ -817,7 +823,9 @@ class NoteAlarmService {
 
     await Future.wait([
       for (final note in enabledNotes)
-        if (note.isEnabled && !note.isMarkedForDelete && !skipNoteIds.contains(note.id))
+        if (note.isEnabled &&
+            !note.isMarkedForDelete &&
+            !skipNoteIds.contains(note.id))
           _serializeForNote(note, () => reconcile(note)),
     ]);
     invalidateAlarmsCache();
@@ -1019,9 +1027,11 @@ class NoteAlarmService {
         return;
       }
       final existing = await _gateway.getAlarm(snoozeId);
-      if (existing != null && existing.dateTime == snoozeUntil &&
-        existing.notificationSettings.androidNotificationOnly ==
-            (note.snoozeAsNotification || note.deliveryMode == NoteDeliveryMode.notification)) {
+      if (existing != null &&
+          existing.dateTime == snoozeUntil &&
+          existing.notificationSettings.androidNotificationOnly ==
+              (note.snoozeAsNotification ||
+                  note.deliveryMode == NoteDeliveryMode.notification)) {
         return;
       }
       await _registerAlarm(

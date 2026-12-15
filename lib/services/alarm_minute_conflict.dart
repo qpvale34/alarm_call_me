@@ -46,7 +46,8 @@ bool _overlap(NoteModel a, NoteModel b, DateTime now) {
 
 /// Repairs pre-existing collisions once. Prefer live calls, then the oldest
 /// saved call, independent of the SQL ordering and seconds in the alarm time.
-List<NoteModel> existingAlarmFallbacks(Iterable<NoteModel> notes, {
+List<NoteModel> existingAlarmFallbacks(
+  Iterable<NoteModel> notes, {
   required DateTime now,
   Set<String> ringingNoteIds = const {},
 }) {
@@ -66,16 +67,21 @@ List<NoteModel> existingAlarmFallbacks(Iterable<NoteModel> notes, {
     final regular = at(note.alarmTime);
     final live = ringingNoteIds.contains(note.id);
     final snooze = note.snoozeUntil;
-    final hasSnooze = snooze != null && snooze.isAfter(now) && !note.snoozeAsNotification;
-    if (!live && regular.isNotEmpty && hasAlarmMinuteConflict(
-        hasSnooze ? note.copyWith(clearSnoozeUntil: true) : note, regular, now: now)) {
+    final hasSnooze =
+        snooze != null && snooze.isAfter(now) && !note.snoozeAsNotification;
+    if (!live &&
+        regular.isNotEmpty &&
+        hasAlarmMinuteConflict(
+            hasSnooze ? note.copyWith(clearSnoozeUntil: true) : note, regular,
+            now: now)) {
       changes.add(note.copyWith(deliveryMode: NoteDeliveryMode.notification));
       continue;
     }
     var resolved = note;
     if (hasSnooze) {
       final reserved = at(snooze);
-      if (!live && hasAlarmMinuteConflict(note, reserved, now: now, snoozeOnly: true)) {
+      if (!live &&
+          hasAlarmMinuteConflict(note, reserved, now: now, snoozeOnly: true)) {
         resolved = note.copyWith(snoozeAsNotification: true);
         changes.add(resolved);
       } else if (!identical(reserved, regular)) {

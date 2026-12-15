@@ -10,7 +10,8 @@ class NoteLoaded extends NoteState {
   final List<NoteModel> notes;
   final int listVersion;
   final bool notificationFallback;
-  NoteLoaded(this.notes, {this.listVersion = 0, this.notificationFallback = false});
+  NoteLoaded(this.notes,
+      {this.listVersion = 0, this.notificationFallback = false});
 }
 
 class NoteSaved extends NoteState {

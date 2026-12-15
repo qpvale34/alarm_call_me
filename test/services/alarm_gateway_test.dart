@@ -86,33 +86,55 @@ void main() {
     expect(gateway.successfulSetCount, 120);
   });
 
-  test('startup checks delivery and time, ignores snooze-only coverage', () async {
+  test('startup checks delivery and time, ignores snooze-only coverage',
+      () async {
     final now = DateTime(2027, 1, 1, 8);
     final time = now.add(const Duration(hours: 2));
-    final call = NoteModel(id: 'repair', title: 'Reminder', alarmId: 302,
-        contactId: 'assistant', contactName: 'Assistant', alarmTime: time);
-    final notification = call.copyWith(deliveryMode: NoteDeliveryMode.notification);
-    final snooze = NoteAlarmService.buildSnoozeSettings(call, now.add(const Duration(minutes: 5)));
+    final call = NoteModel(
+        id: 'repair',
+        title: 'Reminder',
+        alarmId: 302,
+        contactId: 'assistant',
+        contactName: 'Assistant',
+        alarmTime: time);
+    final notification =
+        call.copyWith(deliveryMode: NoteDeliveryMode.notification);
+    final snooze = NoteAlarmService.buildSnoozeSettings(
+        call, now.add(const Duration(minutes: 5)));
     gateway.alarms[snooze.id] = snooze;
-    for (final expected in [call, notification, notification.copyWith(alarmTime: time.add(const Duration(hours: 1)))]) {
-      expect(await NoteAlarmService.syncEnabledNotesOnStartup([expected], now: now), isEmpty);
+    for (final expected in [
+      call,
+      notification,
+      notification.copyWith(alarmTime: time.add(const Duration(hours: 1)))
+    ]) {
+      expect(
+          await NoteAlarmService.syncEnabledNotesOnStartup([expected],
+              now: now),
+          isEmpty);
       final scheduled = gateway.alarms[call.alarmId]!;
       expect(scheduled.dateTime, expected.alarmTime);
-      expect(scheduled.notificationSettings.androidNotificationOnly, expected.deliveryMode == NoteDeliveryMode.notification);
+      expect(scheduled.notificationSettings.androidNotificationOnly,
+          expected.deliveryMode == NoteDeliveryMode.notification);
       expect(gateway.alarms[snooze.id], same(snooze));
     }
     expect(gateway.successfulSetCount, 3);
   });
 
-  test('a transient platform failure retries once without duplicate alarms', () async {
-    final note = NoteModel(id: 'transient', title: 'Retry', alarmId: 303,
-        contactId: 'assistant', contactName: 'Assistant',
+  test('a transient platform failure retries once without duplicate alarms',
+      () async {
+    final note = NoteModel(
+        id: 'transient',
+        title: 'Retry',
+        alarmId: 303,
+        contactId: 'assistant',
+        contactName: 'Assistant',
         alarmTime: DateTime.now().add(const Duration(days: 1)));
     gateway.transientFailures = 1;
     await NoteAlarmService.scheduleNote(note);
     expect(gateway.alarms.keys, [note.alarmId]);
     gateway.transientFailures = 2;
-    await expectLater(NoteAlarmService.scheduleNote(note), throwsA(isA<PlatformException>()));
+    await expectLater(
+        NoteAlarmService.scheduleNote(note), throwsA(isA<PlatformException>()));
     expect(gateway.successfulSetCount, 1);
   });
 

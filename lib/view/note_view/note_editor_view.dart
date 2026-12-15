@@ -586,10 +586,8 @@ class _NoteEditorViewState extends State<NoteEditorView> {
     }
     if (mounted) {
       ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-        content: Text((_isEditing
-                    ? 'note.errorUpdate'
-                    : 'note.errorSave')
-            .tr()),
+        content:
+            Text((_isEditing ? 'note.errorUpdate' : 'note.errorSave').tr()),
       ));
     }
   }
@@ -736,7 +734,7 @@ class _NoteEditorViewState extends State<NoteEditorView> {
           padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
           child: TextFormField(
             controller: _callerNameController,
-                onTapOutside: (_) => FocusManager.instance.primaryFocus?.unfocus(),
+            onTapOutside: (_) => FocusManager.instance.primaryFocus?.unfocus(),
             minLines: 1,
             maxLines: 2,
             style: TextStyle(
@@ -810,7 +808,7 @@ class _NoteEditorViewState extends State<NoteEditorView> {
                 padding: const EdgeInsets.only(right: 16),
                 child: GestureDetector(
                   key: const Key('editor-custom-caller'),
-                    onTap: _pickCustomContactImage,
+                  onTap: _pickCustomContactImage,
                   child: Neumorphic(
                     style: NeumorphicStyle(
                       depth: 4,
@@ -884,14 +882,16 @@ class _NoteEditorViewState extends State<NoteEditorView> {
                             ),
                           const SizedBox(height: 8),
                           PremiumLabel(
-                      service: widget.premiumService,
-                      child: Text('contact.customLabel'.tr(),
-                        style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w500),
-                        textAlign: TextAlign.center,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                      ),
-                    ),
+                            service: widget.premiumService,
+                            child: Text(
+                              'contact.customLabel'.tr(),
+                              style: const TextStyle(
+                                  fontSize: 13, fontWeight: FontWeight.w500),
+                              textAlign: TextAlign.center,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                            ),
+                          ),
                         ],
                       ),
                     ),

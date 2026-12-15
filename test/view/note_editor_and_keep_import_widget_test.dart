@@ -282,11 +282,14 @@ void main() {
     await tester.pumpWidget(_wrapWithApp(const NoteEditorView(), cubit: cubit));
     await tester.pumpAndSettle();
     final content = find.byKey(const Key('note_editor_content_field'));
+    await Scrollable.ensureVisible(tester.element(content), alignment: 0.5);
+    await tester.pumpAndSettle();
     await tester.tap(content);
     await tester.pumpAndSettle();
     expect(tester.testTextInput.isVisible, isTrue);
     final image = find.byKey(const Key('editor-add-image'));
     await tester.ensureVisible(image);
+    await tester.pumpAndSettle();
     await tester.tap(image);
     await tester.pumpAndSettle();
     expect(tester.testTextInput.isVisible, isFalse);

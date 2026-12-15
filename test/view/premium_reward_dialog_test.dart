@@ -33,7 +33,7 @@ void main() {
   late _RewardAd ad;
   late PremiumService premium;
 
-  setUp(() {
+  Future<GlobalKey<NavigatorState>> pumpNavigator(WidgetTester tester) async {
     SharedPreferences.setMockInitialValues({});
     now = DateTime.utc(2026, 12, 14, 14);
     ad = _RewardAd();
@@ -44,11 +44,8 @@ void main() {
       now: () => now,
       publishEntitlement: (_) async {},
     );
-  });
-
-  tearDown(() => premium.dispose());
-
-  Future<GlobalKey<NavigatorState>> pumpNavigator(WidgetTester tester) async {
+    addTearDown(premium.dispose);
+    await premium.initialize();
     final navigator = GlobalKey<NavigatorState>();
     await tester.pumpWidget(MaterialApp(
       navigatorKey: navigator,
@@ -61,8 +58,9 @@ void main() {
       (tester) async {
     final navigator = await pumpNavigator(tester);
     var actionRuns = 0;
-    final access = ensurePremiumAccess(navigator.currentState!, service: premium)
-        .then((allowed) {
+    final access =
+        ensurePremiumAccess(navigator.currentState!, service: premium)
+            .then((allowed) {
       if (allowed) actionRuns++;
       return allowed;
     });
@@ -77,7 +75,8 @@ void main() {
     expect(ad.shows, 0);
   });
 
-  testWidgets('dismiss then retry grants exactly 30 minutes and runs action once',
+  testWidgets(
+      'dismiss then retry grants exactly 30 minutes and runs action once',
       (tester) async {
     final navigator = await pumpNavigator(tester);
     var actionRuns = 0;

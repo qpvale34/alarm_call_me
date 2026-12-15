@@ -30,26 +30,43 @@ NoteModel _note({
 void main() {
   final now = DateTime(2026, 4, 10, 8, 0);
 
-  test('repairs existing overlaps in creation order, without touching live calls', () {
+  test(
+      'repairs existing overlaps in creation order, without touching live calls',
+      () {
     final time = now.add(const Duration(hours: 4));
     final first = _note(id: 'first', alarmTime: time.copyWith(second: 59))
         .copyWith(createdAt: now);
     final later = _note(id: 'later', alarmTime: time)
         .copyWith(createdAt: now.add(const Duration(seconds: 1)));
     final third = later.copyWith(id: 'third');
-    final notes = [later, third, first, _note(id: 'tomorrow', alarmTime: time.add(const Duration(days: 1)))];
+    final notes = [
+      later,
+      third,
+      first,
+      _note(id: 'tomorrow', alarmTime: time.add(const Duration(days: 1)))
+    ];
     final repairs = existingAlarmFallbacks(notes, now: now);
     expect(repairs.map((n) => n.id), unorderedEquals(['later', 'third']));
-    expect(repairs.every((n) => n.deliveryMode == NoteDeliveryMode.notification), isTrue);
+    expect(
+        repairs.every((n) => n.deliveryMode == NoteDeliveryMode.notification),
+        isTrue);
     expect(existingAlarmFallbacks([first, ...repairs], now: now), isEmpty);
-    expect(existingAlarmFallbacks([later, first], now: now, ringingNoteIds: {'later'}).single.id, 'first');
+    expect(
+        existingAlarmFallbacks([later, first],
+            now: now, ringingNoteIds: {'later'}).single.id,
+        'first');
   });
 
-  test('a snooze delivered as a notification does not reserve another call slot', () {
+  test(
+      'a snooze delivered as a notification does not reserve another call slot',
+      () {
     final time = now.add(const Duration(minutes: 10));
     final other = _note(id: 'other', alarmTime: now, snoozeUntil: time)
         .copyWith(snoozeAsNotification: true);
-    expect(hasAlarmMinuteConflict(_note(id: 'new', alarmTime: time), [other], now: now), isFalse);
+    expect(
+        hasAlarmMinuteConflict(_note(id: 'new', alarmTime: time), [other],
+            now: now),
+        isFalse);
   });
 
   group('hasAlarmMinuteConflict', () {

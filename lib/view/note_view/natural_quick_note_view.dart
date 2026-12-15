@@ -189,8 +189,8 @@ class _NaturalQuickNoteViewState extends State<_NaturalQuickNoteContent> {
     if (note != null) {
       Navigator.pop(context, note);
     } else {
-      ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-          content: Text('quickNote.saveError'.tr())));
+      ScaffoldMessenger.of(context)
+          .showSnackBar(SnackBar(content: Text('quickNote.saveError'.tr())));
     }
   }
 

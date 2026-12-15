@@ -388,7 +388,8 @@ class NoteModel {
       snoozeUntil: clearSnoozeUntil ? null : (snoozeUntil ?? this.snoozeUntil),
       snoozeAlarmId:
           clearSnoozeAlarmId ? null : (snoozeAlarmId ?? this.snoozeAlarmId),
-      snoozeAsNotification: !clearSnoozeUntil && !clearSnoozeAlarmId &&
+      snoozeAsNotification: !clearSnoozeUntil &&
+          !clearSnoozeAlarmId &&
           (snoozeAsNotification ?? this.snoozeAsNotification),
       colorPalette:
           clearColorPalette ? null : (colorPalette ?? this.colorPalette),
