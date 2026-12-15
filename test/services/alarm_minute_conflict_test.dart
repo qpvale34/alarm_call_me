@@ -1,5 +1,6 @@
 import 'package:clock_analog/model/note_model.dart';
 import 'package:clock_analog/services/alarm_minute_conflict.dart';
+import 'package:clock_analog/utils/repeat_utils.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 NoteModel _note({
@@ -177,6 +178,7 @@ void main() {
       final monthly31 = _note(
         id: 'monthly-31',
         alarmTime: DateTime(2026, 3, 31, 14, 45),
+        repeatDays: const [RepeatUtils.monthlySentinel],
         monthlyDay: 31,
       );
 
@@ -184,6 +186,10 @@ void main() {
         hasAlarmMinuteConflict(april30Candidate, [monthly31], now: now),
         isTrue,
       );
+      final april29 = april30Candidate.copyWith(
+        alarmTime: DateTime(2026, 4, 29, 14, 45),
+      );
+      expect(hasAlarmMinuteConflict(april29, [monthly31], now: now), isFalse);
     });
 
     test('detects conflict between existing snooze and new call', () {
