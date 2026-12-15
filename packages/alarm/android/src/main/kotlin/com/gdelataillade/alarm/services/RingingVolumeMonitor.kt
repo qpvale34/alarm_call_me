@@ -31,6 +31,8 @@ internal class RingingVolumeMonitor(context: Context, private val silence: (Int)
     )
     private fun levels() = IntArray(streams.size) { audio.getStreamVolume(streams[it]) }
     private var previous = IntArray(0)
+    private var pendingAlarmLevel: Int? = null
+    private var adjustmentDeadline = 0L
     private var observing = false
     private val volumeChanges = object : ContentObserver(handler) {
         override fun onChange(selfChange: Boolean) {
@@ -43,6 +45,14 @@ internal class RingingVolumeMonitor(context: Context, private val silence: (Int)
     private val sample = object : Runnable {
         override fun run() {
             val current = levels()
+            // Some mixers report our own setStreamVolume asynchronously.
+            // Ignore only that exact change, never a physical key on another stream.
+            val alarm = streams.indexOf(AudioManager.STREAM_ALARM)
+            if (pendingAlarmLevel != null && current[alarm] != previous[alarm]) {
+                if (android.os.SystemClock.elapsedRealtime() <= adjustmentDeadline &&
+                    current[alarm] == pendingAlarmLevel) previous[alarm] = current[alarm]
+                pendingAlarmLevel = null
+            }
             val raised = current.indices.any { current[it] > previous[it] }
             val lowered = current.indices.any { current[it] < previous[it] }
             previous = current
@@ -55,12 +65,14 @@ internal class RingingVolumeMonitor(context: Context, private val silence: (Int)
         }
     }
 
-    fun start(id: Int, preferences: Map<String, *>) {
+    fun start(id: Int, preferences: Map<String, *>, appliedLevel: Int? = null) {
         val key = callSilenceKey(preferences)
         if (key == "none") return
         assignments[id] = key
         // Capture after the service has applied its own ringtone volume.
         previous = levels()
+        pendingAlarmLevel = appliedLevel?.takeUnless { it == previous[streams.indexOf(AudioManager.STREAM_ALARM)] }
+        adjustmentDeadline = android.os.SystemClock.elapsedRealtime() + 1000L
         if (!observing) {
             // Some devices defer writing the volume setting. Keep sampling as
             // a fallback, comparing only audio stream levels on other changes.

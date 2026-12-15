@@ -15,6 +15,7 @@ import com.gdelataillade.alarm.alarm.AlarmReceiver
 import com.gdelataillade.alarm.alarm.AlarmService
 import com.gdelataillade.alarm.models.AlarmSettings
 import com.gdelataillade.alarm.services.AlarmStorage
+import com.gdelataillade.alarm.services.alarmLaunchIntent
 import com.gdelataillade.alarm.services.NotificationOnKillService
 import io.flutter.Log
 import kotlinx.coroutines.CoroutineScope
@@ -53,7 +54,7 @@ class AlarmApiImpl(
         runOperation(callback) { stopAlarm(alarmId.toInt()) }
     }
 
-    private suspend fun stopAlarm(id: Int, replacing: Boolean = false) {
+    private suspend fun stopAlarm(id: Int) {
         immediateAlarms.remove(id)?.let { mainHandler.removeCallbacks(it) }
         val ringingService = AlarmService.instance
             ?.takeIf { AlarmService.ringingAlarmIds.contains(id) }
@@ -75,8 +76,6 @@ class AlarmApiImpl(
         }
 
         alarmIds.remove(id)
-        // Replacements overwrite the durable record in a single DataStore transaction.
-        if (replacing) return
         updateWarningNotificationState(alarmStorage.removeScheduledAlarm(id))
 
         val callbackApi = if (ringingService == null) triggerApi else AlarmPlugin.alarmTriggerApi
@@ -131,6 +130,11 @@ class AlarmApiImpl(
             Log.i(TAG, "Rescheduling ${alarms.size} alarms")
             for (alarm in alarms) {
                 try {
+                    if (alarm.id in AlarmService.ringingAlarmIds) continue
+                    if (alarm.dateTime.time < System.currentTimeMillis() - 120_000L) {
+                        alarmStorage.removeScheduledAlarm(alarm.id)
+                        continue
+                    }
                     setAlarm(alarm, restoredWarning = warningRequired)
                 } catch (e: Exception) {
                     Log.e(TAG, "Unable to restore alarm ${alarm.id}", e)
@@ -141,10 +145,10 @@ class AlarmApiImpl(
 
     private suspend fun setAlarm(alarm: AlarmSettings, restoredWarning: Boolean? = null) {
         val encoded = Json.encodeToString(alarm)
-        if (alarmIds.contains(alarm.id)) {
-            Log.w("AlarmPlugin", "Stopping alarm with identical ID=${alarm.id} before scheduling a new one.")
-            stopAlarm(alarm.id, replacing = true)
-        }
+        // A matching PendingIntent replaces the schedule atomically. Never
+        // stop a foreground call just because Flutter refreshed its cache.
+        if (alarm.id in AlarmService.ringingAlarmIds) return
+        immediateAlarms.remove(alarm.id)?.let { mainHandler.removeCallbacks(it) }
 
         val alarmIntent = createAlarmIntent(alarm, encoded)
         val warningRequired = restoredWarning ?: alarmStorage.saveScheduledAlarm(alarm, encoded)
@@ -159,6 +163,8 @@ class AlarmApiImpl(
                 alarm.dateTime.time,
                 alarm.id,
                 warningRequired,
+                !alarm.notificationSettings.androidNotificationOnly &&
+                    !alarm.notificationSettings.androidNoteId.isNullOrBlank(),
             )
         }
         alarmIds.add(alarm.id)
@@ -186,6 +192,7 @@ class AlarmApiImpl(
         triggerTime: Long,
         id: Int,
         warningRequired: Boolean,
+        isCall: Boolean,
     ) {
         try {
             val pendingIntent = PendingIntent.getBroadcast(
@@ -198,21 +205,15 @@ class AlarmApiImpl(
             val alarmManager = context.getSystemService(Context.ALARM_SERVICE) as? AlarmManager
                 ?: throw IllegalStateException("AlarmManager not available")
 
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-                if (alarmManager.canScheduleExactAlarms()) {
-                    alarmManager.setExactAndAllowWhileIdle(
-                        AlarmManager.RTC_WAKEUP,
-                        triggerTime,
-                        pendingIntent
-                    )
-                } else {
-                    Log.w(TAG, "Exact alarm permission missing; scheduling inexact fallback for alarm $id")
-                    alarmManager.setAndAllowWhileIdle(
-                        AlarmManager.RTC_WAKEUP,
-                        triggerTime,
-                        pendingIntent
-                    )
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && !alarmManager.canScheduleExactAlarms()) {
+                Log.w(TAG, "Exact alarm permission missing; scheduling inexact fallback for alarm $id")
+                alarmManager.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, triggerTime, pendingIntent)
+            } else if (isCall && Build.VERSION.SDK_INT >= Build.VERSION_CODES.LOLLIPOP) {
+                // User-visible wakeups must not share the idle quota of ordinary reminders.
+                val show = context.alarmLaunchIntent()?.let {
+                    PendingIntent.getActivity(context, 0, it, PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
                 }
+                alarmManager.setAlarmClock(AlarmManager.AlarmClockInfo(triggerTime, show), pendingIntent)
             } else if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
                 alarmManager.setExactAndAllowWhileIdle(
                     AlarmManager.RTC_WAKEUP,
@@ -225,14 +226,12 @@ class AlarmApiImpl(
                 alarmManager.set(AlarmManager.RTC_WAKEUP, triggerTime, pendingIntent)
             }
 
-            updateWarningNotificationState(warningRequired)
-        } catch (e: ClassCastException) {
-            Log.e(TAG, "AlarmManager service type casting failed", e)
-        } catch (e: IllegalStateException) {
-            Log.e(TAG, "AlarmManager service not available", e)
         } catch (e: Exception) {
-            Log.e(TAG, "Error in handling delayed alarm", e)
+            Log.e(TAG, "Could not register alarm $id", e)
+            throw e
         }
+        runCatching { updateWarningNotificationState(warningRequired) }
+            .onFailure { Log.w(TAG, "Could not update optional warning", it) }
     }
 
     private fun updateWarningNotificationState(warningRequired: Boolean) {

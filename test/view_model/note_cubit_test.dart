@@ -196,6 +196,40 @@ void main() {
       expect(dbHelper.getById((cubit.notes.single).id), completion(isNotNull));
     });
 
+    test('concurrent calls reserve the whole minute before writing', () async {
+      final time =
+          DateTime.now().add(const Duration(days: 1)).copyWith(second: 0);
+      Future<NoteModel?> create(int second) => cubit.createNote(
+          title: 'Call $second',
+          contactId: 'assistant',
+          contactName: 'Assistant',
+          alarmTime: time.copyWith(second: second));
+      final results = await Future.wait([create(1), create(59)]);
+      expect(results.whereType<NoteModel>(), hasLength(1));
+      expect(await dbHelper.getAll(), hasLength(1));
+      expect(coordinator.scheduledIds, hasLength(1));
+      expect(coordinator.canceledIds, isEmpty);
+    });
+
+    test('a rejected edit keeps the original time and both alarms', () async {
+      final time = DateTime.now().add(const Duration(days: 1));
+      final first = (await cubit.createNote(
+          title: 'A', contactId: 'a', contactName: 'A', alarmTime: time))!;
+      final second = (await cubit.createNote(
+          title: 'B',
+          contactId: 'b',
+          contactName: 'B',
+          alarmTime: time.add(const Duration(minutes: 1))))!;
+      expect(
+          await cubit.updateNote(second.copyWith(alarmTime: first.alarmTime),
+              waitForAlarmSync: false),
+          isFalse);
+      expect(cubit.state, isA<NoteMinuteConflict>());
+      expect((await dbHelper.getById(second.id))!.alarmTime, second.alarmTime);
+      expect(coordinator.canceledIds, isEmpty);
+      expect(coordinator.scheduledIds, [first.id, second.id]);
+    });
+
     test('togglePin reorders activeNotes with pinned notes first', () async {
       final base = DateTime.now().add(const Duration(hours: 1));
       final first = await cubit.createNote(

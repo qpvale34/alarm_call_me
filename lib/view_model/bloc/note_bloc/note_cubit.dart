@@ -8,6 +8,7 @@ import 'package:clock_analog/model/note_model.dart';
 import 'package:clock_analog/model/trashed_note.dart';
 import 'package:clock_analog/services/trash_preferences.dart';
 import 'package:clock_analog/services/alarm_health_service.dart';
+import 'package:clock_analog/services/alarm_minute_conflict.dart';
 import 'package:clock_analog/model/template_contact.dart';
 import 'package:clock_analog/services/alarm_coordinator.dart';
 import 'package:clock_analog/services/home_widget_sync_helper.dart';
@@ -55,6 +56,27 @@ class NoteCubit extends Cubit<NoteState> {
       if (identical(_mutationTails[id], tail)) _mutationTails.remove(id);
     }));
     return result;
+  }
+
+  // Reserve synchronously before SQLite yields, including concurrent creates.
+  final _writingSchedules = <NoteModel>[];
+
+  Future<bool> _writeSchedule(NoteModel note, Future<bool> Function() write,
+      {bool snoozeOnly = false}) async {
+    if (!_alarmIdsHydrated) await _hydrateSchedules();
+    if (hasAlarmMinuteConflict(note, _notes.followedBy(_writingSchedules),
+        now: DateTime.now(), snoozeOnly: snoozeOnly)) {
+      emit(NoteMinuteConflict());
+      return false;
+    }
+    _writingSchedules.add(note);
+    try {
+      if (!await write()) return false;
+      _publishNote(note);
+      return true;
+    } finally {
+      _writingSchedules.remove(note);
+    }
   }
 
   Future<List<NoteModel>> _readNotes() {
@@ -290,9 +312,11 @@ class NoteCubit extends Cubit<NoteState> {
         alarmSyncUpdatedAt: DateTime.now(),
       );
 
-      await PerformanceTrace.measure(
-          'db_write_note', () => _dbHelper.insert(note));
-      _publishNote(note);
+      if (!await _writeSchedule(note, () async {
+        await PerformanceTrace.measure(
+            'db_write_note', () => _dbHelper.insert(note));
+        return true;
+      })) return null;
 
       try {
         final operation = await _setAlarm(note, replaceExisting: false);
@@ -387,10 +411,12 @@ class NoteCubit extends Cubit<NoteState> {
         clearSnoozeAlarmId: true,
         clearSnoozeDuration: true,
       );
-      final updated = await PerformanceTrace.measure(
-          'db_write_note', () => _dbHelper.update(pendingNote));
-      if (updated == 0) throw StateError('Güncellenecek not bulunamadı.');
-      _publishNote(pendingNote);
+      if (!await _writeSchedule(pendingNote, () async {
+        final updated = await PerformanceTrace.measure(
+            'db_write_note', () => _dbHelper.update(pendingNote));
+        if (updated == 0) throw StateError('Güncellenecek not bulunamadı.');
+        return true;
+      })) return false;
       if (persisted != null) {
         span.end();
         persisted.complete(true);
@@ -615,10 +641,12 @@ class NoteCubit extends Cubit<NoteState> {
           alarmSyncUpdatedAt: DateTime.now(),
         );
         try {
-          if (!await _dbHelper.restoreFromTrash(id, restored)) return false;
-          _deletedIds.remove(id);
-          _trashedIds.remove(id);
-          _publishNote(restored);
+          if (!await _writeSchedule(restored, () async {
+            if (!await _dbHelper.restoreFromTrash(id, restored)) return false;
+            _deletedIds.remove(id);
+            _trashedIds.remove(id);
+            return true;
+          })) return false;
           if (enabled) {
             try {
               restored = await _completeOrTrackAlarmSync(
@@ -666,8 +694,10 @@ class NoteCubit extends Cubit<NoteState> {
         clearSnoozeAlarmId: !isEnabled,
         clearSnoozeDuration: !isEnabled,
       );
-      await _dbHelper.update(pendingNote);
-      _publishNote(pendingNote);
+      if (!await _writeSchedule(pendingNote, () async {
+        await _dbHelper.update(pendingNote);
+        return true;
+      })) return;
 
       try {
         await _alarmCoordinator.cancelNote(note);
@@ -768,8 +798,10 @@ class NoteCubit extends Cubit<NoteState> {
       alarmSyncUpdatedAt: DateTime.now(),
       clearAlarmSyncError: true,
     );
-    await _dbHelper.updateAlarmState(pending);
-    _publishNote(pending);
+    if (!await _writeSchedule(pending, () async {
+      await _dbHelper.updateAlarmState(pending);
+      return true;
+    }, snoozeOnly: true)) return null;
     try {
       final operation = await _alarmCoordinator.snoozeTracked(
         pending,
@@ -1059,17 +1091,22 @@ class NoteCubit extends Cubit<NoteState> {
     return _widgetSyncHelper.scheduleUpdate(() => _notes, null, force);
   }
 
+  Future<void> _hydrateSchedules() async {
+    final read = _readNotes();
+    final revision = _notesReadRevision;
+    final loaded = await read;
+    if (_alarmIdsHydrated) return;
+    _applyReadSnapshot(loaded, revision);
+    _alarmIdsHydrated = true;
+    _invalidateListCache();
+  }
+
   Future<int> _generateAlarmId() async {
+    if (!_alarmIdsHydrated) await _hydrateSchedules();
     final existingIds = <int>{
       for (final note in _notes) note.alarmId,
       ..._reservedAlarmIds,
     };
-
-    if (!_alarmIdsHydrated) {
-      final fromDb = await _readNotes();
-      existingIds.addAll(fromDb.map((note) => note.alarmId));
-      _alarmIdsHydrated = true;
-    }
 
     var candidate = DateTime.now().microsecondsSinceEpoch % 0x7fffffff;
     if (candidate <= 0) candidate = 1;

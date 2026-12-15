@@ -4,6 +4,8 @@ abstract class NoteState {}
 
 class NoteInitial extends NoteState {}
 
+class NoteMinuteConflict extends NoteState {}
+
 class NoteLoading extends NoteState {}
 
 class NoteLoaded extends NoteState {

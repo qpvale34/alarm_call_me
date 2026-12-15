@@ -57,7 +57,8 @@ class DailyAlarmMaintenanceService {
   static Future<void> refreshAllCoverage() async {
     final dbHelper = NoteDbHelper();
 
-    await Alarm.init();
+    // Refresh missing coverage without stopping and rearming every alarm.
+    await Alarm.initializeStorageAndCallbacks();
     await VoiceCustomizationService().load();
     await dbHelper.db;
 
@@ -79,6 +80,12 @@ class DailyAlarmMaintenanceService {
 
       try {
         if (NoteAlarmService.isRollingRepeating(note)) {
+          if (scheduledAlarms.any((alarm) =>
+              NoteAlarmService.resolveNoteIdFromAlarmSettings(alarm) ==
+                  note.id &&
+              NoteAlarmService.isAlarmCurrentlyRingingOrDue(alarm, now))) {
+            continue;
+          }
           // Ensure the 30-day daily window is filled in.
           await NoteAlarmService.ensureDailyAlarmCoverage(
             note,
@@ -89,6 +96,10 @@ class DailyAlarmMaintenanceService {
           // For weekly alarms check if the base alarm still exists in the OS
           // scheduler. If not (e.g. after a device reboot), reschedule it.
           final existingAlarm = await NoteAlarmService.getAlarm(note.alarmId);
+          if (existingAlarm != null &&
+              (NoteAlarmService.isAlarmCurrentlyRingingOrDue(
+                      existingAlarm, now) ||
+                  await Alarm.isRinging(existingAlarm.id))) continue;
           final isScheduledAhead =
               existingAlarm != null && existingAlarm.dateTime.isAfter(now);
           if (!isScheduledAhead) {

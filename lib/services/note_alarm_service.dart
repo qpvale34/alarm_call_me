@@ -618,7 +618,9 @@ class NoteAlarmService {
       if (!_alarmBelongsToNote(alarm, note)) {
         continue;
       }
-      if (isSnoozeAlarm(alarm)) {
+      if (isSnoozeAlarm(alarm) ||
+          isAlarmCurrentlyRingingOrDue(alarm, now,
+              activeRingingIds: Alarm.ringing.value.alarms.map((a) => a.id))) {
         continue;
       }
 
@@ -761,6 +763,10 @@ class NoteAlarmService {
         }
 
         if (isWeeklyRepeating(note)) {
+          if (owned
+              .any((alarm) => isAlarmCurrentlyRingingOrDue(alarm, current))) {
+            return;
+          }
           if (!hasFutureAlarmForNote(note, owned, now: current)) {
             await _scheduleWeeklyAlarmUnserialized(note, now: current);
           }

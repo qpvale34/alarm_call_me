@@ -84,7 +84,11 @@ class _NoteListContentState extends State<NoteListContent> {
                 if (!messenger.mounted) return;
                 messenger.showSnackBar(SnackBar(
                     content: Text(
-                  (restored ? 'recovery.restored' : 'recovery.restoreFailed')
+                  (restored
+                          ? 'recovery.restored'
+                          : cubit.state is NoteMinuteConflict
+                              ? 'note.alarmMinuteBusy'
+                              : 'recovery.restoreFailed')
                       .tr(),
                 )));
               },
@@ -604,14 +608,24 @@ class _NoteListContentState extends State<NoteListContent> {
                             value: note.deliveryMode == NoteDeliveryMode.call,
                             materialTapTargetSize:
                                 MaterialTapTargetSize.shrinkWrap,
-                            onChanged: (value) {
-                              context.read<NoteCubit>().setDeliveryMode(
-                                    note,
-                                    value
-                                        ? NoteDeliveryMode.call
-                                        : NoteDeliveryMode.notification,
-                                    context,
-                                  );
+                            onChanged: (value) async {
+                              final cubit = context.read<NoteCubit>();
+                              final saved = await cubit.setDeliveryMode(
+                                note,
+                                value
+                                    ? NoteDeliveryMode.call
+                                    : NoteDeliveryMode.notification,
+                                context,
+                              );
+                              if (!saved &&
+                                  context.mounted &&
+                                  cubit.state is NoteMinuteConflict) {
+                                ScaffoldMessenger.of(context).showSnackBar(
+                                  SnackBar(
+                                      content:
+                                          Text('note.alarmMinuteBusy'.tr())),
+                                );
+                              }
                             },
                             activeThumbColor: hasCustomColor
                                 ? paletteAccent

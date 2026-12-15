@@ -21,10 +21,7 @@ class PlatformTimers {
   static void setAlarm(AlarmSettings settings) {
     final id = settings.id;
 
-    final timer = _timers[id];
-    if (timer != null && timer.isActive) {
-      _disposeAlarm(id);
-    }
+    _disposeAlarm(id);
 
     _timers[id] = _periodicTimer(
       () => unawaited(_alarmRang(settings)),
@@ -129,6 +126,13 @@ class PlatformTimers {
       return;
     }
 
+    // The Android service owns audio and notification lifetime. A timer
+    // must not resurrect a dismissed call or show a silent simulated call.
+    if (Platform.isAndroid &&
+        (!await AndroidAlarm().isRinging(settings.id) ||
+            Alarm.ringing.value.containsId(settings.id))) {
+      return;
+    }
     _log.warning('Alarm had to be triggered manually via timer. '
         'Info: ${settings.toJson()}');
     Alarm.alarmRang(settings);

@@ -337,10 +337,12 @@ class _ActiveCallScreenState extends State<ActiveCallScreen>
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
             content: Text(
-              trOrFallback(
-                'call.snoozeError',
-                'Erteleme kurulamadı. Tekrar deneyin.',
-              ),
+              noteCubit.state is NoteMinuteConflict
+                  ? 'note.alarmMinuteBusy'.tr()
+                  : trOrFallback(
+                      'call.snoozeError',
+                      'Erteleme kurulamadı. Tekrar deneyin.',
+                    ),
             ),
           ),
         );

@@ -582,8 +582,12 @@ class _NoteEditorViewState extends State<NoteEditorView> {
     }
     if (mounted) {
       ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-        content:
-            Text((_isEditing ? 'note.errorUpdate' : 'note.errorSave').tr()),
+        content: Text((context.read<NoteCubit>().state is NoteMinuteConflict
+                ? 'note.alarmMinuteBusy'
+                : _isEditing
+                    ? 'note.errorUpdate'
+                    : 'note.errorSave')
+            .tr()),
       ));
     }
   }

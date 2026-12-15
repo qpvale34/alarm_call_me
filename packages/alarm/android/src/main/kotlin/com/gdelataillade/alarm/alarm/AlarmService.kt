@@ -96,18 +96,17 @@ class AlarmService : Service() {
             return START_NOT_STICKY
         }
 
-        // A running service already satisfies the foreground start requirement.
-        if (!alarmSettings.allowAlarmOverlap && ringingAlarmIds.isNotEmpty()) {
-            Log.d(TAG, "An alarm is already ringing. Ignoring new alarm with id: $id")
-            if (id !in ringingAlarmIds) unsaveAlarm(id)
-            return START_NOT_STICKY
-        }
+        if (id in ringingAlarmIds) return START_STICKY
 
         val effectiveNoteId =
             alarmSettings.notificationSettings.androidNoteId?.takeIf { it.isNotBlank() }
         val isCallAlarm =
             effectiveNoteId != null &&
                 !alarmSettings.notificationSettings.androidNotificationOnly
+        if (!isCallAlarm && !alarmSettings.allowAlarmOverlap && ringingAlarmIds.isNotEmpty()) {
+            unsaveAlarm(id)
+            return START_NOT_STICKY
+        }
         val effectivePendingIntent = if (isCallAlarm) {
             notificationHandler.buildCallOpenPendingIntent(effectiveNoteId!!, id)
         } else {
@@ -163,6 +162,15 @@ class AlarmService : Service() {
             }
             stopSelf()
             return START_NOT_STICKY
+        }
+
+        // An unanswered or silenced call still has an actionable notification.
+        // Retire it only after the next call has successfully entered foreground.
+        if (isCallAlarm && !alarmSettings.allowAlarmOverlap) {
+            previousRingingAlarmIds.forEach { previous ->
+                unsaveAlarm(previous)
+                getSystemService(android.app.NotificationManager::class.java).cancel(previous)
+            }
         }
 
         // Notify the plugin about the alarm ringing
@@ -226,7 +234,8 @@ class AlarmService : Service() {
         // when MediaPlayer has not yet reported isPlaying on the first frame.
         if (!alarmSettings.notificationSettings.androidNotificationOnly &&
             (vibrate || (!silent && volume != 0.0))) {
-            volumeMonitor.start(id, preferences)
+            volumeMonitor.start(id, preferences,
+                if (!silent && volume != null && volume > 0.0) volumeService?.targetVolume else null)
         }
 
         // Reminder calls remain actionable after the user removes the app task.

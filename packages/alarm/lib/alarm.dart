@@ -89,24 +89,49 @@ class Alarm {
     for (final alarm in alarms) {
       if (liveRingingIds.contains(alarm.id)) continue;
       final now = DateTime.now();
-      if (alarm.dateTime.isAfter(now)) {
-        await set(alarmSettings: alarm);
-      } else {
-        await stop(alarm.id);
+      final call = !iOS && !alarm.notificationSettings.androidNotificationOnly;
+      if (call && !alarm.dateTime.isAfter(now)) {
+        // Delivery may have started after pass 1, including while Android
+        // is still bringing up the foreground service.
+        if (await isRinging(alarm.id)) {
+          if (!_ringing.value.containsId(alarm.id)) alarmRang(alarm);
+          continue;
+        }
+        if (now.difference(alarm.dateTime) < const Duration(minutes: 2)) {
+          continue;
+        }
+      }
+      try {
+        if (alarm.dateTime.isAfter(now)) {
+          if (iOS) {
+            await set(alarmSettings: alarm);
+          } else {
+            // AlarmManager replaces matching PendingIntents atomically.
+            // Never send a stop command for a startup refresh.
+            final current = await AlarmStorage.getSavedAlarm(alarm.id);
+            if (current == null || current.dateTime != alarm.dateTime) continue;
+            if (await AndroidAlarm().setAlarm(current) &&
+                !_ringing.value.containsId(current.id)) {
+              _scheduled.add(_scheduled.value.add(current));
+            }
+          }
+        } else {
+          await stop(alarm.id);
+        }
+      } catch (error, stack) {
+        _log.severe('Could not refresh alarm ${alarm.id}', error, stack);
       }
     }
   }
 
   /// Schedules an alarm with given [alarmSettings] with its notification.
   ///
-  /// Replaces a matching ID. Ringing alarms also replace another ringing
-  /// alarm in the same second. Notification-only reminders can coexist.
+  /// Only replace the requested ID. Never cancel a different note's alarm.
   static Future<bool> set({required AlarmSettings alarmSettings}) async {
     alarmSettingsValidation(alarmSettings);
 
-    final conflicts = await AlarmStorage.getConflictingAlarmIds(alarmSettings);
-    for (final id in conflicts) {
-      await Alarm.stop(id);
+    if (iOS && await AlarmStorage.getSavedAlarm(alarmSettings.id) != null) {
+      await Alarm.stop(alarmSettings.id);
     }
 
     await AlarmStorage.saveAlarm(alarmSettings);

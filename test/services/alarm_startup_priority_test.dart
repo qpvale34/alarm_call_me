@@ -27,6 +27,40 @@ void main() {
     expect(await Alarm.getAlarm(43), isNull);
   });
 
+  test('startup never cancels calls still entering foreground', () async {
+    SharedPreferences.setMockInitialValues({});
+    await AlarmStorage.init();
+    addTearDown(AlarmStorage.dispose);
+    final note = NoteModel(
+        id: 'due',
+        title: 'Due',
+        contactId: 'a',
+        contactName: 'Caller',
+        alarmId: 71,
+        alarmTime: DateTime.now().subtract(const Duration(seconds: 1)));
+    final due = NoteAlarmService.buildAlarmSettings(note, note.alarmTime);
+    await AlarmStorage.saveAlarm(due);
+    await AlarmStorage.saveAlarm(due.copyWith(id: 72));
+    final messenger =
+        TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
+    const prefix = 'dev.flutter.pigeon.alarm.AlarmApi';
+    const codec = StandardMessageCodec();
+    var probes = 0;
+    var stops = 0;
+    messenger.setMockDecodedMessageHandler(
+      const BasicMessageChannel<Object?>('$prefix.isRinging', codec),
+      (message) async => [(message as List).single == 71 && ++probes > 1],
+    );
+    messenger.setMockMessageHandler('$prefix.stopAlarm', (_) async {
+      stops++;
+      return codec.encodeMessage([null]);
+    });
+    await Alarm.checkAlarm();
+    expect(stops, 0);
+    expect(Alarm.ringing.value.containsId(71), isTrue);
+    expect(await Alarm.getAlarm(72), isNotNull);
+  });
+
   test('Android restores a live call before rearming saved future alarms',
       () async {
     SharedPreferences.setMockInitialValues({});
