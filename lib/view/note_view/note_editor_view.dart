@@ -15,6 +15,7 @@ import 'package:clock_analog/model/note_model.dart';
 import 'package:clock_analog/model/template_contact.dart';
 import 'package:clock_analog/utils/repeat_utils.dart';
 import 'package:clock_analog/services/quick_note_preferences.dart';
+import 'package:clock_analog/view/note_view/alarm_conflict_notice.dart';
 import 'package:clock_analog/view/note_view/note_editor_time_presets.dart';
 import 'package:clock_analog/view/note_view/note_reader_voice_picker.dart';
 import 'package:clock_analog/services/audio_record_service.dart';
@@ -2279,6 +2280,19 @@ class _NoteEditorViewState extends State<NoteEditorView> {
               _buildInteractiveContentEditor(),
               const SizedBox(height: 12),
               _buildEditorTools(),
+              if (_deliveryMode == NoteDeliveryMode.call &&
+                  (widget.existingNote == null ||
+                      shouldEnableEditedNote(widget.existingNote!,
+                          alarmTime: _alarmTime,
+                          repeatDays: _repeatDays,
+                          monthlyDay:
+                              _repeatType == 'monthly' ? _monthlyDay : null)))
+                AlarmConflictNotice(
+                  alarmTime: _alarmTime,
+                  noteId: widget.existingNote?.id,
+                  repeatDays: _repeatDays,
+                  monthlyDay: _repeatType == 'monthly' ? _monthlyDay : null,
+                ),
               if (_addingLink || _links.isNotEmpty) _buildLinksSection(),
               if (_imagePaths.isNotEmpty || _videoPaths.isNotEmpty)
                 _buildMediaAttachments(),

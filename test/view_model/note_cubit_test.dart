@@ -450,6 +450,7 @@ void main() {
 
       coordinator.shouldFailSchedule = false;
       await cubit.retryAlarmSync(failed.id);
+      expect(coordinator.canceledIds, isEmpty);
       expect(cubit.notes.single.alarmSyncState, AlarmSyncState.ready);
     });
 

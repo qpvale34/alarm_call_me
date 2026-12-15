@@ -5,6 +5,7 @@ import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import android.os.Build
+import com.gdelataillade.alarm.api.AlarmApiImpl
 import com.gdelataillade.alarm.models.AlarmSettings
 import com.gdelataillade.alarm.services.AlarmStorage
 import com.gdelataillade.alarm.services.ReminderNotification
@@ -33,6 +34,15 @@ class AlarmReceiver : BroadcastReceiver() {
             Log.d("AlarmReceiver", "Received stop alarm command from notification")
             AlarmService.instance?.handleStopAlarmCommand(id)
             return
+        }
+
+        val owner = intent.getStringExtra("androidNoteId")
+        if (!owner.isNullOrBlank()) {
+            val pending = goAsync()
+            AlarmApiImpl(context.applicationContext).advanceWindow(owner, intent.getIntExtra("id", 0)) { result ->
+                result.onFailure { Log.e("AlarmReceiver", "Could not advance reminder schedule", it) }
+                pending?.finish()
+            }
         }
 
         if (intent.getBooleanExtra("notificationOnly", false)) {

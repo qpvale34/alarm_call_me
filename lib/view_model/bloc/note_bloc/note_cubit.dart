@@ -786,14 +786,14 @@ class NoteCubit extends Cubit<NoteState> {
     await _dbHelper.updateAlarmState(pending);
     _publishNote(pending);
     try {
-      await _alarmCoordinator.cancelNote(pending);
       if (pending.isEnabled) {
-        final operation = await _setAlarm(pending, replaceExisting: false);
+        final operation = await _setAlarm(pending);
         if (pending.hasPendingSnooze) {
           await _alarmCoordinator.restoreSnooze(pending);
         }
         await _completeOrTrackAlarmSync(pending, operation);
       } else {
+        await _alarmCoordinator.cancelNote(pending);
         await _markAlarmReady(pending);
       }
     } catch (error) {

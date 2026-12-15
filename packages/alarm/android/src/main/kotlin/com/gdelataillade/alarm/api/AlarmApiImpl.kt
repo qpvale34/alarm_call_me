@@ -22,6 +22,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.serialization.encodeToString
@@ -36,6 +37,10 @@ class AlarmApiImpl(
         // The activity and headless Flutter engines share the same native alarms.
         private val operations = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
         private val operationLock = Mutex()
+        // DataStore retains the full schedule. AlarmManager only needs the next
+        // few occurrences per note, including any earlier snooze.
+        private const val WINDOW_SIZE = 3
+        private var legacyTrimmed = false
         private val alarmIds = mutableSetOf<Int>()
         private val immediateAlarms = mutableMapOf<Int, Runnable>()
         private val mainHandler = Handler(Looper.getMainLooper())
@@ -54,29 +59,32 @@ class AlarmApiImpl(
         runOperation(callback) { stopAlarm(alarmId.toInt()) }
     }
 
-    private suspend fun stopAlarm(id: Int) {
+    private fun cancelRegistration(id: Int) {
+        val pending = PendingIntent.getBroadcast(
+            context, id, Intent(context, AlarmReceiver::class.java),
+            PendingIntent.FLAG_NO_CREATE or PendingIntent.FLAG_IMMUTABLE
+        )
+        if (pending != null) {
+            (context.getSystemService(Context.ALARM_SERVICE) as AlarmManager).cancel(pending)
+            pending.cancel()
+        }
+        alarmIds.remove(id)
+    }
+
+    private suspend fun stopAlarm(id: Int, refill: Boolean = true) {
         immediateAlarms.remove(id)?.let { mainHandler.removeCallbacks(it) }
         val ringingService = AlarmService.instance
             ?.takeIf { AlarmService.ringingAlarmIds.contains(id) }
         ringingService?.stopAlarmForApi(id)
 
-        // Intent to cancel the future alarm if it's set
-        val alarmIntent = Intent(context, AlarmReceiver::class.java)
-        val pendingIntent = PendingIntent.getBroadcast(
-            context,
-            id,
-            alarmIntent,
-            PendingIntent.FLAG_NO_CREATE or PendingIntent.FLAG_IMMUTABLE
-        )
-
-        // Cancel the future alarm using AlarmManager
-        if (pendingIntent != null) {
-            val alarmManager = context.getSystemService(Context.ALARM_SERVICE) as AlarmManager
-            alarmManager.cancel(pendingIntent)
+        val saved = if (refill) alarmStorage.getSavedAlarms() else emptyList()
+        val owner = saved.firstOrNull { it.id == id }?.notificationSettings?.androidNoteId
+        cancelRegistration(id)
+        val warningRequired = alarmStorage.removeScheduledAlarm(id)
+        updateWarningNotificationState(warningRequired)
+        if (!owner.isNullOrBlank()) {
+            reconcileWindow(saved, owner, warningRequired, excludeId = id)
         }
-
-        alarmIds.remove(id)
-        updateWarningNotificationState(alarmStorage.removeScheduledAlarm(id))
 
         val callbackApi = if (ringingService == null) triggerApi else AlarmPlugin.alarmTriggerApi
         callbackApi?.alarmStopped(id.toLong()) {
@@ -94,7 +102,7 @@ class AlarmApiImpl(
     override fun stopAll(callback: (Result<Unit>) -> Unit) {
         runOperation(callback) {
             val storedIds = alarmStorage.getSavedAlarms().map { it.id }
-            for (id in storedIds + (alarmIds - storedIds.toSet())) stopAlarm(id)
+            for (id in storedIds + (alarmIds - storedIds.toSet())) stopAlarm(id, refill = false)
         }
     }
 
@@ -123,19 +131,76 @@ class AlarmApiImpl(
         turnOffWarningNotificationOnKill(context)
     }
 
+    private fun futureForNote(
+        alarms: List<AlarmSettings>, noteId: String, now: Long, excludeId: Int? = null,
+    ) = alarms.filter {
+        it.notificationSettings.androidNoteId == noteId && it.dateTime.time > now &&
+            it.id != excludeId && it.id !in AlarmService.ringingAlarmIds
+    }.sortedWith(compareBy<AlarmSettings> { it.dateTime.time }.thenBy { it.id })
+
+    // Upgrade older installations that booked the full 30-day horizon. Free
+    // excess slots before attempting a new registration, even for a new note.
+    private suspend fun trimLegacyRegistrations(saved: List<AlarmSettings>) {
+        if (legacyTrimmed) return
+        val now = System.currentTimeMillis()
+        val overflow = saved.groupBy { it.notificationSettings.androidNoteId }
+            .flatMap { (owner, alarms) ->
+                if (owner.isNullOrBlank()) emptyList()
+                else futureForNote(alarms, owner, now).drop(WINDOW_SIZE)
+            }
+        withContext(Dispatchers.IO) {
+            for (alarm in overflow) cancelRegistration(alarm.id)
+        }
+        legacyTrimmed = true
+    }
+
+    private fun reconcileWindow(
+        saved: List<AlarmSettings>, owner: String, warningRequired: Boolean,
+        forceId: Int? = null, excludeId: Int? = null,
+        now: Long = System.currentTimeMillis(),
+    ) {
+        val future = futureForNote(saved, owner, now, excludeId)
+        for (later in future.drop(WINDOW_SIZE)) {
+            if (later.id in alarmIds) cancelRegistration(later.id)
+        }
+        for (alarm in future.take(WINDOW_SIZE)) {
+            if (alarm.id == forceId || alarm.id !in alarmIds) {
+                register(alarm, warningRequired)
+            }
+        }
+    }
+
+    // Called by the receiver even when Flutter is not running. Never delete
+    // persisted future occurrences or issue a synthetic alarmStopped callback.
+    internal fun advanceWindow(noteId: String, firedId: Int, callback: (Result<Unit>) -> Unit) {
+        runOperation(callback) {
+            val saved = alarmStorage.getSavedAlarms()
+            alarmIds.remove(firedId)
+            reconcileWindow(saved, noteId, saved.any { it.requiresKillWarning }, excludeId = firedId)
+        }
+    }
+
     internal fun restoreAlarms(callback: (Result<Unit>) -> Unit) {
         runOperation(callback) {
             val alarms = alarmStorage.getSavedAlarms()
+            trimLegacyRegistrations(alarms)
             val warningRequired = alarms.any { it.requiresKillWarning }
-            Log.i(TAG, "Rescheduling ${alarms.size} alarms")
-            for (alarm in alarms) {
+            val now = System.currentTimeMillis()
+            val counts = mutableMapOf<String, Int>()
+            alarmIds.clear()
+            for (alarm in alarms.sortedBy { it.dateTime.time }) {
                 try {
                     if (alarm.id in AlarmService.ringingAlarmIds) continue
-                    if (alarm.dateTime.time < System.currentTimeMillis() - 120_000L) {
+                    if (alarm.dateTime.time < now - 120_000L) {
                         alarmStorage.removeScheduledAlarm(alarm.id)
                         continue
                     }
-                    setAlarm(alarm, restoredWarning = warningRequired)
+                    val owner = alarm.notificationSettings.androidNoteId
+                    if (!owner.isNullOrBlank() && alarm.dateTime.time > now) {
+                        if (counts.getOrDefault(owner, 0) >= WINDOW_SIZE) continue
+                        counts[owner] = counts.getOrDefault(owner, 0) + 1
+                    }
+                    register(alarm, warningRequired)
                 } catch (e: Exception) {
                     Log.e(TAG, "Unable to restore alarm ${alarm.id}", e)
                 }
@@ -143,18 +208,27 @@ class AlarmApiImpl(
         }
     }
 
-    private suspend fun setAlarm(alarm: AlarmSettings, restoredWarning: Boolean? = null) {
-        val encoded = Json.encodeToString(alarm)
-        // A matching PendingIntent replaces the schedule atomically. Never
-        // stop a foreground call just because Flutter refreshed its cache.
+    private suspend fun setAlarm(alarm: AlarmSettings) {
+        if (alarm.id in AlarmService.ringingAlarmIds) return
+        val saved = alarmStorage.saveScheduledAlarm(alarm, Json.encodeToString(alarm))
+        trimLegacyRegistrations(saved)
+        val warningRequired = saved.any { it.requiresKillWarning }
+        val owner = alarm.notificationSettings.androidNoteId
+        val now = System.currentTimeMillis()
+        if (!owner.isNullOrBlank() && alarm.dateTime.time > now) {
+            reconcileWindow(saved, owner, warningRequired, forceId = alarm.id, now = now)
+        } else {
+            register(alarm, warningRequired, allowImmediate = true)
+        }
+    }
+
+    private fun register(alarm: AlarmSettings, warningRequired: Boolean, allowImmediate: Boolean = false) {
         if (alarm.id in AlarmService.ringingAlarmIds) return
         immediateAlarms.remove(alarm.id)?.let { mainHandler.removeCallbacks(it) }
-
-        val alarmIntent = createAlarmIntent(alarm, encoded)
-        val warningRequired = restoredWarning ?: alarmStorage.saveScheduledAlarm(alarm, encoded)
+        val alarmIntent = createAlarmIntent(alarm, Json.encodeToString(alarm))
         val delayInSeconds = (alarm.dateTime.time - System.currentTimeMillis()) / 1000
 
-        if (restoredWarning == null && delayInSeconds <= 5 && alarm.notificationSettings.androidNoteId == null &&
+        if (allowImmediate && delayInSeconds <= 5 && alarm.notificationSettings.androidNoteId == null &&
             !alarm.notificationSettings.androidNotificationOnly) {
             handleImmediateAlarm(alarm.id, alarmIntent, delayInSeconds.toInt())
         } else {
@@ -173,6 +247,7 @@ class AlarmApiImpl(
     private fun createAlarmIntent(alarm: AlarmSettings, encoded: String): Intent {
         val alarmIntent = Intent(context, AlarmReceiver::class.java)
         alarmIntent.putExtra("id", alarm.id)
+        alarmIntent.putExtra("androidNoteId", alarm.notificationSettings.androidNoteId)
         alarmIntent.putExtra("notificationOnly", alarm.notificationSettings.androidNotificationOnly)
         alarmIntent.putExtra("alarmSettings", encoded)
         return alarmIntent

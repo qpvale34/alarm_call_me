@@ -165,7 +165,7 @@ object ReminderNotification {
             showTitle = prefs["flutter.pref_notification_show_title"] as? Boolean ?: true,
             showContent = prefs["flutter.pref_notification_show_content"] as? Boolean ?: true,
             lockScreenContent = prefs["flutter.pref_notification_lock_screen_content"] as? Boolean ?: true,
-            headsUp = prefs["flutter.pref_notification_heads_up"] as? Boolean ?: false,
+            headsUp = prefs["flutter.pref_notification_heads_up"] as? Boolean ?: true,
             badge = prefs["flutter.pref_notification_badge"] as? Boolean ?: true,
         )
     }

@@ -11,6 +11,7 @@ import 'package:clock_analog/utils/repeat_utils.dart';
 import 'package:clock_analog/utils/localization_utils.dart';
 import 'package:clock_analog/utils/chrono_turkish_parser.dart';
 import 'package:clock_analog/utils/interactive_note_parser.dart';
+import 'package:clock_analog/view/note_view/alarm_conflict_notice.dart';
 import 'package:clock_analog/view/note_view/note_delivery_switch.dart';
 import 'package:clock_analog/view_model/bloc/note_bloc/note_cubit.dart';
 import 'package:easy_localization/easy_localization.dart';
@@ -142,6 +143,12 @@ class _NaturalQuickNoteViewState extends State<_NaturalQuickNoteContent> {
     super.dispose();
   }
 
+  List<int>? _repeatDaysFor(ChronoParsingResult parsed) =>
+      parsed.repeatDays ??
+      (parsed.status == ParseStatus.plain || parsed.isDaily
+          ? const <int>[RepeatUtils.dailySentinel]
+          : null);
+
   Future<void> _save() async {
     final raw = _textController.text.trim();
     if ((raw.isEmpty && _imagePaths.isEmpty) || _saving) return;
@@ -162,10 +169,7 @@ class _NaturalQuickNoteViewState extends State<_NaturalQuickNoteContent> {
     final title = titleSource.isEmpty
         ? (raw.isEmpty ? 'quickNote.imageNoteTitle'.tr() : raw)
         : ChronoTurkishParser(titleSource).parse().derivedTitle;
-    final repeatDays = parsed.repeatDays ??
-        (parsed.status == ParseStatus.plain || parsed.isDaily
-            ? const <int>[RepeatUtils.dailySentinel]
-            : null);
+    final repeatDays = _repeatDaysFor(parsed);
     final links = InteractiveNoteParser.parseInlineTokens(content)
         .where((token) => token.type == NoteInlineTokenType.url)
         .map((token) => token.launchValue!)
@@ -431,6 +435,15 @@ class _NaturalQuickNoteViewState extends State<_NaturalQuickNoteContent> {
                     onChanged: (mode) => setState(() => _delivery = mode),
                   ),
                 ),
+                if (_delivery == NoteDeliveryMode.call &&
+                    _parsed != null &&
+                    _parsed!.status != ParseStatus.review &&
+                    _effectiveAlarmTime != null)
+                  AlarmConflictNotice(
+                    alarmTime: _effectiveAlarmTime!,
+                    repeatDays: _repeatDaysFor(_parsed!),
+                    monthlyDay: _parsed!.monthlyDay,
+                  ),
                 const SizedBox(height: 12),
                 Wrap(
                   spacing: 10,

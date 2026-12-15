@@ -12,6 +12,8 @@ import com.gdelataillade.alarm.api.AlarmApiImpl
 import com.gdelataillade.alarm.generated.AlarmSettingsWire
 import com.gdelataillade.alarm.generated.NotificationSettingsWire
 import com.gdelataillade.alarm.generated.VolumeSettingsWire
+import com.gdelataillade.alarm.services.AlarmStorage
+import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -62,6 +64,43 @@ class AlarmDeliveryTest {
             SystemClock.sleep(50)
         } while (SystemClock.elapsedRealtime() < deadline)
         error("No incoming call for ${settings.id}")
+    }
+
+    private fun registration(id: Long): PendingIntent? = PendingIntent.getBroadcast(
+        context, id.toInt(), Intent(context, AlarmReceiver::class.java),
+        PendingIntent.FLAG_NO_CREATE or PendingIntent.FLAG_IMMUTABLE
+    )
+
+    @Test
+    fun longScheduleReservesNearestSlotsAndAdvancesWithoutFlutter() {
+        val owner = "window-test"
+        val start = System.currentTimeMillis() + 600_000L
+        val slots = (0L until 6L).map { index ->
+            val alarm = call(812001L + index, start + index * 86_400_000L)
+            alarm.copy(notificationSettings = alarm.notificationSettings.copy(
+                androidNoteId = owner, androidUseCallStyle = false, androidNotificationOnly = true
+            ))
+        }
+        fun registered() = slots.filter { registration(it.id) != null }.map { it.id }
+        try {
+            // Deliberately insert the nearest last, as can happen after snooze or retry.
+            for (slot in slots.reversed()) command { api.setAlarm(slot, it) }
+            assertEquals(slots.take(3).map { it.id }, registered())
+            val saved = runBlocking { AlarmStorage(context).getSavedAlarms() }
+            assertEquals(slots.size, saved.count { it.notificationSettings.androidNoteId == owner })
+            requireNotNull(registration(slots[0].id)).send()
+            val deadline = SystemClock.elapsedRealtime() + 8000L
+            while (registration(slots[3].id) == null && SystemClock.elapsedRealtime() < deadline) {
+                SystemClock.sleep(50)
+            }
+            assertTrue(registration(slots[3].id) != null)
+            command { api.stopAlarm(slots[1].id, it) }
+            assertTrue(registration(slots[4].id) != null)
+            assertTrue(registration(slots[5].id) == null)
+        } finally {
+            for (slot in slots) command { api.stopAlarm(slot.id, it) }
+            context.getSystemService(android.app.NotificationManager::class.java)?.cancel(slots.first().id.toInt())
+        }
     }
 
     @Test

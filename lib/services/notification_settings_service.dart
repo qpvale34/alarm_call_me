@@ -12,7 +12,7 @@ class NotificationPreferences {
     this.showTitle = true,
     this.showContent = true,
     this.lockScreenContent = true,
-    this.headsUp = false,
+    this.headsUp = true,
     this.badge = true,
   });
 
@@ -66,7 +66,7 @@ class NotificationPreferences {
       showTitle: read<bool>('show_title') ?? true,
       showContent: read<bool>('show_content') ?? true,
       lockScreenContent: read<bool>('lock_screen_content') ?? true,
-      headsUp: read<bool>('heads_up') ?? false,
+      headsUp: read<bool>('heads_up') ?? true,
       badge: read<bool>('badge') ?? true,
     );
   }

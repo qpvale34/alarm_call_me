@@ -13,6 +13,8 @@ import android.graphics.drawable.BitmapDrawable
 import android.media.RingtoneManager
 import android.os.Build
 import android.provider.Settings
+import android.text.Spanned
+import android.text.style.ForegroundColorSpan
 import androidx.test.platform.app.InstrumentationRegistry
 import com.gdelataillade.alarm.alarm.R as AlarmResources
 import com.gdelataillade.alarm.models.NotificationSettings
@@ -140,7 +142,19 @@ class ReminderNotificationSettingsTest {
             title = "Priest", body = "Note", androidNoteId = "note", androidUseCallStyle = true,
         )
         val call = handler.buildNotification(settings, true, open, 81)
-        assertEquals(listOf("DECLINE", "SILENCE", "ANSWER"), call.actions.map { it.title.toString() })
+        val visible = handler.buildNotification(settings, false, open, 81, suppressHeadsUp = true)
+        for (notification in listOf(call, visible)) {
+            if (Build.VERSION.SDK_INT >= 31) {
+                assertEquals(Notification.CallStyle::class.java.name, notification.extras.getString(Notification.EXTRA_TEMPLATE))
+            }
+            assertEquals(listOf("DECLINE", "SILENCE", "ANSWER"), notification.actions.map { it.title.toString() })
+            val colors = listOf(0, 2).map { index ->
+                val label = notification.actions[index].title as Spanned
+                label.getSpans(0, label.length, ForegroundColorSpan::class.java).single().foregroundColor
+            }
+            assertEquals(listOf(0xffe86961.toInt(), 0xff5abb86.toInt()), colors)
+        }
+        assertEquals(call.actions.map { it.actionIntent }, visible.actions.map { it.actionIntent })
         assertEquals(call.deleteIntent, call.actions[0].actionIntent)
         assertEquals(3, call.actions.map { it.actionIntent }.distinct().size)
         assertEquals(Notification.CATEGORY_CALL, call.category)
@@ -209,11 +223,13 @@ class ReminderNotificationSettingsTest {
     fun channelIdUsesDeliverySettingsAndReusesEquivalentConfigurations() = withPreferences { context, prefs ->
         assumeTrue(Build.VERSION.SDK_INT >= Build.VERSION_CODES.O)
         val originalId = ReminderNotification.build(context, "Title", "Body").channelId
+        val manager = requireNotNull(context.getSystemService(NotificationManager::class.java))
+        assertEquals(NotificationManager.IMPORTANCE_HIGH, requireNotNull(manager.getNotificationChannel(originalId)).importance)
         val defaults = mapOf(
             "sound_enabled" to true,
             "vibration_enabled" to true,
             "lock_screen_content" to true,
-            "heads_up" to false,
+            "heads_up" to true,
             "badge" to true,
         )
         for ((setting, default) in defaults) {
@@ -221,6 +237,9 @@ class ReminderNotificationSettingsTest {
             prefs.edit().putBoolean(key, !default).apply()
             val updatedId = ReminderNotification.build(context, "Title", "Body").channelId
             assertNotEquals(setting, originalId, updatedId)
+            if (setting == "heads_up") {
+                assertEquals(NotificationManager.IMPORTANCE_DEFAULT, requireNotNull(manager.getNotificationChannel(updatedId)).importance)
+            }
             assertEquals(updatedId, ReminderNotification.build(context, "Changed title", "Changed body").channelId)
             prefs.edit().remove(key).apply()
             assertEquals(originalId, ReminderNotification.build(context, "Title", "Body").channelId)

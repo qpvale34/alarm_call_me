@@ -14,6 +14,9 @@ import android.graphics.Paint
 import android.graphics.Rect
 import android.graphics.RectF
 import android.net.Uri
+import android.text.SpannableString
+import android.text.Spanned
+import android.text.style.ForegroundColorSpan
 import android.os.Build
 import android.util.Log
 import androidx.core.app.NotificationCompat
@@ -47,6 +50,8 @@ class NotificationHandler @JvmOverloads constructor(
         private const val TAG = "NotificationHandler"
         const val CHANNEL_ID = "alarm_plugin_channel"
         private const val AVATAR_SIZE_PX = 192
+        private val declineColor = 0xffe86961.toInt()
+        private val answerColor = 0xff5abb86.toInt()
         private const val FALLBACK_AVATAR_ASSET = "flutter_assets/assets/images/manager.webp"
     }
 
@@ -180,40 +185,52 @@ class NotificationHandler @JvmOverloads constructor(
             .setContentIntent(openIntent)
             .setDeleteIntent(declineIntent)
             .addPerson(caller)
-        // SystemUI recreates CallStyle actions in the phone language. Use our
-        // own actions when it differs, retaining the same intents and priority.
         val language = NotificationLocale.languageCode(context)
-        val nativeActions = language == systemLanguage && runCatching {
-            builder.setStyle(
-                NotificationCompat.CallStyle
-                    .forIncomingCall(caller, declineIntent, answerIntent)
-                    .setIsVideo(false)
-            )
-        }.onFailure {
-            Log.w(TAG, "Falling back from CallStyle notification", it)
-        }.isSuccess
-
+        val mixed = language != systemLanguage
         fun label(id: Int): String {
             val text = strings.getString(id)
-            // Otherwise Turkish launchers capitalize "Silence" as "SİLENCE".
-            return if (language == "en" && systemLanguage == "tr") text.uppercase(Locale.ENGLISH) else text
+            return if (language == "en" && mixed) text.uppercase(Locale.ENGLISH) else text
         }
-        if (!nativeActions) {
-            builder.setWhen(0L).setShowWhen(false)
-            builder.addAction(0, label(R.string.note_call_decline), declineIntent)
-        }
-        builder.addAction(0, label(R.string.note_call_silence),
-            alarmActionPendingIntent(alarmId, AlarmReceiver.ACTION_ALARM_SILENCE))
-        if (!nativeActions) {
-            builder.addAction(0, label(R.string.note_call_answer), answerIntent)
-        }
+        if (mixed) builder.setWhen(0L).setShowWhen(false)
+        val silenceIntent = alarmActionPendingIntent(alarmId, AlarmReceiver.ACTION_ALARM_SILENCE)
+        builder.addAction(0, label(R.string.note_call_silence), silenceIntent)
         if (fullScreen && !suppressHeadsUp) {
             builder.setFullScreenIntent(openIntent, true)
         }
         if (avatar != null) {
             builder.setLargeIcon(avatar)
         }
-        return builder.build()
+        // Keep the native incoming-call template (portrait, phone icons, ranked
+        // answer/decline actions) even when the system and app languages differ.
+        val call = try {
+            builder.setStyle(
+                NotificationCompat.CallStyle
+                    .forIncomingCall(caller, declineIntent, answerIntent)
+                    .setIsVideo(false)
+                    .setDeclineButtonColorHint(declineColor)
+                    .setAnswerButtonColorHint(answerColor)
+            ).build()
+        } catch (error: RuntimeException) {
+            Log.w(TAG, "CallStyle unavailable, using explicit call actions", error)
+            builder.setStyle(null).clearActions()
+                .addAction(0, label(R.string.note_call_decline), declineIntent)
+                .addAction(0, label(R.string.note_call_silence), silenceIntent)
+                .addAction(0, label(R.string.note_call_answer), answerIntent)
+                .build()
+        }
+        // Match by intent, never by OEM-dependent position. Preserve system
+        // action metadata and full-length color spans when localizing the title.
+        if (mixed) for (action in call.actions.orEmpty()) {
+            val (text, color) = when (action.actionIntent) {
+                declineIntent -> label(R.string.note_call_decline) to declineColor
+                answerIntent -> label(R.string.note_call_answer) to answerColor
+                else -> continue
+            }
+            action.title = SpannableString(text).apply {
+                setSpan(ForegroundColorSpan(color), 0, length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+            }
+        }
+        return call
     }
 
     private fun alarmActionPendingIntent(alarmId: Int, action: String): PendingIntent {

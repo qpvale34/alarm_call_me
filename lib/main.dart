@@ -673,12 +673,8 @@ class _MyAppState extends State<MyApp> with WidgetsBindingObserver {
           continue;
         }
 
-        await _alarmCoordinator.cancelNote(note);
         if (note.isEnabled) {
-          final operation = await _alarmCoordinator.scheduleTrackedNote(
-            note,
-            replaceExisting: false,
-          );
+          final operation = await _alarmCoordinator.scheduleTrackedNote(note);
           final deferredWork = operation.deferredWork;
           if (deferredWork != null) {
             await deferredWork();
@@ -686,6 +682,8 @@ class _MyAppState extends State<MyApp> with WidgetsBindingObserver {
           if (note.hasPendingSnooze) {
             await _alarmCoordinator.restoreSnooze(note);
           }
+        } else {
+          await _alarmCoordinator.cancelNote(note);
         }
         await _noteDbHelper.updateAlarmStateIfCurrent(
           note.copyWith(

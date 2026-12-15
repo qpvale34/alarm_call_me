@@ -625,6 +625,43 @@ class NoteAlarmService {
     await _stopAlarmsInBatches(matchingIds);
   }
 
+  // Repair is also used after a process interruption during an edit. Keep the
+  // valid slots, but retire old dates, delivery modes and abandoned snoozes.
+  static Future<void> _retireObsoleteAlarms(
+    NoteModel note,
+    DateTime now,
+    List<DateTime> occurrences,
+  ) async {
+    final expected = <int, int>{
+      for (final time in occurrences)
+        (isRollingRepeating(note)
+            ? dailyOccurrenceAlarmId(note, time)
+            : note.alarmId): time.millisecondsSinceEpoch,
+    };
+    final saved = await getAlarmsCached(forceRefresh: true);
+    final ringing = Alarm.ringing.value.alarms.map((alarm) => alarm.id).toSet();
+    final obsolete = <int>[];
+    for (final alarm in saved) {
+      if (!_alarmBelongsToNote(alarm, note) ||
+          isAlarmCurrentlyRingingOrDue(alarm, now, activeRingingIds: ringing)) {
+        continue;
+      }
+      if (isSnoozeAlarm(alarm)) {
+        if (alarm.id == note.snoozeAlarmId &&
+            note.snoozeUntil?.millisecondsSinceEpoch ==
+                alarm.dateTime.millisecondsSinceEpoch &&
+            alarm.dateTime.isAfter(now)) {
+          continue;
+        }
+      } else if (expected[alarm.id] == alarm.dateTime.millisecondsSinceEpoch &&
+          _sameDelivery(note, alarm)) {
+        continue;
+      }
+      obsolete.add(alarm.id);
+    }
+    await _stopAlarmsInBatches(obsolete);
+  }
+
   static Future<void> _pruneStaleDailyAlarms(
     NoteModel note, {
     required DateTime now,
@@ -890,11 +927,18 @@ class NoteAlarmService {
   }) async {
     final current = now ?? DateTime.now();
 
-    if (isRollingRepeating(note)) {
-      final scheduleWindow = dailyOccurrences(
+    final rolling = isRollingRepeating(note);
+    final scheduleWindow =
+        rolling ? dailyOccurrences(note, now: current) : null;
+    final next = rolling ? null : resolveScheduledTime(note, now: current);
+    if (replaceExisting) {
+      await _retireObsoleteAlarms(
         note,
-        now: current,
+        current,
+        scheduleWindow ?? [if (next != null) next],
       );
+    }
+    if (scheduleWindow != null) {
       if (scheduleWindow.isEmpty) {
         AppLogger.log(
           '⏭️ [NoteAlarmService] Skipping daily schedule for note=${note.id}',
@@ -905,9 +949,6 @@ class NoteAlarmService {
       // Install only the nearest alarm on the response path. Daily callers
       // must invoke and observe ensureDailyAlarmCoverage after this succeeds;
       // AlarmCoordinator.scheduleTrackedNote exposes that work safely.
-      if (replaceExisting) {
-        await _cancelScheduledAlarmsUnserialized(note);
-      }
       final firstOccurrence = scheduleWindow.first;
       await _registerAlarm(
         buildAlarmSettings(
@@ -924,11 +965,7 @@ class NoteAlarmService {
       return firstOccurrence;
     }
 
-    if (isWeeklyRepeating(note)) {
-      return _scheduleWeeklyAlarmUnserialized(note, now: current);
-    }
-
-    final scheduledTime = resolveScheduledTime(note, now: current);
+    final scheduledTime = next;
     if (scheduledTime == null) {
       AppLogger.log(
         '⏭️ [NoteAlarmService] Skipping schedule for alarm ID: ${note.alarmId}',

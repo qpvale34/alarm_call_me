@@ -267,6 +267,16 @@ void main() {
     expect(operation.value, DateTime(2026, 5, 24, 9));
     expect(operation.hasDeferredCompletion, isTrue);
     await expectLater(operation.deferredWork!(), throwsStateError);
+    final firstId = gateway.alarms.keys.single;
+    gateway.failAfterSuccessfulSets = null;
+    final repair = await coordinator.scheduleTrackedNote(
+      note,
+      now: DateTime(2026, 5, 24, 8),
+    );
+    await repair.deferredWork!();
+    expect(gateway.stoppedIds, isNot(contains(firstId)));
+    expect(gateway.alarms, hasLength(30));
+    expect(gateway.alarms[firstId]?.dateTime, operation.value);
   });
 
   test('tracked repeating snooze is visible before repeat reconcile failure',
