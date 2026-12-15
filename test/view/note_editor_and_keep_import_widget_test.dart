@@ -466,9 +466,10 @@ void main() {
     addTearDown(cubit.close);
     await tester.pumpWidget(_wrapWithApp(const NoteEditorView(), cubit: cubit));
     await tester.pumpAndSettle();
-    await tester.scrollUntilVisible(find.text('Resim'), 300,
+    await tester.scrollUntilVisible(
+        find.byKey(const ValueKey('editor-add-image')), 300,
         scrollable: find.byType(Scrollable).first);
-    await tester.tap(find.text('Resim').first);
+    await tester.tap(find.byKey(const ValueKey('editor-add-image')));
     await tester.pumpAndSettle();
     expect(find.text('Resim Çek'), findsOneWidget);
     expect(find.text('Galeriden Seç'), findsOneWidget);
@@ -497,7 +498,7 @@ void main() {
     final callerImage = find.byIcon(Icons.add_photo_alternate);
     expect(tester.widget<Icon>(callerImage).color, Colors.pinkAccent);
 
-    final voice = find.text('Sesli Not Ekle');
+    final voice = find.byKey(const ValueKey('editor-add-voice'));
     await tester.scrollUntilVisible(voice, 300,
         scrollable: find.byType(Scrollable).first);
     expect(find.text('Ses kaydet'), findsNothing);
@@ -516,10 +517,14 @@ void main() {
     Navigator.of(tester.element(sheet)).pop();
     await tester.pumpAndSettle();
 
-    final ringtone = find.text('Zil Sesi');
+    final ringtone = find.byKey(const ValueKey('editor-ringtone'));
     await tester.scrollUntilVisible(ringtone, 300,
         scrollable: find.byType(Scrollable).first);
-    expect(find.text('Varsayılan'), findsOneWidget);
+    expect(
+      find.descendant(
+          of: ringtone, matching: find.byTooltip(RegExp('Varsayılan'))),
+      findsOneWidget,
+    );
     await tester.tap(ringtone);
     await tester.pumpAndSettle();
     expect(

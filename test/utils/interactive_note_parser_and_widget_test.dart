@@ -233,11 +233,23 @@ void main() {
     final pin = find.byKey(const ValueKey('editor-note-pin'));
     await tester.ensureVisible(pin);
     await tester.tap(pin);
-    final delivery = find.descendant(
-        of: find.byKey(const ValueKey('editor-note-delivery')),
-        matching: find.byType(Switch));
+    final delivery = find.byKey(const ValueKey('editor-note-delivery'));
     await tester.ensureVisible(delivery);
     await tester.tap(delivery);
+    await tester.pumpAndSettle();
+    void expectPinnedNotification() {
+      expect(
+          find.descendant(
+              of: pin, matching: find.byIcon(Icons.push_pin_rounded)),
+          findsOneWidget);
+      expect(
+          find.descendant(
+              of: delivery,
+              matching: find.byIcon(Icons.notifications_outlined)),
+          findsOneWidget);
+    }
+
+    expectPinnedNotification();
     final repeat = find.byKey(const ValueKey('note-repeat-picker'));
     await tester.ensureVisible(repeat);
     await tester.tap(repeat);
@@ -258,8 +270,7 @@ void main() {
     expect(tester.state<FormFieldState<int>>(day).value, 31);
     Navigator.of(tester.element(day)).pop();
     await tester.pumpAndSettle();
-    expect(tester.widget<SwitchListTile>(pin).value, true);
-    expect(tester.widget<Switch>(delivery).value, false);
+    expectPinnedNotification();
   });
 
   group('InteractiveNoteParser', () {
