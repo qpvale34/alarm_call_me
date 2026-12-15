@@ -1352,6 +1352,13 @@ class _MyAppState extends State<MyApp> with WidgetsBindingObserver {
       return;
     }
 
+    // Android may already be ringing the next call when the previous stop
+    // reaches Flutter. Do not leave the expired answer screen underneath it.
+    if (_presentedIncomingAlarmIds.any((id) =>
+        id != alarmSettings.id && !_activeRingingAlarms.containsKey(id))) {
+      _popIncomingCallIfOpen();
+    }
+
     navigator
         .push(
           PageRouteBuilder<void>(

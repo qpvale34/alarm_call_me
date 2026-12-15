@@ -294,6 +294,30 @@ void main() {
     await tester.pumpWidget(const SizedBox.shrink());
   });
 
+  testWidgets('a replacement call removes the stale unanswered route',
+      (tester) async {
+    await openApp(tester);
+    await AlarmStorage.saveAlarm(settings);
+    nativeRingingIds.add(settings.id);
+    await sendRingingEvent();
+    await tester.pump();
+    expect(incoming, findsOneWidget);
+
+    final next = settings.copyWith(id: settings.id + 1);
+    await AlarmStorage.saveAlarm(next);
+    nativeRingingIds
+      ..clear()
+      ..add(next.id);
+    await Alarm.stop(settings.id);
+    await sendRingingEvent(next.id);
+    await tester.pump();
+    await tester.pump();
+    expect(incoming, findsOneWidget);
+    expect(
+        tester.widget<IncomingCallScreen>(incoming).alarmSettings.id, next.id);
+    await tester.pumpWidget(const SizedBox.shrink());
+  });
+
   testWidgets('resume recovers a live call with no Flutter ringing event',
       (tester) async {
     await openApp(tester);
