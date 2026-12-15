@@ -22,7 +22,10 @@ abstract class BaseAlarm {
   ///
   /// Also sets periodic timer and listens for app state changes to trigger
   /// the alarm ring callback at the right time.
-  Future<bool> setAlarm(AlarmSettings settings) async {
+  Future<bool> setAlarm(
+    AlarmSettings settings, {
+    bool preserveOnFailure = false,
+  }) async {
     final id = settings.id;
     try {
       await api
@@ -33,7 +36,9 @@ abstract class BaseAlarm {
         'Alarm with id $id scheduled successfully at ${settings.dateTime}',
       );
     } on AlarmException catch (_) {
-      await Alarm.stop(id);
+      // A failed refresh of an existing slot must not cancel the working
+      // PendingIntent, or synthesize a stop event for a live reminder.
+      if (!preserveOnFailure) await Alarm.stop(id);
       rethrow;
     }
 

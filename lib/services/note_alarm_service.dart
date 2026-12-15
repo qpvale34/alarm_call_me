@@ -849,7 +849,10 @@ class NoteAlarmService {
           return;
         }
 
-        await _scheduleNoteUnserialized(note, now: current);
+        // Normal startup only fills a missing base alarm. An independent snooze
+        // can already be armed while its persistence is still in flight.
+        await _scheduleNoteUnserialized(note,
+            now: current, replaceExisting: false);
       } catch (error, stackTrace) {
         failures[note.id] = error;
         AppLogger.error(
@@ -923,7 +926,7 @@ class NoteAlarmService {
   static Future<DateTime?> _scheduleNoteUnserialized(
     NoteModel note, {
     DateTime? now,
-    bool replaceExisting = true,
+    required bool replaceExisting,
   }) async {
     final current = now ?? DateTime.now();
 

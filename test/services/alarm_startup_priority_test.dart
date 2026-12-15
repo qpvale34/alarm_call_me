@@ -27,6 +27,74 @@ void main() {
     expect(await Alarm.getAlarm(43), isNull);
   });
 
+  test('a damaged entry cannot block a healthy alarm or its own repair',
+      () async {
+    SharedPreferences.setMockInitialValues({
+      '${AlarmStorage.prefix}99': '{',
+      '${AlarmStorage.prefix}98': true,
+      '${AlarmStorage.prefix}97': '{}',
+    });
+    await AlarmStorage.init();
+    addTearDown(AlarmStorage.dispose);
+    final note = NoteModel(
+      id: 'repair',
+      title: 'Call',
+      contactName: 'Caller',
+      contactId: 'default',
+      alarmId: 42,
+      alarmTime: DateTime.now().add(const Duration(hours: 1)),
+    );
+    final alarm = NoteAlarmService.buildAlarmSettings(note, note.alarmTime);
+    await AlarmStorage.saveAlarm(alarm);
+    expect((await Alarm.getAlarms()).map((a) => a.id), [42]);
+    expect(await Alarm.getAlarm(99), isNull);
+    expect(await AlarmStorage.getConflictingAlarmIds(alarm), [42]);
+    await AlarmStorage.saveAlarm(alarm.copyWith(id: 99));
+    expect(
+        (await AlarmStorage.getSavedAlarms(forceReload: true)).map((a) => a.id),
+        unorderedEquals([42, 99]));
+  });
+
+  test('a rejected refresh keeps the existing Android registration', () async {
+    SharedPreferences.setMockInitialValues({});
+    await AlarmStorage.init();
+    addTearDown(AlarmStorage.dispose);
+    final note = NoteModel(
+      id: 'existing',
+      title: 'Call',
+      contactName: 'Caller',
+      contactId: 'default',
+      alarmId: 86,
+      alarmTime: DateTime.now().add(const Duration(hours: 2)),
+    );
+    final alarm = NoteAlarmService.buildAlarmSettings(note, note.alarmTime);
+    await AlarmStorage.saveAlarm(alarm);
+    final messenger =
+        TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
+    const prefix = 'dev.flutter.pigeon.alarm.AlarmApi';
+    const codec = StandardMessageCodec();
+    var stops = 0;
+    messenger.setMockMessageHandler(
+        '$prefix.setAlarm',
+        (_) async =>
+            codec.encodeMessage(['channel-error', 'Unavailable', null]));
+    messenger.setMockMessageHandler('$prefix.stopAlarm', (_) async {
+      stops++;
+      return codec.encodeMessage([null]);
+    });
+    addTearDown(() {
+      messenger.setMockMessageHandler('$prefix.setAlarm', null);
+      messenger.setMockMessageHandler('$prefix.stopAlarm', null);
+    });
+    await expectLater(Alarm.set(alarmSettings: alarm), throwsException);
+    expect(stops, 0);
+    expect((await Alarm.getAlarm(alarm.id))?.dateTime, alarm.dateTime);
+    await expectLater(
+        Alarm.set(alarmSettings: alarm.copyWith(id: 87)), throwsException);
+    expect(stops, 1);
+    expect(await Alarm.getAlarm(87), isNull);
+  });
+
   test('startup never cancels calls still entering foreground', () async {
     SharedPreferences.setMockInitialValues({});
     await AlarmStorage.init();

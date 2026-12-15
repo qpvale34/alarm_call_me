@@ -134,11 +134,21 @@ class Alarm {
       await Alarm.stop(alarmSettings.id);
     }
 
-    await AlarmStorage.saveAlarm(alarmSettings);
+    final previous = await AlarmStorage.saveAlarm(alarmSettings);
+    final sameSlot = previous != null &&
+        previous.dateTime.millisecondsSinceEpoch ==
+            alarmSettings.dateTime.millisecondsSinceEpoch &&
+        previous.notificationSettings.androidNoteId ==
+            alarmSettings.notificationSettings.androidNoteId &&
+        previous.notificationSettings.androidNotificationOnly ==
+            alarmSettings.notificationSettings.androidNotificationOnly;
 
     final success = iOS
         ? await IOSAlarm().setAlarm(alarmSettings)
-        : await AndroidAlarm().setAlarm(alarmSettings);
+        : await AndroidAlarm().setAlarm(
+            alarmSettings,
+            preserveOnFailure: sameSlot,
+          );
 
     if (success) {
       _scheduled.add(_scheduled.value.add(alarmSettings));

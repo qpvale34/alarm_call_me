@@ -4,6 +4,7 @@ import 'dart:convert';
 import 'package:alarm/model/alarm_settings.dart';
 import 'package:alarm/utils/extensions.dart';
 import 'package:flutter_fgbg/flutter_fgbg.dart';
+import 'package:logging/logging.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 /// Class that handles the local storage of the alarm info.
@@ -30,6 +31,7 @@ class AlarmStorage {
   static late StreamSubscription<FGBGType> _fgbgSubscription;
 
   static bool _initialized = false;
+  static final _log = Logger('AlarmStorage');
   static final _scheduleEntries = <String, _ScheduleEntry>{};
 
   /// Initializes shared preferences instance.
@@ -61,14 +63,15 @@ class AlarmStorage {
     }
   }
 
-  /// Saves alarm info in local storage so we can restore it later
-  /// in the case app is terminated.
-  static Future<void> saveAlarm(AlarmSettings alarmSettings) async {
+  /// Persists the alarm for recovery and returns the slot it replaced.
+  static Future<AlarmSettings?> saveAlarm(AlarmSettings alarmSettings) async {
     await _waitUntilInitialized();
     final key = '$prefix${alarmSettings.id}';
+    final previous = _readAlarm(key);
     final value = json.encode(alarmSettings.toJson());
     _scheduleEntries[key] = _ScheduleEntry(value, alarmSettings);
     await _prefs.setString(key, value);
+    return previous;
   }
 
   /// Removes alarm from local storage.
@@ -121,10 +124,8 @@ class AlarmStorage {
 
     for (final key in keys) {
       if (key.startsWith(prefix)) {
-        final raw = _prefs.getString(key);
-        if (raw != null) {
-          alarms.add(_decodeAlarm(key, raw));
-        }
+        final alarm = _readAlarm(key);
+        if (alarm != null) alarms.add(alarm);
       }
     }
 
@@ -137,18 +138,16 @@ class AlarmStorage {
     await _waitUntilInitialized();
     if (settings.notificationSettings.androidNotificationOnly) {
       final key = '$prefix${settings.id}';
-      final value = _prefs.getString(key);
-      return value != null && _scheduleEntry(key, value).id == settings.id
-          ? [settings.id]
-          : [];
+      return _readAlarm(key) == null ? [] : [settings.id];
     }
 
     final conflicts = <int>[];
     for (final key in _prefs.getKeys()) {
       if (!key.startsWith(prefix)) continue;
-      final entry = _scheduleEntry(key, _prefs.getString(key)!);
+      final entry = _readAlarm(key);
+      if (entry == null) continue;
       if (entry.id == settings.id ||
-          (!entry.notificationOnly &&
+          (!entry.notificationSettings.androidNotificationOnly &&
               entry.dateTime.isSameSecond(settings.dateTime))) {
         conflicts.add(entry.id);
       }
@@ -156,34 +155,31 @@ class AlarmStorage {
     return conflicts;
   }
 
-  static _ScheduleEntry _scheduleEntry(String key, String value) {
+  // A damaged legacy record must not block lookup or repair of every other
+  // alarm. Leave it on disk until that note is scheduled again.
+  static AlarmSettings? _readAlarm(String key) {
+    final value = _prefs.get(key);
+    if (value is! String) return null;
     final cached = _scheduleEntries[key];
-    if (cached != null && cached.value == value) return cached;
-    _decodeAlarm(key, value);
-    return _scheduleEntries[key]!;
-  }
-
-  static AlarmSettings _decodeAlarm(String key, String value) {
-    final alarm =
-        AlarmSettings.fromJson(json.decode(value) as Map<String, dynamic>);
-    if (_scheduleEntries[key]?.value != value) {
+    if (cached != null && cached.value == value) return cached.settings;
+    try {
+      final alarm =
+          AlarmSettings.fromJson(json.decode(value) as Map<String, dynamic>);
+      if (key != '$prefix${alarm.id}') return null;
       _scheduleEntries[key] = _ScheduleEntry(value, alarm);
+      return alarm;
+    } on Object catch (error) {
+      _log.warning('Skipping unreadable alarm ${error.runtimeType}');
+      return null;
     }
-    return alarm;
   }
 
-  /// Reads the single settings record used by a native ring or call action.
+  /// Gets a single alarm by id.
   static Future<AlarmSettings?> getSavedAlarm(int id) async {
     await _waitUntilInitialized();
     final key = '$prefix$id';
-    var value = _prefs.getString(key);
-    if (value == null) {
-      await reload();
-      value = _prefs.getString(key);
-    }
-    if (value == null) return null;
-    final alarm = _decodeAlarm(key, value);
-    return alarm.id == id ? alarm : null;
+    if (!_prefs.containsKey(key)) await reload();
+    return _readAlarm(key);
   }
 
   /// Dispose the fgbg subscription to avoid memory leaks.
@@ -193,14 +189,7 @@ class AlarmStorage {
 }
 
 class _ScheduleEntry {
-  _ScheduleEntry(this.value, AlarmSettings settings)
-      : id = settings.id,
-        dateTime = settings.dateTime,
-        notificationOnly =
-            settings.notificationSettings.androidNotificationOnly;
-
+  const _ScheduleEntry(this.value, this.settings);
   final String value;
-  final int id;
-  final DateTime dateTime;
-  final bool notificationOnly;
+  final AlarmSettings settings;
 }
