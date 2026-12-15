@@ -4,6 +4,7 @@ import 'dart:io';
 import 'package:clock_analog/core/performance_trace.dart';
 import 'package:clock_analog/model/note_model.dart';
 import 'package:clock_analog/services/alarm_coordinator.dart';
+import 'package:clock_analog/services/alarm_minute_conflict.dart';
 import 'package:clock_analog/services/backup_cipher_service.dart';
 import 'package:clock_analog/services/backup_limits.dart';
 import 'package:clock_analog/utils/imported_alarm_time.dart';
@@ -112,6 +113,10 @@ class PortableBackupService {
 
     var added = 0;
     var updated = 0;
+    var notificationFallbacks = 0;
+    final schedules = {
+      for (final note in await _database.getAll()) note.id: note
+    };
     for (final (note, existing) in candidates) {
       final now = DateTime.now();
       final parsed = _rewritePaths(note, rewrittenPaths).copyWith(
@@ -126,8 +131,13 @@ class PortableBackupService {
           ) !=
           null;
       final shouldSchedule = parsed.isEnabled && hasFutureOccurrence;
+      final conflict = shouldSchedule &&
+          hasAlarmMinuteConflict(parsed, schedules.values, now: now);
+      if (conflict) notificationFallbacks++;
       final shouldSync = shouldSchedule || existing != null;
       final restored = parsed.copyWith(
+        deliveryMode:
+            conflict ? NoteDeliveryMode.notification : parsed.deliveryMode,
         isEnabled: shouldSchedule,
         alarmId: existing?.alarmId ?? await _newAlarmId(),
         alarmSyncState:
@@ -143,6 +153,7 @@ class PortableBackupService {
         updated++;
       }
 
+      schedules[restored.id] = restored;
       if (shouldSync) {
         try {
           if (existing != null) {
@@ -174,6 +185,7 @@ class PortableBackupService {
       }
     }
     return RestoreResult(
+      notificationFallbacks: notificationFallbacks,
       added: added,
       updated: updated,
       skipped: skipped,
@@ -243,7 +255,9 @@ class PortableBackupService {
 }
 
 class RestoreResult {
+  final int notificationFallbacks;
   const RestoreResult({
+    this.notificationFallbacks = 0,
     required this.added,
     required this.updated,
     required this.skipped,

@@ -186,6 +186,7 @@
     "ok": "OK",
     "errorUpdate": "Error updating note",
     "errorSave": "Error saving note",
+    "alarmImportConflict": "Overlapping alarms set to notifications: {count}.",
     "alarmMinuteBusy": "Another alarm is scheduled for this minute. Choose a different time.",
     "errorPick": "Could not select file:",
     "active": "Active",

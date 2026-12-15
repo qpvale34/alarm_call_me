@@ -255,10 +255,11 @@ class _IntegrationSettingsPanelState extends State<IntegrationSettingsPanel> {
           }
           _notify(
             trOrFallback('backup.restoreDone',
-                    '{added} not eklendi, {updated} güncellendi, {skipped} atlandı.')
-                .replaceAll('{added}', '${restored.added}')
-                .replaceAll('{updated}', '${restored.updated}')
-                .replaceAll('{skipped}', '${restored.skipped}'),
+                        '{added} not eklendi, {updated} güncellendi, {skipped} atlandı.')
+                    .replaceAll('{added}', '${restored.added}')
+                    .replaceAll('{updated}', '${restored.updated}')
+                    .replaceAll('{skipped}', '${restored.skipped}') +
+                _conflictNotice(restored.notificationFallbacks),
           );
         } on FormatException {
           _notify(
@@ -541,9 +542,10 @@ class _IntegrationSettingsPanelState extends State<IntegrationSettingsPanel> {
         );
         _notify(
           template
-              .replaceAll('{added}', '${result.added}')
-              .replaceAll('{updated}', '${result.updated}')
-              .replaceAll('{media}', '${result.attachedMedia}'),
+                  .replaceAll('{added}', '${result.added}')
+                  .replaceAll('{updated}', '${result.updated}')
+                  .replaceAll('{media}', '${result.attachedMedia}') +
+              _conflictNotice(result.notificationFallbacks),
         );
       } else {
         final template = trOrFallback(
@@ -552,9 +554,10 @@ class _IntegrationSettingsPanelState extends State<IntegrationSettingsPanel> {
         );
         _notify(
           template
-              .replaceAll('{added}', '${result.added}')
-              .replaceAll('{updated}', '${result.updated}')
-              .replaceAll('{skipped}', '${result.skipped}'),
+                  .replaceAll('{added}', '${result.added}')
+                  .replaceAll('{updated}', '${result.updated}')
+                  .replaceAll('{skipped}', '${result.skipped}') +
+              _conflictNotice(result.notificationFallbacks),
         );
       }
     } on KeepImportTooLargeException catch (error) {
@@ -696,6 +699,10 @@ class _IntegrationSettingsPanelState extends State<IntegrationSettingsPanel> {
       ),
     );
   }
+
+  String _conflictNotice(int count) => count == 0
+      ? ''
+      : ' ${trOrFallback('note.alarmImportConflict', 'Çakışan {count} alarm bildirim olarak ayarlandı.').replaceAll('{count}', '$count')}';
 
   @override
   Widget build(BuildContext context) {

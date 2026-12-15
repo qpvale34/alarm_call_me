@@ -54,8 +54,9 @@ bool hasAlarmMinuteConflict(NoteModel candidate, Iterable<NoteModel> others,
     final reserved = other.snoozeUntil;
     if (!snoozeOnly &&
         (_overlap(candidate, other, now) ||
-            (reserved != null && _occursAt(candidate, reserved, now))))
+            (reserved != null && _occursAt(candidate, reserved, now)))) {
       return true;
+    }
     if (snooze != null &&
         snooze.isAfter(now) &&
         (_occursAt(other, snooze, now) ||

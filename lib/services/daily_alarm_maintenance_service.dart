@@ -99,7 +99,9 @@ class DailyAlarmMaintenanceService {
           if (existingAlarm != null &&
               (NoteAlarmService.isAlarmCurrentlyRingingOrDue(
                       existingAlarm, now) ||
-                  await Alarm.isRinging(existingAlarm.id))) continue;
+                  await Alarm.isRinging(existingAlarm.id))) {
+            continue;
+          }
           final isScheduledAhead =
               existingAlarm != null && existingAlarm.dateTime.isAfter(now);
           if (!isScheduledAhead) {

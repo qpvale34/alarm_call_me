@@ -186,6 +186,7 @@
     "ok": "Tamam",
     "errorUpdate": "Not güncellenirken hata oluştu.",
     "errorSave": "Not kaydedilirken hata oluştu.",
+    "alarmImportConflict": "Çakışan {count} alarm bildirim olarak ayarlandı.",
     "alarmMinuteBusy": "Bu dakikada başka bir alarm var. Farklı bir saat veya dakika seçin.",
     "errorPick": "Dosya seçilemedi:",
     "active": "Aktif",

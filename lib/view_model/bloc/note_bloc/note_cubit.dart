@@ -316,7 +316,9 @@ class NoteCubit extends Cubit<NoteState> {
         await PerformanceTrace.measure(
             'db_write_note', () => _dbHelper.insert(note));
         return true;
-      })) return null;
+      })) {
+        return null;
+      }
 
       try {
         final operation = await _setAlarm(note, replaceExisting: false);
@@ -416,7 +418,9 @@ class NoteCubit extends Cubit<NoteState> {
             'db_write_note', () => _dbHelper.update(pendingNote));
         if (updated == 0) throw StateError('Güncellenecek not bulunamadı.');
         return true;
-      })) return false;
+      })) {
+        return false;
+      }
       if (persisted != null) {
         span.end();
         persisted.complete(true);
@@ -646,7 +650,9 @@ class NoteCubit extends Cubit<NoteState> {
             _deletedIds.remove(id);
             _trashedIds.remove(id);
             return true;
-          })) return false;
+          })) {
+            return false;
+          }
           if (enabled) {
             try {
               restored = await _completeOrTrackAlarmSync(
@@ -697,7 +703,9 @@ class NoteCubit extends Cubit<NoteState> {
       if (!await _writeSchedule(pendingNote, () async {
         await _dbHelper.update(pendingNote);
         return true;
-      })) return;
+      })) {
+        return;
+      }
 
       try {
         await _alarmCoordinator.cancelNote(note);
@@ -801,7 +809,9 @@ class NoteCubit extends Cubit<NoteState> {
     if (!await _writeSchedule(pending, () async {
       await _dbHelper.updateAlarmState(pending);
       return true;
-    }, snoozeOnly: true)) return null;
+    }, snoozeOnly: true)) {
+      return null;
+    }
     try {
       final operation = await _alarmCoordinator.snoozeTracked(
         pending,

@@ -257,6 +257,10 @@ void main() {
 
     expect(result.added, 4);
     expect(result.updated, 1);
+    expect(result.notificationFallbacks, 1);
+    expect(database.notes['future']!.deliveryMode, NoteDeliveryMode.call);
+    expect(database.notes['repeating']!.deliveryMode,
+        NoteDeliveryMode.notification);
     expect(alarms.operations, [
       'cancel elapsed',
       'schedule future',

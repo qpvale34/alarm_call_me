@@ -80,6 +80,22 @@ void main() {
   });
 
   group('KeepImportService ZIP & JSON import', () {
+    test('a shared reminder minute preserves both notes and one call',
+        () async {
+      final time =
+          DateTime.now().add(const Duration(days: 1)).toIso8601String();
+      final alarms = _RecordingAlarmCoordinator();
+      service = KeepImportService(database: db, alarmCoordinator: alarms);
+      final result = await service.importJsonBytes(utf8.encode(jsonEncode([
+        for (final name in ['A', 'B'])
+          {'title': name, 'textContent': name, 'reminderTime': time},
+      ])));
+      expect(result.added, 2);
+      expect(result.notificationFallbacks, 1);
+      expect(alarms.scheduled.map((n) => n.deliveryMode),
+          [NoteDeliveryMode.call, NoteDeliveryMode.notification]);
+    });
+
     test('only explicit future reminders are scheduled', () async {
       final now = DateTime.now();
       final yesterday = now.subtract(const Duration(days: 1));
