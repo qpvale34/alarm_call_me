@@ -196,7 +196,7 @@ void main() {
       expect(dbHelper.getById((cubit.notes.single).id), completion(isNotNull));
     });
 
-    test('concurrent calls reserve the whole minute before writing', () async {
+    test('concurrent calls keep first call and downgrade collision', () async {
       final time =
           DateTime.now().add(const Duration(days: 1)).copyWith(second: 0);
       Future<NoteModel?> create(int second) => cubit.createNote(
@@ -205,13 +205,22 @@ void main() {
           contactName: 'Assistant',
           alarmTime: time.copyWith(second: second));
       final results = await Future.wait([create(1), create(59)]);
-      expect(results.whereType<NoteModel>(), hasLength(1));
-      expect(await dbHelper.getAll(), hasLength(1));
-      expect(coordinator.scheduledIds, hasLength(1));
+      expect(results.whereType<NoteModel>(), hasLength(2));
+      final saved = await dbHelper.getAll();
+      expect(saved, hasLength(2));
+      expect(saved.where((note) => note.deliveryMode == NoteDeliveryMode.call),
+          hasLength(1));
+      expect(
+          saved.where(
+              (note) => note.deliveryMode == NoteDeliveryMode.notification),
+          hasLength(1));
+      expect(results[0]!.deliveryMode, NoteDeliveryMode.call);
+      expect(results[1]!.deliveryMode, NoteDeliveryMode.notification);
+      expect(coordinator.scheduledIds, hasLength(2));
       expect(coordinator.canceledIds, isEmpty);
     });
 
-    test('a rejected edit keeps the original time and both alarms', () async {
+    test('an edit colliding with call downgrades to notification', () async {
       final time = DateTime.now().add(const Duration(days: 1));
       final first = (await cubit.createNote(
           title: 'A', contactId: 'a', contactName: 'A', alarmTime: time))!;
@@ -223,11 +232,64 @@ void main() {
       expect(
           await cubit.updateNote(second.copyWith(alarmTime: first.alarmTime),
               waitForAlarmSync: false),
-          isFalse);
-      expect(cubit.state, isA<NoteMinuteConflict>());
-      expect((await dbHelper.getById(second.id))!.alarmTime, second.alarmTime);
-      expect(coordinator.canceledIds, isEmpty);
-      expect(coordinator.scheduledIds, [first.id, second.id]);
+          isTrue);
+      final edited = (await dbHelper.getById(second.id))!;
+      expect(edited.alarmTime, first.alarmTime);
+      expect(edited.deliveryMode, NoteDeliveryMode.notification);
+      expect((await dbHelper.getById(first.id))!.deliveryMode,
+          NoteDeliveryMode.call);
+    });
+
+    for (final trash in [false, true]) {
+      test('collision on ${trash ? 'restore' : 'enable'} keeps the existing call', () async {
+        final time = DateTime.now().add(const Duration(days: 1));
+        Future<NoteModel?> create(String name) => cubit.createNote(
+          title: name, contactId: 'assistant', contactName: 'Assistant', alarmTime: time,
+        );
+        final old = (await create('Old'))!;
+        if (trash) {
+          expect(await cubit.deleteNote(old.id), isTrue);
+        } else {
+          await cubit.toggleNoteEnabled(old.id, false);
+        }
+        final first = (await create('First'))!;
+        if (trash) {
+          expect(await cubit.restoreTrashedNote(old.id), isTrue);
+        } else {
+          await cubit.toggleNoteEnabled(old.id, true);
+        }
+        expect((await dbHelper.getById(first.id))!.deliveryMode, NoteDeliveryMode.call);
+        final restored = (await dbHelper.getById(old.id))!;
+        expect(restored.isEnabled, isTrue);
+        expect(restored.deliveryMode, NoteDeliveryMode.notification);
+        expect(restored.alarmSyncState, AlarmSyncState.ready);
+        expect(await cubit.setDeliveryMode(restored, NoteDeliveryMode.call), isTrue);
+        expect((await dbHelper.getById(old.id))!.deliveryMode, NoteDeliveryMode.notification);
+      });
+    }
+
+    test('only the conflicting snooze uses notification delivery', () async {
+      final origin = DateTime.now();
+      final source = (await cubit.createNote(
+        title: 'Repeating', contactId: 'assistant', contactName: 'Assistant',
+        alarmTime: origin.add(const Duration(hours: 1)), repeatDays: const [-1],
+      ))!;
+      // Reserve both sides of a possible clock minute rollover during the test.
+      for (final minutes in [10, 11]) {
+        await cubit.createNote(title: 'Other', contactId: 'assistant', contactName: 'Assistant',
+          alarmTime: origin.add(Duration(minutes: minutes)));
+      }
+      final ringing = NoteAlarmService.buildAlarmSettings(source, origin);
+      final snooze = await cubit.snoozeAlarm(source, ringing, 10);
+      expect(snooze!.notificationSettings.androidNotificationOnly, isTrue);
+      expect(snooze.androidFullScreenIntent, isFalse);
+      final stored = NoteModel.fromMap((await dbHelper.getById(source.id))!.toMap());
+      expect(stored.snoozeAsNotification, isTrue);
+      expect(stored.deliveryMode, NoteDeliveryMode.call);
+      expect(NoteAlarmService.buildAlarmSettings(stored, stored.alarmTime)
+          .notificationSettings.androidNotificationOnly, isFalse);
+      await cubit.clearSnoozeForAlarm(source.id, snooze.id);
+      expect((await dbHelper.getById(source.id))!.snoozeAsNotification, isFalse);
     });
 
     test('togglePin reorders activeNotes with pinned notes first', () async {

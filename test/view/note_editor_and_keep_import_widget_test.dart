@@ -1,7 +1,6 @@
 import 'package:clock_analog/services/voice_customization_service.dart';
 import 'package:clock_analog/view/common_widget/neumorphic_controls.dart';
 import 'package:clock_analog/services/premium_service.dart';
-import 'package:clock_analog/view/settings_view/premium_page.dart';
 import 'package:clock_analog/view/common_widget/note_content_info_banner.dart';
 import 'dart:convert';
 import 'dart:io';
@@ -242,7 +241,11 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(link);
     await tester.pumpAndSettle();
-    expect(tester.widget<TextField>(input).focusNode!.hasFocus, isTrue);
+    expect(tester.testTextInput.isVisible, isFalse);
+    expect(tester.widget<TextField>(input).focusNode!.hasFocus, isFalse);
+    await tester.tap(input);
+    await tester.pump();
+    expect(tester.testTextInput.isVisible, isTrue);
     await tester.enterText(input, 'https://example.com/page');
     await tester.testTextInput.receiveAction(TextInputAction.done);
     await tester.pumpAndSettle();
@@ -251,10 +254,8 @@ void main() {
     expect(tester.widget<NeumorphicToolButton>(link).count, 1);
   });
 
-  testWidgets('New note focuses content on the opening frame when enabled',
+  testWidgets('New note does not focus content on the opening frame',
       (tester) async {
-    final prefs = VoiceCustomizationService()..resetForTesting();
-    await prefs.update(prefs.current.copyWith(autoFocusContentOnNewNote: true));
     final cubit = NoteCubit(
       dbHelper: _FakeNoteDb(),
       alarmCoordinator: _FakeAlarmCoordinator(),
@@ -268,7 +269,57 @@ void main() {
     final editable = tester.widget<EditableText>(
       find.descendant(of: content, matching: find.byType(EditableText)),
     );
-    expect(editable.focusNode.hasFocus, isTrue);
+    expect(editable.focusNode.hasFocus, isFalse);
+  });
+
+  testWidgets('content tap then image action and system back closes keyboard',
+      (tester) async {
+    final cubit = NoteCubit(
+      dbHelper: _FakeNoteDb(),
+      alarmCoordinator: _FakeAlarmCoordinator(),
+      widgetSyncHelper: _NoOpWidgetSync(),
+    );
+    addTearDown(cubit.close);
+    await tester.pumpWidget(_wrapWithApp(const NoteEditorView(), cubit: cubit));
+    await tester.pumpAndSettle();
+    final content = find.byKey(const Key('note_editor_content_field'));
+    await tester.tap(content);
+    await tester.pumpAndSettle();
+    expect(tester.testTextInput.isVisible, isTrue);
+    final image = find.byKey(const Key('editor-add-image'));
+    await tester.ensureVisible(image);
+    await tester.tap(image);
+    await tester.pumpAndSettle();
+    expect(tester.testTextInput.isVisible, isFalse);
+    await tester.binding.handlePopRoute();
+    await tester.pumpAndSettle();
+    expect(tester.testTextInput.isVisible, isFalse);
+  });
+
+  testWidgets('existing note does not focus content on open', (tester) async {
+    final cubit = NoteCubit(
+      dbHelper: _FakeNoteDb(),
+      alarmCoordinator: _FakeAlarmCoordinator(),
+      widgetSyncHelper: _NoOpWidgetSync(),
+    );
+    addTearDown(cubit.close);
+    final note = NoteModel(
+      id: 'edit-focus-test',
+      title: 'Test',
+      contactId: 'assistant',
+      contactName: 'Test',
+      textContent: 'Existing note',
+      alarmTime: DateTime(2099),
+      alarmId: 7,
+    );
+    await tester.pumpWidget(
+        _wrapWithApp(NoteEditorView(existingNote: note), cubit: cubit));
+    await tester.pumpAndSettle();
+    final content = find.byKey(const Key('note_editor_content_field'));
+    final editable = tester.widget<EditableText>(
+      find.descendant(of: content, matching: find.byType(EditableText)),
+    );
+    expect(editable.focusNode.hasFocus, isFalse);
   });
 
   testWidgets(
@@ -319,9 +370,6 @@ void main() {
   testWidgets('NoteEditorView save FAB is circular and aligned bottom-right', (
     tester,
   ) async {
-    final prefs = VoiceCustomizationService()..resetForTesting();
-    await prefs
-        .update(prefs.current.copyWith(autoFocusContentOnNewNote: false));
     final db = _FakeNoteDb();
     final cubit = NoteCubit(
       dbHelper: db,
@@ -435,8 +483,8 @@ void main() {
     await tester.ensureVisible(titleColor);
     await tester.tap(titleColor);
     await tester.pumpAndSettle();
-    expect(find.byType(PremiumPage), findsOneWidget);
-    Navigator.of(tester.element(find.byType(PremiumPage))).pop();
+    expect(find.byKey(const Key('premium-reward-dialog')), findsOneWidget);
+    await tester.tap(find.byKey(const Key('premium-reward-decline')));
     await tester.pumpAndSettle();
     expect(tester.widget<NeumorphicColorSwatch>(titleColor).selected, isFalse);
     final contentColor = find.byKey(const Key('editor_note_color_btn'));
@@ -444,15 +492,42 @@ void main() {
         scrollable: find.byType(Scrollable).first);
     await tester.tap(contentColor);
     await tester.pumpAndSettle();
-    expect(find.byType(PremiumPage), findsOneWidget);
+    expect(find.byKey(const Key('premium-reward-dialog')), findsOneWidget);
     expect(find.byKey(const Key('editor_color_default')), findsNothing);
-    Navigator.of(tester.element(find.byType(PremiumPage))).pop();
+    await tester.tap(find.byKey(const Key('premium-reward-decline')));
     await tester.pumpAndSettle();
     await premium.unlockWithOwnerCode(_testOwnerCode);
     await tester.tap(contentColor);
     await tester.pumpAndSettle();
-    expect(find.byType(PremiumPage), findsNothing);
+    expect(find.byKey(const Key('premium-reward-dialog')), findsNothing);
     expect(find.byKey(const Key('editor_color_default')), findsOneWidget);
+  });
+
+  testWidgets('custom caller selection requires Premium', (tester) async {
+    SharedPreferences.setMockInitialValues({});
+    final premium = PremiumService(
+      ownerCode: _testOwnerCode,
+      publishEntitlement: (_) async {},
+    );
+    await premium.initialize();
+    addTearDown(premium.dispose);
+    final cubit = NoteCubit(
+      dbHelper: _FakeNoteDb(),
+      alarmCoordinator: _FakeAlarmCoordinator(),
+      widgetSyncHelper: _NoOpWidgetSync(),
+    );
+    addTearDown(cubit.close);
+    await tester.pumpWidget(
+        _wrapWithApp(NoteEditorView(premiumService: premium), cubit: cubit));
+    await tester.pumpAndSettle();
+    final custom = find.byKey(const Key('editor-custom-caller'));
+    await tester.ensureVisible(custom);
+    await tester.tap(custom);
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('premium-reward-dialog')), findsOneWidget);
+    await tester.tap(find.byKey(const Key('premium-reward-decline')));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('premium-reward-dialog')), findsNothing);
   });
 
   testWidgets('NoteEditorView offers camera and gallery for image and video',

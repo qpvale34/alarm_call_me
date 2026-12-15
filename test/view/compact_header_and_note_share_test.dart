@@ -1,5 +1,4 @@
 import 'package:clock_analog/services/premium_service.dart';
-import 'package:clock_analog/view/settings_view/premium_page.dart';
 import 'package:flutter/services.dart';
 import 'dart:convert';
 import 'dart:io';
@@ -588,10 +587,11 @@ void main() {
       await tester.ensureVisible(find.byKey(Key(key)));
       await tester.tap(find.byKey(Key(key)));
       await tester.pumpAndSettle();
-      expect(find.byType(PremiumPage), findsOneWidget);
+      final rewardDialog = find.byKey(const Key('premium-reward-dialog'));
+      expect(rewardDialog, findsOneWidget);
       expect(calendarCalls, 0);
       expect(captured, isEmpty);
-      Navigator.of(tester.element(find.byType(PremiumPage))).pop();
+      await tester.tap(find.byKey(const Key('premium-reward-decline')));
       await tester.pumpAndSettle();
     }
     premium.allowed = true;
@@ -603,7 +603,7 @@ void main() {
     expect(captured, hasLength(1));
     await tester.tap(find.byKey(const Key('note_color_btn_gated')));
     await tester.pumpAndSettle();
-    expect(find.byType(PremiumPage), findsNothing);
+    expect(find.byKey(const Key('premium-reward-dialog')), findsNothing);
     expect(find.byKey(const Key('note_color_default_gated')), findsOneWidget);
   });
 }

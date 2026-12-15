@@ -39,6 +39,9 @@ abstract class BaseAlarm {
 
     if (!settings.notificationSettings.androidNotificationOnly) {
       PlatformTimers.setAlarm(settings);
+    } else {
+      // Replacing a call with a notification must also retire the Dart timer.
+      PlatformTimers.stopAlarm(id);
     }
 
     return true;

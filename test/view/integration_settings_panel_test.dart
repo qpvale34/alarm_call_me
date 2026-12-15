@@ -2,7 +2,6 @@ import 'package:clock_analog/services/backup_share_service.dart';
 import 'package:clock_analog/services/portable_backup_service.dart';
 import 'package:clock_analog/services/premium_service.dart';
 import 'package:clock_analog/view/settings_view/integration_settings_panel.dart';
-import 'package:clock_analog/view/settings_view/premium_page.dart';
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter_neumorphic_plus/flutter_neumorphic.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -122,9 +121,10 @@ void main() {
       'keep_import_guide_btn',
     ]) {
       await _tapAction(tester, key);
-      final premiumPage = find.byType(PremiumPage);
-      expect(premiumPage, findsOneWidget);
-      Navigator.of(tester.element(premiumPage)).pop();
+      final rewardDialog = find.byKey(const Key('premium-reward-dialog'));
+      expect(rewardDialog, findsOneWidget);
+      await tester.tap(find.byKey(const Key('premium-reward-decline')));
+      await tester.pumpAndSettle();
       await tester.pumpAndSettle();
       expect(find.byType(AlertDialog), findsNothing);
       expect(find.byType(BottomSheet), findsNothing);
@@ -160,7 +160,7 @@ void main() {
     await _tapAction(tester, 'keep_import_guide_btn');
     await _tapAction(tester, 'keep_sheet_pick_file_btn');
     expect(keepPicks, 1);
-    expect(find.byType(PremiumPage), findsNothing);
+    expect(find.byKey(const Key('premium-reward-dialog')), findsNothing);
   });
 
   testWidgets('Android restore accepts unknown MIME and validates extension',

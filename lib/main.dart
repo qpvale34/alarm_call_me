@@ -8,6 +8,7 @@ import 'package:alarm/alarm.dart';
 import 'package:alarm/service/alarm_storage.dart';
 import 'package:clock_analog/core/security/security_guard.dart';
 import 'package:clock_analog/services/alarm_coordinator.dart';
+import 'package:clock_analog/services/alarm_minute_conflict.dart';
 import 'package:clock_analog/services/app_language.dart';
 import 'package:clock_analog/services/call_occurrence_repository.dart';
 import 'package:clock_analog/services/call_notification_service.dart';
@@ -422,7 +423,12 @@ class _MyAppState extends State<MyApp> with WidgetsBindingObserver {
 
   Future<void> _openPremium() async {
     final navigator = _navigatorKey.currentState;
-    if (navigator != null) await PremiumPage.open(navigator);
+    if (navigator == null) return;
+    if (PremiumService.instance.unlocked) {
+      await PremiumPage.open(navigator);
+    } else {
+      await ensurePremiumAccess(navigator);
+    }
   }
 
   Future<void> _openNaturalNote(
@@ -611,40 +617,40 @@ class _MyAppState extends State<MyApp> with WidgetsBindingObserver {
           }
         }
       }
-      await _reconcilePersistedAlarmStates(ringingNoteIds);
+      for (final repair in existingAlarmFallbacks(enabledNotes,
+          now: now, ringingNoteIds: ringingNoteIds)) {
+        await _noteDbHelper.updateAlarmStateIfCurrent(repair.copyWith(
+          alarmSyncState: AlarmSyncState.pending,
+          alarmSyncUpdatedAt: DateTime.now(),
+          clearAlarmSyncError: true,
+        ));
+      }
 
+      // Each pending note is already fully reconciled, including its snooze.
+      // Never re-schedule a deleted note or mask a retry failure with stale data.
+      final handled = await _reconcilePersistedAlarmStates(ringingNoteIds);
+      final current = await _noteDbHelper.getEnabled();
+      final skip = {...ringingNoteIds, ...handled};
       _noteCache.clear();
-      for (final note in enabledNotes) {
-        _noteCache[note.alarmId] = note;
+      for (final note in current) {
+        if (note.alarmSyncState != AlarmSyncState.ready) skip.add(note.id);
+        if (!note.isMarkedForDelete) _noteCache[note.alarmId] = note;
       }
-
       final failures = await NoteAlarmService.syncEnabledNotesOnStartup(
-        enabledNotes,
-        now: now,
-        ringingNoteIds: ringingNoteIds,
+        current,
+        now: DateTime.now(),
+        ringingNoteIds: skip,
       );
-      for (final note in enabledNotes) {
-        if (ringingNoteIds.contains(note.id)) continue;
+      for (final note in current) {
         final failure = failures[note.id];
-        if (failure != null) {
-          await _noteDbHelper.updateAlarmState(
-            note.copyWith(
-              alarmSyncState: AlarmSyncState.error,
-              alarmSyncUpdatedAt: DateTime.now(),
-              alarmSyncError: failure.toString(),
-            ),
-          );
-        } else if (note.alarmSyncState != AlarmSyncState.ready) {
-          await _noteDbHelper.updateAlarmState(
-            note.copyWith(
-              alarmSyncState: AlarmSyncState.ready,
-              alarmSyncUpdatedAt: DateTime.now(),
-              clearAlarmSyncError: true,
-            ),
-          );
-        }
+        if (failure == null) continue;
+        await _noteDbHelper.updateAlarmStateIfCurrent(note.copyWith(
+          alarmSyncState: AlarmSyncState.error,
+          alarmSyncUpdatedAt: DateTime.now(),
+          alarmSyncError: failure.toString(),
+        ));
       }
-      await _restorePersistedSnoozes();
+      await _restorePersistedSnoozes(skip);
       _refreshNotes();
     } catch (e) {
       AppLogger.error("Error during alarm sync", e);
@@ -653,7 +659,7 @@ class _MyAppState extends State<MyApp> with WidgetsBindingObserver {
     }
   }
 
-  Future<void> _reconcilePersistedAlarmStates(
+  Future<Set<String>> _reconcilePersistedAlarmStates(
       Set<String> ringingNoteIds) async {
     final pendingNotes = await _noteDbHelper.getAwaitingAlarmSync();
     for (final note in pendingNotes) {
@@ -681,7 +687,7 @@ class _MyAppState extends State<MyApp> with WidgetsBindingObserver {
             await _alarmCoordinator.restoreSnooze(note);
           }
         }
-        await _noteDbHelper.updateAlarmState(
+        await _noteDbHelper.updateAlarmStateIfCurrent(
           note.copyWith(
             alarmSyncState: AlarmSyncState.ready,
             alarmSyncUpdatedAt: DateTime.now(),
@@ -694,7 +700,7 @@ class _MyAppState extends State<MyApp> with WidgetsBindingObserver {
           error,
           stackTrace,
         );
-        await _noteDbHelper.updateAlarmState(
+        await _noteDbHelper.updateAlarmStateIfCurrent(
           note.copyWith(
             alarmSyncState: note.alarmSyncState == AlarmSyncState.pendingDelete
                 ? AlarmSyncState.pendingDelete
@@ -705,13 +711,15 @@ class _MyAppState extends State<MyApp> with WidgetsBindingObserver {
         );
       }
     }
+    return pendingNotes.map((note) => note.id).toSet();
   }
 
-  Future<void> _restorePersistedSnoozes() async {
+  Future<void> _restorePersistedSnoozes(Set<String> skip) async {
     final snoozedNotes = await _noteDbHelper.getNotesWithSnooze();
     for (final note in snoozedNotes) {
+      if (skip.contains(note.id)) continue;
       if (!note.isEnabled || !note.hasPendingSnooze) {
-        await _noteDbHelper.updateAlarmState(
+        await _noteDbHelper.updateAlarmStateIfCurrent(
           note.copyWith(
             clearSnoozeDuration: true,
             clearSnoozeUntil: true,
@@ -728,7 +736,7 @@ class _MyAppState extends State<MyApp> with WidgetsBindingObserver {
           error,
           stackTrace,
         );
-        await _noteDbHelper.updateAlarmState(
+        await _noteDbHelper.updateAlarmStateIfCurrent(
           note.copyWith(
             alarmSyncState: AlarmSyncState.error,
             alarmSyncUpdatedAt: DateTime.now(),
@@ -1519,8 +1527,15 @@ class _MyAppState extends State<MyApp> with WidgetsBindingObserver {
                   builder: (context, isInBackground, _) {
                     return Stack(
                       children: [
-                        PrivacyGate(
-                            callActive: _privacyCallActive, child: child!),
+                        BlocListener<NoteCubit, NoteState>(
+                        listenWhen: (_, state) => state is NoteLoaded && state.notificationFallback,
+                        listener: (context, _) {
+                          ScaffoldMessenger.of(context).showSnackBar(
+                            SnackBar(content: Text('note.alarmNotificationFallback'.tr())),
+                          );
+                        },
+                        child: PrivacyGate(callActive: _privacyCallActive, child: child!),
+                      ),
                         if (isInBackground)
                           Container(
                             color: appTheme.backgroundColor,

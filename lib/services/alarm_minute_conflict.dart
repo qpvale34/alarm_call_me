@@ -44,14 +44,59 @@ bool _overlap(NoteModel a, NoteModel b, DateTime now) {
       .any(RepeatUtils.normalizeRepeatDays(b.repeatDays).contains);
 }
 
+/// Repairs pre-existing collisions once. Prefer live calls, then the oldest
+/// saved call, independent of the SQL ordering and seconds in the alarm time.
+List<NoteModel> existingAlarmFallbacks(Iterable<NoteModel> notes, {
+  required DateTime now,
+  Set<String> ringingNoteIds = const {},
+}) {
+  final calls = notes.where(_activeCall).toList()
+    ..sort((a, b) {
+      final liveA = ringingNoteIds.contains(a.id);
+      final liveB = ringingNoteIds.contains(b.id);
+      if (liveA != liveB) return liveA ? -1 : 1;
+      final created = a.createdAt.compareTo(b.createdAt);
+      return created != 0 ? created : a.id.compareTo(b.id);
+    });
+  final slots = <int, List<NoteModel>>{};
+  List<NoteModel> at(DateTime time) =>
+      slots.putIfAbsent(time.hour * 60 + time.minute, () => []);
+  final changes = <NoteModel>[];
+  for (final note in calls) {
+    final regular = at(note.alarmTime);
+    final live = ringingNoteIds.contains(note.id);
+    final snooze = note.snoozeUntil;
+    final hasSnooze = snooze != null && snooze.isAfter(now) && !note.snoozeAsNotification;
+    if (!live && regular.isNotEmpty && hasAlarmMinuteConflict(
+        hasSnooze ? note.copyWith(clearSnoozeUntil: true) : note, regular, now: now)) {
+      changes.add(note.copyWith(deliveryMode: NoteDeliveryMode.notification));
+      continue;
+    }
+    var resolved = note;
+    if (hasSnooze) {
+      final reserved = at(snooze);
+      if (!live && hasAlarmMinuteConflict(note, reserved, now: now, snoozeOnly: true)) {
+        resolved = note.copyWith(snoozeAsNotification: true);
+        changes.add(resolved);
+      } else if (!identical(reserved, regular)) {
+        reserved.add(note);
+      }
+    }
+    if (note.isRepeating || note.alarmTime.isAfter(now) || hasSnooze) {
+      regular.add(resolved);
+    }
+  }
+  return changes;
+}
+
 bool hasAlarmMinuteConflict(NoteModel candidate, Iterable<NoteModel> others,
     {required DateTime now, bool snoozeOnly = false}) {
   if (!_activeCall(candidate)) return false;
-  final snooze = candidate.snoozeUntil;
+  final snooze = candidate.snoozeAsNotification ? null : candidate.snoozeUntil;
   if (snooze != null && _occursAt(candidate, snooze, now)) return true;
   for (final other in others) {
     if (other.id == candidate.id || !_activeCall(other)) continue;
-    final reserved = other.snoozeUntil;
+    final reserved = other.snoozeAsNotification ? null : other.snoozeUntil;
     if (!snoozeOnly &&
         (_overlap(candidate, other, now) ||
             (reserved != null && _occursAt(candidate, reserved, now)))) {

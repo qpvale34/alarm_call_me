@@ -86,9 +86,7 @@ class _NoteListContentState extends State<NoteListContent> {
                     content: Text(
                   (restored
                           ? 'recovery.restored'
-                          : cubit.state is NoteMinuteConflict
-                              ? 'note.alarmMinuteBusy'
-                              : 'recovery.restoreFailed')
+                          : 'recovery.restoreFailed')
                       .tr(),
                 )));
               },
@@ -610,22 +608,13 @@ class _NoteListContentState extends State<NoteListContent> {
                                 MaterialTapTargetSize.shrinkWrap,
                             onChanged: (value) async {
                               final cubit = context.read<NoteCubit>();
-                              final saved = await cubit.setDeliveryMode(
+                              await cubit.setDeliveryMode(
                                 note,
                                 value
                                     ? NoteDeliveryMode.call
                                     : NoteDeliveryMode.notification,
                                 context,
                               );
-                              if (!saved &&
-                                  context.mounted &&
-                                  cubit.state is NoteMinuteConflict) {
-                                ScaffoldMessenger.of(context).showSnackBar(
-                                  SnackBar(
-                                      content:
-                                          Text('note.alarmMinuteBusy'.tr())),
-                                );
-                              }
                             },
                             activeThumbColor: hasCustomColor
                                 ? paletteAccent
@@ -1395,13 +1384,13 @@ class _NoteListContentState extends State<NoteListContent> {
     String? syncText;
     switch (note.alarmSyncState) {
       case AlarmSyncState.pending:
-        syncText = 'Alarm eşitleniyor…';
+        syncText = 'note.syncPending'.tr();
       case AlarmSyncState.error:
         syncText = trOrFallback('note.syncError', 'Alarm kurulamadı');
       case AlarmSyncState.pendingDelete:
         syncText = isFailure
             ? trOrFallback('note.syncPendingDelete', 'Silme tamamlanamadı')
-            : 'Siliniyor…';
+            : 'note.deleting'.tr();
       case AlarmSyncState.ready:
         syncText = null;
     }

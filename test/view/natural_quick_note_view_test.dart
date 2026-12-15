@@ -1,5 +1,4 @@
 import 'package:flutter/services.dart';
-import 'package:clock_analog/view/settings_view/premium_page.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:clock_analog/services/premium_service.dart';
 import 'package:clock_analog/services/quick_note_preferences.dart';
@@ -89,7 +88,7 @@ void main() {
             initialText: 'yarın saat 10 faturayı öde',
             initialImagePaths: const ['shared/photo.jpg']));
     await tester.pumpAndSettle();
-    expect(find.byType(PremiumPage), findsOneWidget);
+    expect(find.byKey(const Key('premium-reward-dialog')), findsOneWidget);
     expect(find.byKey(const Key('natural_quick_note_input')), findsNothing);
     expect(find.byKey(const Key('natural_quick_note_save')), findsNothing);
     nav.currentState!.pop();
@@ -123,7 +122,7 @@ void main() {
     premium.allowed = true;
     nav.currentState!.pop();
     await tester.pumpAndSettle();
-    expect(find.byType(PremiumPage), findsNothing);
+    expect(find.byKey(const Key('premium-reward-dialog')), findsNothing);
     final input = tester
         .widget<TextField>(find.byKey(const Key('natural_quick_note_input')));
     expect(input.controller!.text, raw);

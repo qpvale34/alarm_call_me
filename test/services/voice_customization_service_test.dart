@@ -53,7 +53,6 @@ void main() {
           confirmExitCall: false,
           defaultContactId: 'doctor',
           defaultRingtonePath: 'assets/audio/tune.mp3',
-          autoFocusContentOnNewNote: false,
           showInfoBannerInEditor: false,
           titleColorPalette: NoteTextColorPalette.rose,
         ),
@@ -80,7 +79,6 @@ void main() {
       expect(reloaded.confirmExitCall, isFalse);
       expect(reloaded.defaultContactId, 'doctor');
       expect(reloaded.defaultRingtonePath, 'assets/audio/tune.mp3');
-      expect(reloaded.autoFocusContentOnNewNote, isFalse);
       expect(reloaded.showInfoBannerInEditor, isFalse);
       expect(reloaded.titleColorPalette, NoteTextColorPalette.rose);
       expect(reloaded.systemTtsRate, closeTo(0.8, 0.001));

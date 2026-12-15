@@ -119,7 +119,7 @@ class DailyAlarmMaintenanceService {
           continue;
         }
         if (note.alarmSyncState != AlarmSyncState.ready) {
-          await dbHelper.updateAlarmState(
+          await dbHelper.updateAlarmStateIfCurrent(
             note.copyWith(
               alarmSyncState: AlarmSyncState.ready,
               alarmSyncUpdatedAt: DateTime.now(),
@@ -135,7 +135,7 @@ class DailyAlarmMaintenanceService {
           error,
           stackTrace,
         );
-        await dbHelper.updateAlarmState(
+        await dbHelper.updateAlarmStateIfCurrent(
           note.copyWith(
             alarmSyncState: AlarmSyncState.error,
             alarmSyncUpdatedAt: DateTime.now(),

@@ -58,6 +58,7 @@ class NoteModel {
   final String? alarmSyncError;
   final DateTime? snoozeUntil;
   final int? snoozeAlarmId;
+  final bool snoozeAsNotification;
   final String? colorPalette;
   final String? titleColorPalette;
   final String? readerVoiceName;
@@ -99,6 +100,7 @@ class NoteModel {
     this.alarmSyncError,
     this.snoozeUntil,
     this.snoozeAlarmId,
+    this.snoozeAsNotification = false,
     this.colorPalette,
     this.titleColorPalette,
     this.readerVoiceName,
@@ -226,6 +228,7 @@ class NoteModel {
       'alarmSyncError': alarmSyncError,
       'snoozeUntil': snoozeUntil?.toIso8601String(),
       'snoozeAlarmId': snoozeAlarmId,
+      'snoozeAsNotification': snoozeAsNotification ? 1 : 0,
       'colorPalette': colorPalette,
       'titleColorPalette': titleColorPalette,
       'readerVoiceName': readerVoiceName,
@@ -281,6 +284,7 @@ class NoteModel {
           ? DateTime.tryParse(map['snoozeUntil'] as String)
           : null,
       snoozeAlarmId: (map['snoozeAlarmId'] as num?)?.toInt(),
+      snoozeAsNotification: map['snoozeAsNotification'] == 1,
       colorPalette: map['colorPalette'] as String?,
       titleColorPalette: map['titleColorPalette'] as String?,
       readerVoiceName: map['readerVoiceName'] as String?,
@@ -334,6 +338,7 @@ class NoteModel {
     bool clearSnoozeUntil = false,
     int? snoozeAlarmId,
     bool clearSnoozeAlarmId = false,
+    bool? snoozeAsNotification,
     String? colorPalette,
     bool clearColorPalette = false,
     String? titleColorPalette,
@@ -383,6 +388,8 @@ class NoteModel {
       snoozeUntil: clearSnoozeUntil ? null : (snoozeUntil ?? this.snoozeUntil),
       snoozeAlarmId:
           clearSnoozeAlarmId ? null : (snoozeAlarmId ?? this.snoozeAlarmId),
+      snoozeAsNotification: !clearSnoozeUntil && !clearSnoozeAlarmId &&
+          (snoozeAsNotification ?? this.snoozeAsNotification),
       colorPalette:
           clearColorPalette ? null : (colorPalette ?? this.colorPalette),
       titleColorPalette: clearTitleColorPalette
@@ -427,6 +434,7 @@ class NoteModel {
         other.alarmSyncError == alarmSyncError &&
         other.snoozeUntil == snoozeUntil &&
         other.snoozeAlarmId == snoozeAlarmId &&
+        other.snoozeAsNotification == snoozeAsNotification &&
         other.colorPalette == colorPalette &&
         other.titleColorPalette == titleColorPalette &&
         other.readerVoiceName == readerVoiceName &&
@@ -463,6 +471,7 @@ class NoteModel {
         alarmSyncError,
         snoozeUntil,
         snoozeAlarmId,
+        snoozeAsNotification,
         colorPalette,
         titleColorPalette,
         readerVoiceName,

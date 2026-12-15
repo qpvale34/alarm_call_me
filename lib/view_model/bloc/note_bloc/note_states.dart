@@ -4,14 +4,13 @@ abstract class NoteState {}
 
 class NoteInitial extends NoteState {}
 
-class NoteMinuteConflict extends NoteState {}
-
 class NoteLoading extends NoteState {}
 
 class NoteLoaded extends NoteState {
   final List<NoteModel> notes;
   final int listVersion;
-  NoteLoaded(this.notes, {this.listVersion = 0});
+  final bool notificationFallback;
+  NoteLoaded(this.notes, {this.listVersion = 0, this.notificationFallback = false});
 }
 
 class NoteSaved extends NoteState {

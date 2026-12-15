@@ -1,15 +1,29 @@
 import 'package:clock_analog/services/premium_service.dart';
-import 'package:clock_analog/view/settings_view/premium_page.dart';
+import 'package:clock_analog/view/common_widget/premium_reward_dialog.dart';
 import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
 
 /// Waits for the upgrade route to close, then checks the actual entitlement.
+final _prompting = <NavigatorState>{};
+
 Future<bool> ensurePremiumAccess(NavigatorState navigator,
     {PremiumService? service}) async {
   final premium = service ?? PremiumService.instance;
   if (!premium.ready) await premium.initialize();
   if (!navigator.mounted) return false;
-  if (!premium.unlocked) await PremiumPage.open(navigator, service: premium);
+  if (premium.unlocked) return true;
+  final overlay = navigator.overlay;
+  if (overlay == null || !_prompting.add(navigator)) return false;
+  try {
+    FocusManager.instance.primaryFocus?.unfocus();
+    await showDialog<void>(
+      context: overlay.context,
+      useRootNavigator: false,
+      builder: (_) => PremiumRewardDialog(service: premium),
+    );
+  } finally {
+    _prompting.remove(navigator);
+  }
   return navigator.mounted && premium.unlocked;
 }
 

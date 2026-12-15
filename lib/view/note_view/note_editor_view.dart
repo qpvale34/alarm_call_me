@@ -24,6 +24,7 @@ import 'package:clock_analog/view/common_widget/attachment_source_sheet.dart';
 import 'package:clock_analog/view/common_widget/neumorphic_pickers.dart';
 import 'package:clock_analog/view/common_widget/neumorphic_controls.dart';
 import 'package:clock_analog/view/common_widget/note_content_info_banner.dart';
+import 'package:clock_analog/view/common_widget/premium_badge.dart';
 import 'package:clock_analog/view/common_widget/premium_feature_gate.dart';
 import 'package:clock_analog/view/common_widget/ringtone_picker_widget.dart';
 import 'package:clock_analog/view/note_view/widgets/caller_avatar_calibration_dialog.dart';
@@ -121,16 +122,6 @@ class _NoteEditorViewState extends State<NoteEditorView> {
     _callerNameController.text = _selectedContact?.name.tr() ?? '';
     if (widget.existingNote == null && userPrefs.defaultRingtonePath != null) {
       _ringtonePath = userPrefs.defaultRingtonePath;
-    }
-
-    // Auto-focus content field if new note and no specific action (like voice/camera)
-    if (widget.existingNote == null &&
-        widget.initialAction == null &&
-        userPrefs.autoFocusContentOnNewNote) {
-      WidgetsBinding.instance.addPostFrameCallback((_) {
-        if (!mounted) return;
-        _contentFocusNode.requestFocus();
-      });
     }
 
     if (widget.existingNote != null) {
@@ -318,7 +309,6 @@ class _NoteEditorViewState extends State<NoteEditorView> {
     setState(() => _addingLink = true);
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted || !_addingLink) return;
-      _linkFocusNode.requestFocus();
       _scrollToSection(_linksSectionKey);
     });
   }
@@ -428,6 +418,9 @@ class _NoteEditorViewState extends State<NoteEditorView> {
   }
 
   Future<void> _pickCustomContactImage() async {
+    if (!await ensurePremiumAccess(Navigator.of(context),
+            service: widget.premiumService) ||
+        !mounted) return;
     final source = await _sourceSheet(
       trOrFallback('note.selectPhotoTitle', 'Fotoğraf Seç'),
       trOrFallback('note.takePhoto', 'Resim Çek'),
@@ -496,6 +489,9 @@ class _NoteEditorViewState extends State<NoteEditorView> {
   }
 
   Future<void> _recalibrateCurrentCustomImage() async {
+    if (!await ensurePremiumAccess(Navigator.of(context),
+            service: widget.premiumService) ||
+        !mounted) return;
     final currentPath = _customImagePath;
     if (currentPath == null || !mounted) return;
     final calibratedPath = await CallerAvatarCalibrationDialog.show(
@@ -586,9 +582,7 @@ class _NoteEditorViewState extends State<NoteEditorView> {
     }
     if (mounted) {
       ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-        content: Text((context.read<NoteCubit>().state is NoteMinuteConflict
-                ? 'note.alarmMinuteBusy'
-                : _isEditing
+        content: Text((_isEditing
                     ? 'note.errorUpdate'
                     : 'note.errorSave')
             .tr()),
@@ -738,6 +732,7 @@ class _NoteEditorViewState extends State<NoteEditorView> {
           padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
           child: TextFormField(
             controller: _callerNameController,
+                onTapOutside: (_) => FocusManager.instance.primaryFocus?.unfocus(),
             minLines: 1,
             maxLines: 2,
             style: TextStyle(
@@ -810,7 +805,8 @@ class _NoteEditorViewState extends State<NoteEditorView> {
               Padding(
                 padding: const EdgeInsets.only(right: 16),
                 child: GestureDetector(
-                  onTap: _pickCustomContactImage,
+                  key: const Key('editor-custom-caller'),
+                    onTap: _pickCustomContactImage,
                   child: Neumorphic(
                     style: NeumorphicStyle(
                       depth: 4,
@@ -883,16 +879,15 @@ class _NoteEditorViewState extends State<NoteEditorView> {
                               ),
                             ),
                           const SizedBox(height: 8),
-                          Text(
-                            'contact.customLabel'.tr(),
-                            style: const TextStyle(
-                              fontSize: 13,
-                              fontWeight: FontWeight.w500,
-                            ),
-                            textAlign: TextAlign.center,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                          ),
+                          PremiumLabel(
+                      service: widget.premiumService,
+                      child: Text('contact.customLabel'.tr(),
+                        style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w500),
+                        textAlign: TextAlign.center,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                    ),
                         ],
                       ),
                     ),
@@ -1308,6 +1303,7 @@ class _NoteEditorViewState extends State<NoteEditorView> {
                   child: TextField(
                     key: _linksSectionKey,
                     focusNode: _linkFocusNode,
+                    onTapOutside: (_) => _linkFocusNode.unfocus(),
                     keyboardType: TextInputType.url,
                     textInputAction: TextInputAction.done,
                     onSubmitted: (_) => _addLink(),
@@ -1765,7 +1761,6 @@ class _NoteEditorViewState extends State<NoteEditorView> {
     setState(() {
       _textContentController.value = updated;
     });
-    _contentFocusNode.requestFocus();
   }
 
   void _insertEditorSnippet(String snippet) {
@@ -1776,7 +1771,6 @@ class _NoteEditorViewState extends State<NoteEditorView> {
     setState(() {
       _textContentController.value = updated;
     });
-    _contentFocusNode.requestFocus();
   }
 
   Future<void> _showEmojiPicker() async {
@@ -1791,7 +1785,6 @@ class _NoteEditorViewState extends State<NoteEditorView> {
       _textContentController.value =
           InteractiveNoteParser.insertSnippet(value, emoji);
     });
-    _contentFocusNode.requestFocus();
   }
 
   // A multiline EditableText owns its vertical drag. Pass only the unused
@@ -1992,6 +1985,7 @@ class _NoteEditorViewState extends State<NoteEditorView> {
                       NotificationListener<ScrollNotification>(
                         onNotification: _forwardContentScroll,
                         child: TextFormField(
+                          onTapOutside: (_) => _contentFocusNode.unfocus(),
                           scrollPhysics: const ClampingScrollPhysics(),
                           key: const Key('note_editor_content_field'),
                           controller: _textContentController,

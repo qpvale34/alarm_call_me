@@ -3,12 +3,14 @@ import 'package:clock_analog/model/note_model.dart';
 import 'package:clock_analog/services/alarm_coordinator.dart';
 import 'package:clock_analog/services/alarm_gateway.dart';
 import 'package:clock_analog/services/note_alarm_service.dart';
+import 'package:flutter/services.dart' show PlatformException;
 import 'package:flutter_test/flutter_test.dart';
 
 class _FakeAlarmGateway implements AlarmGateway {
   final Map<int, AlarmSettings> alarms = <int, AlarmSettings>{};
   final List<int> stoppedIds = <int>[];
   bool failSet = false;
+  int transientFailures = 0;
   int successfulSetCount = 0;
   int activeWrites = 0;
   int peakWrites = 0;
@@ -23,6 +25,10 @@ class _FakeAlarmGateway implements AlarmGateway {
 
   @override
   Future<void> setAlarm(AlarmSettings settings) async {
+    if (transientFailures > 0) {
+      transientFailures--;
+      throw PlatformException(code: 'channel-error');
+    }
     if (simulateAsyncWrite) {
       activeWrites++;
       if (activeWrites > peakWrites) peakWrites = activeWrites;
@@ -78,6 +84,36 @@ void main() {
     expect(await NoteAlarmService.syncEnabledNotesOnStartup(notes, now: now),
         isEmpty);
     expect(gateway.successfulSetCount, 120);
+  });
+
+  test('startup checks delivery and time, ignores snooze-only coverage', () async {
+    final now = DateTime(2027, 1, 1, 8);
+    final time = now.add(const Duration(hours: 2));
+    final call = NoteModel(id: 'repair', title: 'Reminder', alarmId: 302,
+        contactId: 'assistant', contactName: 'Assistant', alarmTime: time);
+    final notification = call.copyWith(deliveryMode: NoteDeliveryMode.notification);
+    final snooze = NoteAlarmService.buildSnoozeSettings(call, now.add(const Duration(minutes: 5)));
+    gateway.alarms[snooze.id] = snooze;
+    for (final expected in [call, notification, notification.copyWith(alarmTime: time.add(const Duration(hours: 1)))]) {
+      expect(await NoteAlarmService.syncEnabledNotesOnStartup([expected], now: now), isEmpty);
+      final scheduled = gateway.alarms[call.alarmId]!;
+      expect(scheduled.dateTime, expected.alarmTime);
+      expect(scheduled.notificationSettings.androidNotificationOnly, expected.deliveryMode == NoteDeliveryMode.notification);
+      expect(gateway.alarms[snooze.id], same(snooze));
+    }
+    expect(gateway.successfulSetCount, 3);
+  });
+
+  test('a transient platform failure retries once without duplicate alarms', () async {
+    final note = NoteModel(id: 'transient', title: 'Retry', alarmId: 303,
+        contactId: 'assistant', contactName: 'Assistant',
+        alarmTime: DateTime.now().add(const Duration(days: 1)));
+    gateway.transientFailures = 1;
+    await NoteAlarmService.scheduleNote(note);
+    expect(gateway.alarms.keys, [note.alarmId]);
+    gateway.transientFailures = 2;
+    await expectLater(NoteAlarmService.scheduleNote(note), throwsA(isA<PlatformException>()));
+    expect(gateway.successfulSetCount, 1);
   });
 
   test('snooze gets its own alarm and does not replace recurring coverage',

@@ -936,21 +936,6 @@ class _VoiceAndCustomizationPanelState extends State<VoiceAndCustomizationPanel>
             onChanged: (v) => _updatePrefs(prefs.copyWith(confirmExitCall: v)),
           ),
           SwitchListTile(
-            key: const Key('auto_focus_content_switch'),
-            contentPadding: EdgeInsets.zero,
-            dense: true,
-            title: Text(
-              trOrFallback(
-                'voiceStudio.autoFocusEditor',
-                'Yeni not açılınca klavyeyi otomatik göster',
-              ),
-              style: const TextStyle(fontSize: 13),
-            ),
-            value: prefs.autoFocusContentOnNewNote,
-            onChanged: (v) =>
-                _updatePrefs(prefs.copyWith(autoFocusContentOnNewNote: v)),
-          ),
-          SwitchListTile(
             key: const Key('show_info_banner_switch'),
             contentPadding: EdgeInsets.zero,
             dense: true,

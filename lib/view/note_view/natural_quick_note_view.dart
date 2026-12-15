@@ -190,10 +190,7 @@ class _NaturalQuickNoteViewState extends State<_NaturalQuickNoteContent> {
       Navigator.pop(context, note);
     } else {
       ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-          content: Text((context.read<NoteCubit>().state is NoteMinuteConflict
-                  ? 'note.alarmMinuteBusy'
-                  : 'quickNote.saveError')
-              .tr())));
+          content: Text('quickNote.saveError'.tr())));
     }
   }
 
