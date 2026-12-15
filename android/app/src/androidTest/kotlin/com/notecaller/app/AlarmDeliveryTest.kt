@@ -99,7 +99,8 @@ class AlarmDeliveryTest {
             assertTrue(registration(slots[5].id) == null)
         } finally {
             for (slot in slots) command { api.stopAlarm(slot.id, it) }
-            context.getSystemService(android.app.NotificationManager::class.java)?.cancel(slots.first().id.toInt())
+            context.getSystemService(android.app.NotificationManager::class.java)
+                ?.cancel("note_reminders", slots.first().id.toInt())
         }
     }
 

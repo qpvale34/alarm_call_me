@@ -224,6 +224,9 @@ class ReminderNotificationSettingsTest {
         assumeTrue(Build.VERSION.SDK_INT >= Build.VERSION_CODES.O)
         val originalId = ReminderNotification.build(context, "Title", "Body").channelId
         val manager = requireNotNull(context.getSystemService(NotificationManager::class.java))
+        // build() only constructs a notification. Posting it or opening its
+        // system settings creates the channel for the active preferences.
+        assertEquals(originalId, ReminderNotification.ensureCurrentChannel(context))
         assertEquals(NotificationManager.IMPORTANCE_HIGH, requireNotNull(manager.getNotificationChannel(originalId)).importance)
         val defaults = mapOf(
             "sound_enabled" to true,
@@ -238,6 +241,7 @@ class ReminderNotificationSettingsTest {
             val updatedId = ReminderNotification.build(context, "Title", "Body").channelId
             assertNotEquals(setting, originalId, updatedId)
             if (setting == "heads_up") {
+                assertEquals(updatedId, ReminderNotification.ensureCurrentChannel(context))
                 assertEquals(NotificationManager.IMPORTANCE_DEFAULT, requireNotNull(manager.getNotificationChannel(updatedId)).importance)
             }
             assertEquals(updatedId, ReminderNotification.build(context, "Changed title", "Changed body").channelId)
