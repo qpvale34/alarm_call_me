@@ -46,7 +46,10 @@ class _PremiumRewardDialogState extends State<PremiumRewardDialog> {
 
   Future<void> _options() async {
     await PremiumPage.open(Navigator.of(context), service: widget.service);
-    if (_current && widget.service.unlocked) Navigator.pop(context);
+    if (!mounted) return;
+    if (_current && widget.service.unlocked) {
+      Navigator.pop(context);
+    }
   }
 
   @override

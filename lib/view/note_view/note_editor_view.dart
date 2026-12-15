@@ -420,7 +420,9 @@ class _NoteEditorViewState extends State<NoteEditorView> {
   Future<void> _pickCustomContactImage() async {
     if (!await ensurePremiumAccess(Navigator.of(context),
             service: widget.premiumService) ||
-        !mounted) return;
+        !mounted) {
+      return;
+    }
     final source = await _sourceSheet(
       trOrFallback('note.selectPhotoTitle', 'Fotoğraf Seç'),
       trOrFallback('note.takePhoto', 'Resim Çek'),
@@ -491,7 +493,9 @@ class _NoteEditorViewState extends State<NoteEditorView> {
   Future<void> _recalibrateCurrentCustomImage() async {
     if (!await ensurePremiumAccess(Navigator.of(context),
             service: widget.premiumService) ||
-        !mounted) return;
+        !mounted) {
+      return;
+    }
     final currentPath = _customImagePath;
     if (currentPath == null || !mounted) return;
     final calibratedPath = await CallerAvatarCalibrationDialog.show(
