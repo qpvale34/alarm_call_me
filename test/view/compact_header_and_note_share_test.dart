@@ -684,6 +684,11 @@ void main() {
     await tester.pumpAndSettle();
     expect(tester.takeException(), isNull);
     expect(find.byType(SliverGrid), findsOneWidget);
+    final more = find.byKey(const Key('grid_note_show_more_narrow-note'));
+    final copy = find.byKey(const Key('grid_note_copy_narrow-note'));
+    expect(more.hitTestable(), findsOneWidget);
+    expect(copy.hitTestable(), findsOneWidget);
+    expect(tester.getRect(more).overlaps(tester.getRect(copy)), isFalse);
 
     await tester.tap(listFinder);
     await tester.pumpAndSettle();

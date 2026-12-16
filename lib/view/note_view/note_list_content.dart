@@ -819,54 +819,53 @@ class _NoteListContentState extends State<NoteListContent> {
                       preview,
                     if (compact)
                       Padding(
-                        padding: EdgeInsets.only(top: compact ? 6 : 10),
-                        child: Row(
+                        padding: const EdgeInsets.only(top: 6),
+                        child: Wrap(
+                          spacing: 6,
+                          crossAxisAlignment: WrapCrossAlignment.center,
                           children: [
-                            Flexible(
-                              child: InkWell(
-                                key: Key('grid_note_show_more_${note.id}'),
-                                borderRadius: BorderRadius.circular(8),
-                                onTap: () => _showGridNoteDetailsSheet(
-                                  context,
-                                  note,
-                                  resolvedPalette,
-                                  isDark,
+                            InkWell(
+                              key: Key('grid_note_show_more_${note.id}'),
+                              borderRadius: BorderRadius.circular(8),
+                              onTap: () => _showGridNoteDetailsSheet(
+                                context,
+                                note,
+                                resolvedPalette,
+                                isDark,
+                              ),
+                              child: Padding(
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 2,
+                                  vertical: 2,
                                 ),
-                                child: Padding(
-                                  padding: const EdgeInsets.symmetric(
-                                    horizontal: 2,
-                                    vertical: 2,
-                                  ),
-                                  child: Row(
-                                    mainAxisSize: MainAxisSize.min,
-                                    children: [
-                                      Icon(
-                                        Icons.expand_more_rounded,
-                                        size: 15,
-                                        color: paletteAccent,
-                                      ),
-                                      const SizedBox(width: 2),
-                                      Flexible(
-                                        child: Text(
-                                          trOrFallback(
-                                            'noteInteractive.showMore',
-                                            'Devamını gör',
-                                          ),
-                                          maxLines: 1,
-                                          overflow: TextOverflow.ellipsis,
-                                          style: TextStyle(
-                                            fontSize: 11,
-                                            fontWeight: FontWeight.w700,
-                                            color: paletteAccent,
-                                          ),
+                                child: Row(
+                                  mainAxisSize: MainAxisSize.min,
+                                  children: [
+                                    Icon(
+                                      Icons.expand_more_rounded,
+                                      size: 15,
+                                      color: paletteAccent,
+                                    ),
+                                    const SizedBox(width: 2),
+                                    Flexible(
+                                      child: Text(
+                                        trOrFallback(
+                                          'noteInteractive.showMore',
+                                          'Devamını gör',
+                                        ),
+                                        maxLines: 1,
+                                        overflow: TextOverflow.ellipsis,
+                                        style: TextStyle(
+                                          fontSize: 11,
+                                          fontWeight: FontWeight.w700,
+                                          color: paletteAccent,
                                         ),
                                       ),
-                                    ],
-                                  ),
+                                    ),
+                                  ],
                                 ),
                               ),
                             ),
-                            const SizedBox(width: 6),
                             InkWell(
                               key: Key('grid_note_copy_${note.id}'),
                               borderRadius: BorderRadius.circular(8),
@@ -886,16 +885,20 @@ class _NoteListContentState extends State<NoteListContent> {
                                           .withValues(alpha: 0.72),
                                     ),
                                     const SizedBox(width: 3),
-                                    Text(
-                                      trOrFallback(
-                                        'noteInteractive.copy',
-                                        'Kopyala',
-                                      ),
-                                      style: TextStyle(
-                                        fontSize: 11,
-                                        fontWeight: FontWeight.w600,
-                                        color: colorScheme.onSurface
-                                            .withValues(alpha: 0.72),
+                                    Flexible(
+                                      child: Text(
+                                        trOrFallback(
+                                          'noteInteractive.copy',
+                                          'Kopyala',
+                                        ),
+                                        maxLines: 1,
+                                        overflow: TextOverflow.ellipsis,
+                                        style: TextStyle(
+                                          fontSize: 11,
+                                          fontWeight: FontWeight.w600,
+                                          color: colorScheme.onSurface
+                                              .withValues(alpha: 0.72),
+                                        ),
                                       ),
                                     ),
                                   ],
