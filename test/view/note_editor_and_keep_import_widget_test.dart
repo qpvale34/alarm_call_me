@@ -167,6 +167,8 @@ void main() {
   testWidgets('editor tools fit two rows on phones and one on wide screens',
       (tester) async {
     await openLongNote(tester, width: 320);
+    expect(find.byKey(const Key('note_editor_info_toggle')), findsNothing);
+    expect(find.byType(NoteContentInfoBanner), findsNothing);
     final tools = find.descendant(
         of: find.byKey(const Key('editor-tool-layout')),
         matching: find.byType(NeumorphicToolButton));
@@ -412,19 +414,7 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.byType(NoteContentInfoBanner), findsNothing);
-    final info = find.byKey(const Key('note_editor_info_toggle'));
-    expect(info, findsOneWidget);
-    FocusManager.instance.primaryFocus?.unfocus();
-    await tester.ensureVisible(info);
-    await tester.pumpAndSettle();
-    await tester.tap(info);
-    await tester.pumpAndSettle();
-    expect(find.byType(NoteContentInfoBanner), findsOneWidget);
-    await tester.ensureVisible(info);
-    await tester.pumpAndSettle();
-    await tester.tap(info);
-    await tester.pumpAndSettle();
-    expect(find.byType(NoteContentInfoBanner), findsNothing);
+    expect(find.byKey(const Key('note_editor_info_toggle')), findsNothing);
 
     final scaffold = tester.widget<Scaffold>(find.byType(Scaffold).first);
     expect(

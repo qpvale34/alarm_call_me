@@ -1,5 +1,5 @@
 import 'package:clock_analog/utils/localization_utils.dart';
-import 'package:flutter_neumorphic_plus/flutter_neumorphic.dart';
+import 'package:flutter/material.dart';
 
 class _FeatureSpec {
   final IconData icon;
@@ -206,76 +206,6 @@ class NoteContentInfoBanner extends StatelessWidget {
           ],
         ),
       ),
-    );
-  }
-}
-
-/// Editor help stays collapsed until the user explicitly opens it.
-class CollapsibleNoteContentInfoBanner extends StatefulWidget {
-  const CollapsibleNoteContentInfoBanner({super.key});
-
-  @override
-  State<CollapsibleNoteContentInfoBanner> createState() =>
-      _CollapsibleNoteContentInfoBannerState();
-}
-
-class _CollapsibleNoteContentInfoBannerState
-    extends State<CollapsibleNoteContentInfoBanner> {
-  bool _expanded = false;
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        Semantics(
-          expanded: _expanded,
-          child: NeumorphicButton(
-            key: const Key('note_editor_info_toggle'),
-            onPressed: () => setState(() => _expanded = !_expanded),
-            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-            style: NeumorphicStyle(
-              color: theme.scaffoldBackgroundColor,
-              depth: _expanded ? -2 : 3,
-              intensity: 0.6,
-              boxShape: NeumorphicBoxShape.roundRect(BorderRadius.circular(14)),
-            ),
-            child: Row(
-              children: [
-                Icon(Icons.info_outline_rounded,
-                    color: theme.colorScheme.primary),
-                const SizedBox(width: 10),
-                Expanded(
-                  child: Text(
-                    trOrFallback(
-                        'note.infoBannerTitle', 'Notlarına ekleyebileceklerin:',
-                        context: context),
-                    style: theme.textTheme.bodyMedium
-                        ?.copyWith(fontWeight: FontWeight.w600),
-                  ),
-                ),
-                Icon(_expanded ? Icons.expand_less : Icons.expand_more,
-                    color: theme.colorScheme.onSurface),
-              ],
-            ),
-          ),
-        ),
-        AnimatedSize(
-          duration: const Duration(milliseconds: 220),
-          curve: Curves.easeOutCubic,
-          alignment: Alignment.topCenter,
-          child: _expanded
-              ? Padding(
-                  padding: const EdgeInsets.only(top: 12),
-                  child: NoteContentInfoBanner(
-                    showDismiss: true,
-                    onDismiss: () => setState(() => _expanded = false),
-                  ),
-                )
-              : const SizedBox.shrink(),
-        ),
-      ],
     );
   }
 }

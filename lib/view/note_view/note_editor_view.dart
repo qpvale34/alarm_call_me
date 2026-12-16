@@ -24,7 +24,6 @@ import 'package:clock_analog/services/voice_customization_service.dart';
 import 'package:clock_analog/view/common_widget/attachment_source_sheet.dart';
 import 'package:clock_analog/view/common_widget/neumorphic_pickers.dart';
 import 'package:clock_analog/view/common_widget/neumorphic_controls.dart';
-import 'package:clock_analog/view/common_widget/note_content_info_banner.dart';
 import 'package:clock_analog/view/common_widget/premium_badge.dart';
 import 'package:clock_analog/view/common_widget/premium_feature_gate.dart';
 import 'package:clock_analog/view/common_widget/ringtone_picker_widget.dart';
@@ -2266,15 +2265,6 @@ class _NoteEditorViewState extends State<NoteEditorView> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              // Informational banner showing what can be added
-              if (!_isEditing &&
-                  VoiceCustomizationService().current.showInfoBannerInEditor)
-                const CollapsibleNoteContentInfoBanner(),
-
-              if (!_isEditing &&
-                  VoiceCustomizationService().current.showInfoBannerInEditor)
-                const SizedBox(height: 20),
-
               _buildContactSelector(),
               const SizedBox(height: 24),
               _buildInteractiveContentEditor(),

@@ -606,4 +606,88 @@ void main() {
     expect(find.byKey(const Key('premium-reward-dialog')), findsNothing);
     expect(find.byKey(const Key('note_color_default_gated')), findsOneWidget);
   });
+
+  testWidgets(
+      'ActiveNotesView narrow phone header aligns info, list, grid controls without overflow',
+      (tester) async {
+    tester.view.physicalSize = const Size(320, 760);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.reset);
+
+    SharedPreferences.setMockInitialValues(<String, Object>{});
+    VoiceCustomizationService().resetForTesting();
+    final db = _FakeDb();
+    final now = DateTime.now();
+    db.store['narrow-note'] = NoteModel(
+      id: 'narrow-note',
+      title: 'Meeting',
+      textContent: 'Prepare slides',
+      contactId: 'manager',
+      contactName: 'Manager',
+      alarmTime: now.add(const Duration(hours: 2)),
+      alarmId: 103,
+      createdAt: now,
+      updatedAt: now,
+    );
+    final cubit = NoteCubit(
+      dbHelper: db,
+      alarmCoordinator: const AlarmCoordinator(),
+      widgetSyncHelper: _NoOpWidgetSync(),
+    );
+    addTearDown(cubit.close);
+    await cubit.loadNotes(showLoading: false);
+
+    await tester.pumpWidget(_wrapWithApp(
+      const ActiveNotesView(),
+      cubit: cubit,
+      locale: const Locale('tr'),
+    ));
+    await tester.pumpAndSettle();
+
+    expect(tester.takeException(), isNull);
+    expect(find.byIcon(Icons.phone_in_talk_rounded), findsOneWidget);
+
+    final infoFinder = find.byKey(const Key('active_notes_info_toggle_btn'));
+    final listFinder = find.byKey(const ValueKey('notes-layout-list'));
+    final gridFinder = find.byKey(const ValueKey('notes-layout-grid'));
+
+    expect(infoFinder, findsOneWidget);
+    expect(listFinder, findsOneWidget);
+    expect(gridFinder, findsOneWidget);
+
+    final listBtn = tester.widget<IconButton>(listFinder);
+    final gridBtn = tester.widget<IconButton>(gridFinder);
+    expect(listBtn.iconSize, 18);
+    expect(gridBtn.iconSize, 18);
+
+    final listSize = tester.getSize(listFinder);
+    final gridSize = tester.getSize(gridFinder);
+    expect(listSize.width, greaterThanOrEqualTo(48));
+    expect(listSize.height, greaterThanOrEqualTo(48));
+    expect(gridSize.width, greaterThanOrEqualTo(48));
+    expect(gridSize.height, greaterThanOrEqualTo(48));
+
+    final infoRect = tester.getRect(infoFinder);
+    final listRect = tester.getRect(listFinder);
+    final gridRect = tester.getRect(gridFinder);
+
+    final brand = tester.getCenter(find.byIcon(Icons.phone_in_talk_rounded));
+    expect(brand.dy, closeTo(infoRect.center.dy, 1));
+    expect((infoRect.center.dy - listRect.center.dy).abs(), lessThan(1));
+    expect((listRect.center.dy - gridRect.center.dy).abs(), lessThan(8));
+    expect(infoRect.left, lessThan(listRect.left));
+    expect(listRect.left, lessThan(gridRect.left));
+    expect(gridRect.right, greaterThan(260));
+    expect(gridRect.right, lessThanOrEqualTo(320));
+
+    await tester.tap(gridFinder);
+    await tester.pumpAndSettle();
+    expect(tester.takeException(), isNull);
+    expect(find.byType(SliverGrid), findsOneWidget);
+
+    await tester.tap(listFinder);
+    await tester.pumpAndSettle();
+    expect(tester.takeException(), isNull);
+    expect(find.byType(SliverGrid), findsNothing);
+  });
 }

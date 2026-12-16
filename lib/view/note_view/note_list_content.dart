@@ -14,6 +14,7 @@ import 'package:clock_analog/view/common_widget/neumorphic_controls.dart';
 import 'package:clock_analog/view/note_view/note_editor_view.dart';
 import 'package:clock_analog/view/note_view/widgets/deliberate_swipe_to_delete.dart';
 import 'package:clock_analog/view/note_view/widgets/note_attachment_preview.dart';
+import 'package:clock_analog/view/note_view/widgets/note_header_button.dart';
 import 'package:clock_analog/view_model/bloc/note_bloc/note_cubit.dart';
 import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/rendering.dart';
@@ -30,6 +31,9 @@ class NoteListContent extends StatefulWidget {
   final NoteShareService? shareService;
   final PremiumService? premiumService;
 
+  /// Lets a tab place the layout buttons alongside its own heading.
+  final Widget Function(Widget layoutButtons)? headerBuilder;
+
   const NoteListContent({
     super.key,
     required this.notes,
@@ -38,6 +42,7 @@ class NoteListContent extends StatefulWidget {
     required this.emptyDescription,
     this.shareService,
     this.premiumService,
+    this.headerBuilder,
   });
 
   @override
@@ -143,96 +148,46 @@ class _NoteListContentState extends State<NoteListContent> {
     return SafeArea(
       child: ValueListenableBuilder<bool>(
         valueListenable: _gridLayout,
-        builder: (context, grid, _) => Column(
-          children: [
-            Align(
-              alignment: AlignmentDirectional.centerEnd,
-              child: Padding(
-                padding: const EdgeInsetsDirectional.only(end: 12),
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    _buildLayoutToggle(
-                      context,
-                      key: const ValueKey('notes-layout-list'),
-                      tooltip: 'note.layoutList'.tr(),
-                      isSelected: !grid,
-                      selectedIcon: Icons.view_agenda,
-                      icon: Icons.view_agenda_outlined,
-                      onPressed: () => _setGridLayout(false),
-                    ),
-                    const SizedBox(width: 6),
-                    _buildLayoutToggle(
-                      context,
-                      key: const ValueKey('notes-layout-grid'),
-                      tooltip: 'note.layoutGrid'.tr(),
-                      isSelected: grid,
-                      selectedIcon: Icons.grid_view_rounded,
-                      icon: Icons.grid_view_outlined,
-                      onPressed: () => _setGridLayout(true),
-                    ),
-                  ],
-                ),
+        builder: (context, grid, _) {
+          final controls = Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              NoteHeaderButton(
+                buttonKey: const ValueKey('notes-layout-list'),
+                tooltip: 'note.layoutList'.tr(),
+                isSelected: !grid,
+                selectedIcon: Icons.view_agenda,
+                icon: Icons.view_agenda_outlined,
+                onPressed: () => _setGridLayout(false),
               ),
-            ),
-            Expanded(
-              child:
-                  notes.isEmpty ? _buildEmptyState(context) : _buildNotes(grid),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-
-  Widget _buildLayoutToggle(
-    BuildContext context, {
-    required Key key,
-    required String tooltip,
-    required bool isSelected,
-    required IconData selectedIcon,
-    required IconData icon,
-    required VoidCallback onPressed,
-  }) {
-    final bg = Theme.of(context).scaffoldBackgroundColor;
-    final isDark = Theme.of(context).brightness == Brightness.dark;
-    return DecoratedBox(
-      decoration: BoxDecoration(
-        shape: BoxShape.circle,
-        color: bg,
-        boxShadow: isSelected
-            ? null
-            : [
-                BoxShadow(
-                  color: isDark
-                      ? Colors.black.withValues(alpha: 0.36)
-                      : Colors.black.withValues(alpha: 0.12),
-                  offset: const Offset(2, 2),
-                  blurRadius: 4,
-                ),
-                BoxShadow(
-                  color: isDark
-                      ? Colors.white.withValues(alpha: 0.05)
-                      : Colors.white.withValues(alpha: 0.75),
-                  offset: const Offset(-2, -2),
-                  blurRadius: 4,
-                ),
-              ],
-        border: Border.all(
-          color: isSelected
-              ? Colors.pinkAccent.withValues(alpha: 0.45)
-              : (isDark
-                  ? Colors.white.withValues(alpha: 0.08)
-                  : Colors.black.withValues(alpha: 0.06)),
-        ),
-      ),
-      child: IconButton(
-        key: key,
-        tooltip: tooltip,
-        isSelected: isSelected,
-        selectedIcon: Icon(selectedIcon),
-        icon: Icon(icon),
-        onPressed: onPressed,
+              NoteHeaderButton(
+                buttonKey: const ValueKey('notes-layout-grid'),
+                tooltip: 'note.layoutGrid'.tr(),
+                isSelected: grid,
+                selectedIcon: Icons.grid_view_rounded,
+                icon: Icons.grid_view_outlined,
+                onPressed: () => _setGridLayout(true),
+              ),
+            ],
+          );
+          return Column(
+            children: [
+              widget.headerBuilder?.call(controls) ??
+                  Align(
+                    alignment: AlignmentDirectional.centerEnd,
+                    child: Padding(
+                      padding: const EdgeInsetsDirectional.only(end: 12),
+                      child: controls,
+                    ),
+                  ),
+              Expanded(
+                child: notes.isEmpty
+                    ? _buildEmptyState(context)
+                    : _buildNotes(grid),
+              ),
+            ],
+          );
+        },
       ),
     );
   }

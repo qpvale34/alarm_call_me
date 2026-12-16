@@ -5,6 +5,7 @@ import 'package:clock_analog/utils/localization_utils.dart';
 import 'package:clock_analog/view/common_widget/note_content_info_banner.dart';
 import 'package:clock_analog/view/common_widget/slogan_widget.dart';
 import 'package:clock_analog/view/note_view/note_list_content.dart';
+import 'package:clock_analog/view/note_view/widgets/note_header_button.dart';
 import 'package:clock_analog/view_model/bloc/note_bloc/note_cubit.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -100,11 +101,25 @@ class _ActiveNotesViewState extends State<ActiveNotesView> {
             !hasNotes && !showExpandedInfo && !_dismissedEmptyOnboarding;
         final isInfoVisible = showExpandedInfo || showEmptyOnboarding;
 
-        return SafeArea(
-          child: Column(
+        return NoteListContent(
+          notes: activeNotes,
+          isActiveTab: true,
+          emptyMessage: trOrFallback(
+            'note.activeEmptyTitle',
+            'Aktif Not Yok',
+            context: context,
+          ),
+          emptyDescription: trOrFallback(
+            'note.activeEmptySubtitle',
+            'Yeni bir not ekleyerek başlayın.',
+            context: context,
+          ),
+          headerBuilder: (layoutButtons) => Column(
+            mainAxisSize: MainAxisSize.min,
             children: [
               _buildCompactHeader(
                 context,
+                layoutButtons: layoutButtons,
                 activeCount: activeNotes.length,
                 isExpanded: isInfoVisible,
                 onToggleInfo: () => _toggleInfoBanner(
@@ -151,22 +166,6 @@ class _ActiveNotesViewState extends State<ActiveNotesView> {
                           )
                         : const SizedBox.shrink(),
               ),
-              Expanded(
-                child: NoteListContent(
-                  notes: activeNotes,
-                  isActiveTab: true,
-                  emptyMessage: trOrFallback(
-                    'note.activeEmptyTitle',
-                    'Aktif Not Yok',
-                    context: context,
-                  ),
-                  emptyDescription: trOrFallback(
-                    'note.activeEmptySubtitle',
-                    'Yeni bir not ekleyerek başlayın.',
-                    context: context,
-                  ),
-                ),
-              ),
             ],
           ),
         );
@@ -176,13 +175,11 @@ class _ActiveNotesViewState extends State<ActiveNotesView> {
 
   Widget _buildCompactHeader(
     BuildContext context, {
+    required Widget layoutButtons,
     required int activeCount,
     required bool isExpanded,
     required VoidCallback onToggleInfo,
   }) {
-    final theme = Theme.of(context);
-    final bgColor = theme.scaffoldBackgroundColor;
-    final isDark = theme.brightness == Brightness.dark;
     final countLabel = trOrFallback(
       'homeHeader.activeCount',
       '{count} aktif',
@@ -190,12 +187,12 @@ class _ActiveNotesViewState extends State<ActiveNotesView> {
     ).replaceAll('{count}', '$activeCount');
 
     return Padding(
-      padding: const EdgeInsets.fromLTRB(20, 10, 20, 4),
+      padding: const EdgeInsetsDirectional.fromSTEB(16, 6, 8, 4),
       child: Row(
         children: [
           Container(
-            width: 34,
-            height: 34,
+            width: 32,
+            height: 32,
             decoration: BoxDecoration(
               gradient: const LinearGradient(
                 colors: [Colors.pinkAccent, Colors.deepOrange],
@@ -208,29 +205,31 @@ class _ActiveNotesViewState extends State<ActiveNotesView> {
               size: 18,
             ),
           ),
-          const SizedBox(width: 10),
+          const SizedBox(width: 8),
           Expanded(
-            child: Row(
+            // Let the count sit under the title on small screens. The three
+            // buttons stay together and their touch targets never shrink.
+            child: Wrap(
+              spacing: 6,
+              runSpacing: 2,
+              crossAxisAlignment: WrapCrossAlignment.center,
               children: [
-                Flexible(
+                FittedBox(
+                  fit: BoxFit.scaleDown,
                   child: Text(
                     trOrFallback('homeHeader.brandTitle', 'Not Asistanı',
                         context: context),
                     maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
                     style: const TextStyle(
-                      fontSize: 18,
+                      fontSize: 17,
                       fontWeight: FontWeight.w700,
                       color: Colors.pinkAccent,
                     ),
                   ),
                 ),
-                const SizedBox(width: 8),
                 Container(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 8,
-                    vertical: 3,
-                  ),
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
                   decoration: BoxDecoration(
                     color: Colors.pinkAccent.withValues(alpha: 0.12),
                     borderRadius: BorderRadius.circular(999),
@@ -247,59 +246,28 @@ class _ActiveNotesViewState extends State<ActiveNotesView> {
               ],
             ),
           ),
-          Tooltip(
-            message: trOrFallback(
-              'homeHeader.infoTooltip',
-              'Bilgilendirmeyi göster / gizle',
-              context: context,
-            ),
-            child: DecoratedBox(
-              decoration: BoxDecoration(
-                shape: BoxShape.circle,
-                color: bgColor,
-                border: Border.all(
-                  color: (isDark ? Colors.white : Colors.black)
-                      .withValues(alpha: 0.08),
-                ),
-                boxShadow: [
-                  BoxShadow(
-                    color: Colors.black.withValues(alpha: isDark ? 0.35 : 0.08),
-                    offset: const Offset(2, 2),
-                    blurRadius: 4,
-                  ),
-                  BoxShadow(
-                    color: Colors.white.withValues(alpha: isDark ? 0.05 : 0.7),
-                    offset: const Offset(-2, -2),
-                    blurRadius: 4,
-                  ),
-                ],
+          const SizedBox(width: 4),
+          Semantics(
+            expanded: isExpanded,
+            child: NoteHeaderButton(
+              buttonKey: const Key('active_notes_info_toggle_btn'),
+              tooltip: trOrFallback(
+                'homeHeader.infoTooltip',
+                'Bilgilendirmeyi göster / gizle',
+                context: context,
               ),
-              child: Material(
-                type: MaterialType.transparency,
-                child: InkWell(
-                  key: const Key('active_notes_info_toggle_btn'),
-                  customBorder: const CircleBorder(),
-                  onTap: () {
-                    if (VoiceCustomizationService().current.hapticsEnabled) {
-                      HapticFeedback.selectionClick();
-                    }
-                    onToggleInfo();
-                  },
-                  child: Padding(
-                    padding: const EdgeInsets.all(8),
-                    child: Icon(
-                      isExpanded
-                          ? Icons.keyboard_arrow_up_rounded
-                          : Icons.info_outline_rounded,
-                      size: 19,
-                      color:
-                          isExpanded ? Colors.pinkAccent : Colors.grey.shade700,
-                    ),
-                  ),
-                ),
-              ),
+              isSelected: isExpanded,
+              icon: Icons.info_outline_rounded,
+              selectedIcon: Icons.keyboard_arrow_up_rounded,
+              onPressed: () {
+                if (_customization.current.hapticsEnabled) {
+                  HapticFeedback.selectionClick();
+                }
+                onToggleInfo();
+              },
             ),
           ),
+          layoutButtons,
         ],
       ),
     );
