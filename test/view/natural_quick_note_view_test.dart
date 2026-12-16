@@ -1,3 +1,6 @@
+import 'dart:convert';
+import 'dart:io';
+
 import 'package:flutter/services.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:clock_analog/services/premium_service.dart';
@@ -531,5 +534,23 @@ void main() {
     expect(previewRect.left >= dialogRect.left + 16, isTrue);
     expect(previewRect.right <= dialogRect.right - 16, isTrue);
     expect(tester.takeException(), isNull);
+  });
+
+  test('quick note hints keep the time and explain how to change it', () {
+    String hint(String language) {
+      final data = jsonDecode(
+        File('assets/translations/$language.json').readAsStringSync(),
+      ) as Map<String, dynamic>;
+      return (data['quickNote'] as Map<String, dynamic>)['hint'] as String;
+    }
+
+    final tr = hint('tr');
+    final en = hint('en');
+    expect(tr, isNot(contains('Hatırlatmayı tarih ve saatiyle yazın')));
+    expect(en, isNot(contains('Write a reminder with a date and time')));
+    expect(tr, contains('{time}'));
+    expect(en, contains('{time}'));
+    expect(tr, endsWith('ayarlardan değiştirilebilir.'));
+    expect(en, endsWith('in Settings.'));
   });
 }

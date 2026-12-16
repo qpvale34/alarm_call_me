@@ -2236,6 +2236,54 @@ class _NoteEditorViewState extends State<NoteEditorView> {
     );
   }
 
+  Widget _buildSaveButton() {
+    final theme = Theme.of(context);
+    return SafeArea(
+      top: false,
+      child: Semantics(
+        button: true,
+        enabled: !_isSaving,
+        child: NeumorphicButton(
+          key: const Key('note_editor_save_button'),
+          onPressed: _isSaving ? null : _saveNote,
+          style: NeumorphicStyle(
+            color: theme.scaffoldBackgroundColor,
+            depth: _isSaving ? -2 : 3,
+            intensity: 0.7,
+            boxShape: NeumorphicBoxShape.roundRect(BorderRadius.circular(16)),
+          ),
+          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+          child: Row(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              if (_isSaving)
+                const SizedBox.square(
+                  dimension: 22,
+                  child: CircularProgressIndicator(
+                    strokeWidth: 2.5,
+                    color: Colors.pinkAccent,
+                  ),
+                )
+              else
+                const Icon(Icons.check_rounded,
+                    size: 22, color: Colors.pinkAccent),
+              const SizedBox(width: 10),
+              Flexible(
+                child: Text(
+                  'note.save'.tr(),
+                  textAlign: TextAlign.center,
+                  style: theme.textTheme.titleMedium?.copyWith(
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
@@ -2288,66 +2336,12 @@ class _NoteEditorViewState extends State<NoteEditorView> {
                 _buildMediaAttachments(),
               if (_voiceNotePath != null || _audioFilePath != null)
                 _buildVoiceAttachments(),
-
-              const SizedBox(height: 88), // Extra space for FAB
+              const SizedBox(height: 20),
+              _buildSaveButton(),
             ],
           ),
         ),
       ),
-      floatingActionButton: Padding(
-        padding: const EdgeInsets.only(bottom: 12),
-        child: Semantics(
-          button: true,
-          label: 'note.save'.tr(),
-          child: Tooltip(
-            message: 'note.save'.tr(),
-            child: Neumorphic(
-              key: const Key('note_editor_save_fab'),
-              style: const NeumorphicStyle(
-                depth: 4,
-                intensity: 0.7,
-                color: Colors.pinkAccent,
-                boxShape: NeumorphicBoxShape.circle(),
-              ),
-              child: Material(
-                type: MaterialType.transparency,
-                child: InkWell(
-                  customBorder: const CircleBorder(),
-                  onTap: _isSaving ? null : _saveNote,
-                  child: Container(
-                    width: 56,
-                    height: 56,
-                    decoration: const BoxDecoration(
-                      shape: BoxShape.circle,
-                      gradient: LinearGradient(
-                        begin: Alignment.topLeft,
-                        end: Alignment.bottomRight,
-                        colors: [Colors.pinkAccent, Colors.deepOrange],
-                      ),
-                    ),
-                    child: _isSaving
-                        ? const Center(
-                            child: SizedBox.square(
-                              dimension: 24,
-                              child: CircularProgressIndicator(
-                                strokeWidth: 2,
-                                color: Colors.white,
-                              ),
-                            ),
-                          )
-                        : const Icon(
-                            Icons.check,
-                            color: Colors.white,
-                            size: 28,
-                          ),
-                  ),
-                ),
-              ),
-            ),
-          ),
-        ),
-      ),
-      floatingActionButtonLocation: FloatingActionButtonLocation.endFloat,
     );
   }
 }

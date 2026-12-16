@@ -188,6 +188,13 @@ void main() {
       expect(rows.values, width < 800 ? [7, 6] : [13]);
       expect(tester.takeException(), isNull);
     }
+
+    final saveButtonFinder = find.byKey(const Key('note_editor_save_button'));
+    await tester.ensureVisible(saveButtonFinder);
+    await tester.pumpAndSettle();
+    expect(saveButtonFinder.hitTestable(), findsOneWidget);
+    expect(
+        tester.widget<NeumorphicButton>(saveButtonFinder).onPressed, isNotNull);
   });
 
   for (final down in [true, false]) {
@@ -371,7 +378,9 @@ void main() {
     expect(original, findsOneWidget);
   });
 
-  testWidgets('NoteEditorView save FAB is circular and aligned bottom-right', (
+  testWidgets(
+      'NoteEditorView save button is in form with check icon and Notu Kaydet text',
+      (
     tester,
   ) async {
     final db = _FakeNoteDb();
@@ -417,23 +426,44 @@ void main() {
     expect(find.byKey(const Key('note_editor_info_toggle')), findsNothing);
 
     final scaffold = tester.widget<Scaffold>(find.byType(Scaffold).first);
+    expect(scaffold.floatingActionButton, isNull);
+
+    final pageFinder = find.byKey(const Key('note-editor-page'));
+    final saveButtonFinder = find.descendant(
+      of: pageFinder,
+      matching: find.byKey(const Key('note_editor_save_button')),
+    );
+    await tester.ensureVisible(saveButtonFinder);
+    await tester.pumpAndSettle();
+
+    expect(saveButtonFinder.hitTestable(), findsOneWidget);
+    final saveButton = tester.widget<NeumorphicButton>(saveButtonFinder);
+    expect(saveButton.onPressed, isNotNull);
+    expect(saveButton.style?.color, scaffold.backgroundColor);
     expect(
-      scaffold.floatingActionButtonLocation,
-      FloatingActionButtonLocation.endFloat,
+      find.descendant(
+        of: saveButtonFinder,
+        matching: find.byIcon(Icons.check_rounded),
+      ),
+      findsOneWidget,
+    );
+    expect(
+      find.descendant(
+        of: saveButtonFinder,
+        matching: find.text('Notu Kaydet'),
+      ),
+      findsOneWidget,
     );
 
-    final fabFinder = find.byKey(const Key('note_editor_save_fab'));
-    expect(fabFinder, findsOneWidget);
-
-    final fabWidget = tester.widget<Neumorphic>(fabFinder);
-    expect(fabWidget.style?.boxShape, const NeumorphicBoxShape.circle());
-
-    final fabRect = tester.getRect(fabFinder);
-    expect(fabRect.width, 56);
-    expect(fabRect.height, 56);
-    // Must sit on the right half, not centered over note content
-    expect(fabRect.left, greaterThan(200));
-    expect(fabRect.right, lessThanOrEqualTo(400));
+    final saveRect = tester.getRect(saveButtonFinder);
+    expect(saveRect.left, closeTo(20, 1));
+    expect(saveRect.right, closeTo(380, 1));
+    expect(saveRect.height, greaterThanOrEqualTo(48));
+    expect(
+        saveRect.top,
+        greaterThan(tester
+            .getBottomLeft(find.byKey(const Key('editor-schedule-summary')))
+            .dy));
 
     final preview = find.byKey(const Key('note_editor_emoji_btn'));
     await tester.scrollUntilVisible(
