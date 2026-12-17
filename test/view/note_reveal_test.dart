@@ -162,10 +162,16 @@ void main() {
         final save = find.byKey(const Key('note_editor_save_button'));
         await tester.ensureVisible(save);
         await tester.pumpAndSettle();
+        // Use the editor's existing-avatar fallback. Real asset/file IO does
+        // not run on the widget test's virtual clock.
+        tester.binding.defaultBinaryMessenger
+            .setMockMessageHandler('flutter/assets', (_) async => null);
         await tester.tap(save);
         for (var i = 0; i < 12; i++) {
           await tester.pump(const Duration(milliseconds: 50));
         }
+        tester.binding.defaultBinaryMessenger
+            .setMockMessageHandler('flutter/assets', null);
         expect(db.store['n29']!.textContent, 'Updated content');
         expect(find.byType(NoteEditorView), findsNothing);
         expect(find.byKey(const Key('note-glow-n29')), findsOneWidget);
