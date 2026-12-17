@@ -95,6 +95,7 @@ class HomeNoteWidgetRenderingTest {
                 root.layout(0, 0, root.measuredWidth, root.measuredHeight)
                 assertNotNull(root.background)
                 val items = root.findViewById<View>(R.id.widget_items_container)
+                assertNull("Off-page rows should not inflate", root.findViewById<View>(R.id.widget_slot_6))
                 val row = root.findViewById<View>(R.id.widget_grid_row_0)
                 assertTrue("First card row must fit above pagination", row.bottom <= items.height)
                 assertEquals("Note 1", root.findViewById<TextView>(R.id.widget_slot_0_title).text.toString())
@@ -160,6 +161,7 @@ class HomeNoteWidgetRenderingTest {
             )
             instrumentation.runOnMainSync {
                 val listRoot = list.apply(context, null)
+                assertNull(listRoot.findViewById<View>(R.id.widget_slot_6))
                 assertEquals("Note 6", listRoot.findViewById<TextView>(R.id.widget_slot_5_title).text.toString())
                 assertTrue(listRoot.findViewById<View>(R.id.widget_slot_5).hasOnClickListeners())
                 val repeat = listRoot.findViewById<ImageView>(R.id.widget_slot_5_repeat)

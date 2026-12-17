@@ -6,6 +6,7 @@ import android.appwidget.AppWidgetHostView;
 import android.appwidget.AppWidgetManager;
 import android.content.ComponentName;
 import android.content.Context;
+import android.content.Intent;
 import android.os.Bundle;
 import android.os.SystemClock;
 import android.view.View;
@@ -68,6 +69,13 @@ public class LauncherTest extends Instrumentation {
                 host.startListening();
                 view = host.createView(ctx, id, manager.getAppWidgetInfo(id));
             });
+            ComponentName config = manager.getAppWidgetInfo(id).configure;
+            if (config != null) {
+                ctx.startActivity(new Intent(AppWidgetManager.ACTION_APPWIDGET_CONFIGURE)
+                        .setComponent(config)
+                        .putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, id)
+                        .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
+            }
             long deadline = SystemClock.elapsedRealtime() + 10000;
             do {
                 SystemClock.sleep(150);
@@ -83,7 +91,7 @@ public class LauncherTest extends Instrumentation {
                 });
                 shown = labels.toString().contains(TITLE);
             } while (!shown && SystemClock.elapsedRealtime() < deadline);
-            result.putString("host", "views=" + count + " text=" + labels);
+            result.putString("host", "setup=" + config + " views=" + count + " text=" + labels);
         } catch (Throwable e) {
             result.putString("host", android.util.Log.getStackTraceString(e));
         } finally {

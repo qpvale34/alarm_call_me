@@ -71,6 +71,15 @@ class HomeNoteWidgetHostTest {
                 } while (SystemClock.elapsedRealtime() < deadline)
                 error("Host expected $expected, got $actual, layout=${view.childCount}")
             }
+            val setup = checkNotNull(manager.getAppWidgetInfo(id)).configure
+            assertTrue("Missing first-placement activity",
+                setup == ComponentName(context, HomeWidgetSetupActivity::class.java))
+            val placement = Intent(AppWidgetManager.ACTION_APPWIDGET_CONFIGURE).apply {
+                component = setup
+                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, id)
+            }
+            context.startActivity(placement)
             awaitTitle("First")
             save("Updated")
             context.sendBroadcast(Intent("miui.appwidget.action.APPWIDGET_UPDATE").apply {
@@ -82,6 +91,12 @@ class HomeNoteWidgetHostTest {
             manager.updateAppWidget(id, RemoteViews(context.packageName, R.layout.widget_initial))
             save("Latest")
             awaitTitle("Latest")
+            // The foreground placement hook also works without another update broadcast.
+            instrumentation.waitForIdleSync()
+            manager.updateAppWidget(id, RemoteViews(context.packageName, R.layout.widget_initial))
+            save("Placed")
+            context.startActivity(placement)
+            awaitTitle("Placed")
         } finally {
             host.stopListening()
             host.deleteHost()

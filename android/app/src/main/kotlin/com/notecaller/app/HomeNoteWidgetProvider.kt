@@ -78,6 +78,9 @@ class HomeNoteWidgetProvider : AppWidgetProvider() {
         private const val PAGINATION_HEIGHT_DP = 30
         private const val CARD_ROW_HEIGHT_DP = 82
         private const val ACTION_LABEL_HEIGHT_DP = 16
+        // The small layouts omit the extra 19 cards. Hidden views also cost
+        // inflation time in the launcher, even when only one note is visible.
+        private const val SMALL_SLOT_COUNT = 6
 
         private val SLOT_IDS = arrayOf(
             SlotViewIds(
@@ -879,7 +882,16 @@ class HomeNoteWidgetProvider : AppWidgetProvider() {
         val titleOnly = snapshot.privacyMode == PrivacyWidgetRedactor.TITLE_ONLY
         val hidden = snapshot.privacyMode == PrivacyWidgetRedactor.HIDDEN
 
-        return RemoteViews(context.packageName, if (grid) R.layout.widget_layout_grid else R.layout.widget_layout).apply {
+        val small = minOf(pageSize, items.size) <= SMALL_SLOT_COUNT
+        val layout = when {
+            small && grid -> R.layout.widget_layout_grid_small
+            small -> R.layout.widget_layout_small
+            grid -> R.layout.widget_layout_grid
+            else -> R.layout.widget_layout
+        }
+        val slotCount = if (small) SMALL_SLOT_COUNT else SLOT_IDS.size
+        val rowCount = (slotCount + 1) / 2
+        return RemoteViews(context.packageName, layout).apply {
             // 1. Localized quick action labels & tab labels with live counts
             val activeBase = when (appLocale) {
                 "en" -> "Active"
@@ -925,12 +937,6 @@ class HomeNoteWidgetProvider : AppWidgetProvider() {
 
             // 2. Populate static pre-declared slots (zero addView / ListView / RemoteViewsService)
             if (isEmpty) {
-                for (slot in SLOT_IDS) {
-                    setViewVisibility(slot.root, View.GONE)
-                }
-                if (grid) {
-                    GRID_ROW_IDS.forEach { setViewVisibility(it, View.GONE) }
-                }
                 setViewVisibility(R.id.widget_items_wrapper, View.GONE)
                 setViewVisibility(R.id.widget_empty_view, View.VISIBLE)
 
@@ -984,12 +990,12 @@ class HomeNoteWidgetProvider : AppWidgetProvider() {
                 val endIndex = minOf(startIndex + safePageSize, items.size)
                 val visibleCount = endIndex - startIndex
                 if (grid) {
-                    GRID_ROW_IDS.forEachIndexed { index, row ->
-                        setViewVisibility(row, if (index * 2 < visibleCount) View.VISIBLE else View.GONE)
+                    for (index in 0 until rowCount) {
+                        setViewVisibility(GRID_ROW_IDS[index], if (index * 2 < visibleCount) View.VISIBLE else View.GONE)
                     }
                 }
 
-                for (slotIndex in SLOT_IDS.indices) {
+                for (slotIndex in 0 until slotCount) {
                     val slot = SLOT_IDS[slotIndex]
                     if (slotIndex < visibleCount) {
                         val item = items[startIndex + slotIndex]

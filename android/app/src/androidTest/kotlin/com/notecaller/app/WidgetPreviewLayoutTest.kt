@@ -4,7 +4,7 @@ import android.appwidget.AppWidgetManager
 import android.content.res.Configuration
 import android.graphics.Bitmap
 import android.graphics.Canvas
-import android.graphics.drawable.NinePatchDrawable
+import android.graphics.drawable.LayerDrawable
 import android.os.Build
 import android.os.ParcelFileDescriptor
 import android.view.LayoutInflater
@@ -31,6 +31,8 @@ class WidgetPreviewLayoutTest {
         val layouts = listOf(
             R.layout.widget_layout to R.id.widget_slot_0_badges,
             R.layout.widget_layout_grid to R.id.widget_slot_0_badges,
+            R.layout.widget_layout_small to R.id.widget_slot_0_badges,
+            R.layout.widget_layout_grid_small to R.id.widget_slot_0_badges,
             R.layout.widget_list_item to R.id.widget_icon_delivery,
         )
         for ((layout, badgeId) in layouts) {
@@ -39,7 +41,7 @@ class WidgetPreviewLayoutTest {
             assertNull(badge.background)
             assertNull(badge.imageTintList)
             if (layout != R.layout.widget_list_item) {
-                assertTrue(root.findViewById<View>(R.id.widget_slot_0).background is NinePatchDrawable)
+                assertTrue(root.findViewById<View>(R.id.widget_slot_0).background is LayerDrawable)
             }
         }
         val pink = context.getColor(R.color.widget_indicator_pin)
