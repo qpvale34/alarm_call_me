@@ -73,11 +73,11 @@ class HomeNoteWidgetProvider : AppWidgetProvider() {
         private const val DEFAULT_CONTENT_COLOR = 0xFF4A5568.toInt()
         private const val DEFAULT_ACTIVE_ACCENT = 0xFFF5A623.toInt()
         private const val DEFAULT_PAST_ACCENT = 0xFF718096.toInt()
-        // Outer padding, quick actions, tabs, body spacing, and pagination.
-        private const val CHROME_HEIGHT_DP = 141
+        // 16dp outer padding + 40dp tabs + 44dp actions + 30dp optional pager.
+        private const val CHROME_HEIGHT_DP = 130
         private const val PAGINATION_HEIGHT_DP = 30
-        private const val CARD_ROW_HEIGHT_DP = 82
-        private const val ACTION_LABEL_HEIGHT_DP = 16
+        private const val CARD_ROW_HEIGHT_DP = 65
+        private const val ALTERNATE_LAYOUT = "widget_alternate_layout"
         // The small layouts omit the extra 19 cards. Hidden views also cost
         // inflation time in the launcher, even when only one note is visible.
         private const val SMALL_SLOT_COUNT = 6
@@ -369,15 +369,13 @@ class HomeNoteWidgetProvider : AppWidgetProvider() {
                 ?: (options.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH) >= 300)
 
         private fun showsActionLabels(options: Bundle): Boolean =
-            options.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_HEIGHT) >=
-                CHROME_HEIGHT_DP + CARD_ROW_HEIGHT_DP + ACTION_LABEL_HEIGHT_DP
+            options.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH) >= 300
 
         internal fun resolvePageSize(options: Bundle, grid: Boolean, itemCount: Int? = null): Int {
             val height = options.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_HEIGHT)
-            val labelHeight = if (showsActionLabels(options)) ACTION_LABEL_HEIGHT_DP else 0
             fun capacity(chrome: Int): Int {
                 val rows = if (height <= 0) 1 else
-                    (height - chrome - labelHeight).coerceAtLeast(0) / CARD_ROW_HEIGHT_DP
+                    (height - chrome).coerceAtLeast(0) / CARD_ROW_HEIGHT_DP
                 return if (grid) (rows.coerceAtMost(GRID_ROW_IDS.size) * 2)
                     .coerceAtMost(SLOT_IDS.size)
                     else rows.coerceAtMost(SLOT_IDS.size)
@@ -562,13 +560,19 @@ class HomeNoteWidgetProvider : AppWidgetProvider() {
             } else {
                 arrayIds
             }
-            if (intent.action in arrayOf(
+            val command = intent.action in arrayOf(
                     ACTION_TAB_ACTIVE, ACTION_TAB_PAST, ACTION_TOGGLE_LAYOUT,
-                    ACTION_PAGE_PREV, ACTION_PAGE_NEXT,
-                ) && !WidgetPremiumGate.isUnlocked(appContext)
-            ) {
+                    ACTION_PAGE_PREV, ACTION_PAGE_NEXT, ACTION_REFRESH,
+                )
+            if (command && !WidgetPremiumGate.isUnlocked(appContext)) {
                 refreshAll(appContext, extraIds)
                 return
+            }
+            if (command) {
+                // Some launchers keep the old tree on a same-layout reapply.
+                // Alternate only on user actions. Normal sync keeps that choice.
+                val prefs = appContext.getSharedPreferences(WidgetItemRenderer.PREFS_NAME, Context.MODE_PRIVATE)
+                prefs.edit().putBoolean(ALTERNATE_LAYOUT, prefs.all[ALTERNATE_LAYOUT] != true).apply()
             }
             when (intent.action) {
                 ACTION_TAB_ACTIVE, ACTION_TAB_PAST -> {
@@ -893,7 +897,12 @@ class HomeNoteWidgetProvider : AppWidgetProvider() {
         val hidden = snapshot.privacyMode == PrivacyWidgetRedactor.HIDDEN
 
         val small = minOf(pageSize, items.size) <= SMALL_SLOT_COUNT
+        val alternate = widgetData.all[ALTERNATE_LAYOUT] == true
         val layout = when {
+            alternate && small && grid -> R.layout.widget_rebind_grid_small
+            alternate && small -> R.layout.widget_rebind_small
+            alternate && grid -> R.layout.widget_rebind_grid
+            alternate -> R.layout.widget_rebind
             small && grid -> R.layout.widget_layout_grid_small
             small -> R.layout.widget_layout_small
             grid -> R.layout.widget_layout_grid
@@ -1152,17 +1161,17 @@ class HomeNoteWidgetProvider : AppWidgetProvider() {
 
             // Tab visual state
             if (currentTab == "active") {
-                setImageViewResource(R.id.widget_tab_active_background, R.drawable.neu_pressed)
+                setImageViewResource(R.id.widget_tab_active_background, R.drawable.widget_key_inset)
                 setImageViewResource(R.id.widget_tab_active_icon, R.drawable.ic_tab_active_orange)
                 setTextColor(R.id.widget_tab_active_text, 0xFFF5A623.toInt())
-                setImageViewResource(R.id.widget_tab_past_background, R.drawable.neu_flat)
+                setImageViewResource(R.id.widget_tab_past_background, R.drawable.widget_action_key)
                 setImageViewResource(R.id.widget_tab_past_icon, R.drawable.ic_tab_past_grey)
                 setTextColor(R.id.widget_tab_past_text, 0xFF9E9E9E.toInt())
             } else {
-                setImageViewResource(R.id.widget_tab_active_background, R.drawable.neu_flat)
+                setImageViewResource(R.id.widget_tab_active_background, R.drawable.widget_action_key)
                 setImageViewResource(R.id.widget_tab_active_icon, R.drawable.ic_tab_active_grey)
                 setTextColor(R.id.widget_tab_active_text, 0xFF9E9E9E.toInt())
-                setImageViewResource(R.id.widget_tab_past_background, R.drawable.neu_pressed)
+                setImageViewResource(R.id.widget_tab_past_background, R.drawable.widget_key_inset)
                 setImageViewResource(R.id.widget_tab_past_icon, R.drawable.ic_tab_past_orange)
                 setTextColor(R.id.widget_tab_past_text, 0xFFF5A623.toInt())
             }

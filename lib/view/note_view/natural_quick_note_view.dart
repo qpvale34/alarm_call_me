@@ -305,10 +305,28 @@ class _NaturalQuickNoteViewState extends State<_NaturalQuickNoteContent> {
                     ),
                     const SizedBox(width: 4),
                     IconButton(
+                      key: const Key('natural_quick_note_close'),
+                      padding: const EdgeInsets.all(5),
+                      iconSize: 38,
+                      constraints: const BoxConstraints.tightFor(
+                        width: 48,
+                        height: 48,
+                      ),
                       onPressed: () => Navigator.maybePop(context),
                       tooltip:
                           MaterialLocalizations.of(context).closeButtonTooltip,
-                      icon: const Icon(Icons.close_rounded),
+                      icon: Neumorphic(
+                        key: const Key('natural_quick_note_close_surface'),
+                        style: NeumorphicStyle(
+                          depth: 3,
+                          color: surface,
+                          boxShape: const NeumorphicBoxShape.circle(),
+                        ),
+                        child: const SizedBox.square(
+                          dimension: 38,
+                          child: Icon(Icons.close_rounded, size: 21),
+                        ),
+                      ),
                     ),
                   ],
                 ),

@@ -25,15 +25,23 @@ public class LauncherTest extends Instrumentation {
     // This instrumentation runs separately, before any widget is bound.
     public static class Seed extends Instrumentation {
         @Override public void onCreate(Bundle args) {
-            String row = "{\"id\":\"test\",\"title\":\"" + TITLE + "\",\"alarmEpochMs\":"
-                    + (System.currentTimeMillis() + 86400000L) + "}";
+            StringBuilder active = new StringBuilder(), past = new StringBuilder();
+            long now = System.currentTimeMillis();
+            for (int i = 1; i <= 25; i++) {
+                if (i > 1) { active.append(','); past.append(','); }
+                long offset = i * 86400000L;
+                active.append("{\"id\":\"a").append(i).append("\",\"title\":\"")
+                        .append(TITLE).append(i).append("\",\"alarmEpochMs\":").append(now + offset).append("}");
+                past.append("{\"id\":\"p").append(i).append("\",\"title\":\"History ")
+                        .append(i).append("\",\"alarmEpochMs\":").append(now - offset).append("}");
+            }
             boolean ok = getTargetContext().getSharedPreferences("FlutterSharedPreferences", 0)
                     .edit().putBoolean("flutter.premium_unlocked", true).commit()
                     && getTargetContext().getSharedPreferences("HomeWidgetPreferences", 0).edit()
                     .putBoolean("premium_unlocked", true)
                     .putString("privacy_widget_mode", "full")
                     .putString("widget_tab", "active")
-                    .putString("widget_snapshot_v2", "{\"active\":[" + row + "],\"past\":[]}")
+                    .putString("widget_snapshot_v2", "{\"active\":[" + active + "],\"past\":[" + past + "]}")
                     .commit();
             finish(ok ? -1 : 0, new Bundle());
         }
@@ -93,11 +101,34 @@ public class LauncherTest extends Instrumentation {
         });
     }
 
+    private String firstTitle() {
+        TextView title = (TextView) find("widget_slot_0_title");
+        return title != null && title.isShown() ? title.getText().toString() : "";
+    }
+
+    private long slowest = 0;
+    private void changePage(String control, String prefix, String page) {
+        String[] old = {""};
+        runOnMainSync(() -> old[0] = firstTitle());
+        long start = SystemClock.elapsedRealtime();
+        tap(control);
+        await(() -> {
+            TextView indicator = (TextView) find("widget_page_indicator");
+            return !old[0].equals(firstTitle()) && firstTitle().startsWith(prefix)
+                    && indicator != null && indicator.isShown()
+                    && indicator.getText().toString().startsWith(page + " / ");
+        }, control + " did not repaint the same widget on page " + page);
+        slowest = Math.max(slowest, SystemClock.elapsedRealtime() - start);
+        if (slowest > 2500) throw new AssertionError("Delayed widget update: " + slowest + " ms");
+    }
+
     private void checkTaps(AppWidgetHost host, AppWidgetManager manager) throws Exception {
-        tap("widget_tab_past");
-        await(() -> find("widget_empty_view").isShown(), "Past tab");
-        tap("widget_tab_active");
-        await(() -> find("widget_slot_0").isShown(), "Active tab");
+        changePage("widget_tab_past", "History ", "1");
+        changePage("widget_page_next", "History ", "2");
+        changePage("widget_page_prev", "History ", "1");
+        changePage("widget_tab_active", TITLE, "1");
+        changePage("widget_page_next", TITLE, "2");
+        changePage("widget_page_prev", TITLE, "1");
         tap("widget_layout_toggle");
         await(() -> find("widget_grid_row_0") == null, "list layout");
         tap("widget_layout_toggle");
@@ -190,7 +221,7 @@ public class LauncherTest extends Instrumentation {
             result.putString("host", "setup=" + config + " views=" + count + " text=" + labels);
             if (shown && !locked) {
                 checkTaps(host, manager);
-                result.putString("clicks", "Past, Active, list, grid, first Quick Note tap OK");
+                result.putString("clicks", "25+25 notes, tabs, pages, list, grid and Quick Note OK. Slowest tab/page: " + slowest + " ms");
             }
         } catch (Throwable e) {
             shown = false;

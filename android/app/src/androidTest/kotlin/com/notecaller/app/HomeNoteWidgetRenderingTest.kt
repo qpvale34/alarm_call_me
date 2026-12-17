@@ -53,7 +53,7 @@ class HomeNoteWidgetRenderingTest {
         try {
             val widgetId = 42
             val options = Bundle().apply {
-                putInt(AppWidgetManager.OPTION_APPWIDGET_MIN_HEIGHT, 300)
+                putInt(AppWidgetManager.OPTION_APPWIDGET_MIN_HEIGHT, 245)
             }
             assertFalse(HomeNoteWidgetProvider.usesGrid(options, prefs, widgetId))
             prefs.edit().putBoolean("widget_grid_$widgetId", true).commit()
@@ -90,7 +90,7 @@ class HomeNoteWidgetRenderingTest {
                 val root = views.apply(context, null)
                 val density = context.resources.displayMetrics.density
                 val width = View.MeasureSpec.makeMeasureSpec((180 * density).roundToInt(), View.MeasureSpec.EXACTLY)
-                val height = View.MeasureSpec.makeMeasureSpec((300 * density).roundToInt(), View.MeasureSpec.EXACTLY)
+                val height = View.MeasureSpec.makeMeasureSpec((245 * density).roundToInt(), View.MeasureSpec.EXACTLY)
                 root.measure(width, height)
                 root.layout(0, 0, root.measuredWidth, root.measuredHeight)
                 assertNotNull(root.background)
@@ -98,6 +98,13 @@ class HomeNoteWidgetRenderingTest {
                 assertNull("Off-page rows should not inflate", root.findViewById<View>(R.id.widget_slot_6))
                 val row = root.findViewById<View>(R.id.widget_grid_row_0)
                 assertTrue("First card row must fit above pagination", row.bottom <= items.height)
+                val content = root.findViewById<View>(R.id.widget_slot_0_content)
+                val date = root.findViewById<View>(R.id.widget_slot_0_date)
+                val badge = root.findViewById<View>(R.id.widget_slot_0_badges)
+                assertSame(date.parent, badge.parent)
+                assertTrue((date.parent as View).top >= content.bottom)
+                assertTrue(root.findViewById<View>(R.id.widget_actions).top >
+                    root.findViewById<View>(R.id.tab_container).bottom)
                 assertEquals("Note 1", root.findViewById<TextView>(R.id.widget_slot_0_title).text.toString())
                 assertEquals("Note 2", root.findViewById<TextView>(R.id.widget_slot_1_title).text.toString())
                 assertEquals(View.GONE, root.findViewById<View>(R.id.widget_grid_row_1).visibility)
@@ -127,8 +134,8 @@ class HomeNoteWidgetRenderingTest {
             putInt(AppWidgetManager.OPTION_APPWIDGET_MIN_HEIGHT, 660)
         }
         assertTrue(HomeNoteWidgetProvider.usesGrid(options, prefs, widgetId))
-        assertEquals(6, HomeNoteWidgetProvider.resolvePageSize(options, grid = false))
-        assertEquals(12, HomeNoteWidgetProvider.resolvePageSize(options, grid = true))
+        assertEquals(8, HomeNoteWidgetProvider.resolvePageSize(options, grid = false))
+        assertEquals(16, HomeNoteWidgetProvider.resolvePageSize(options, grid = true))
         val snapshot = WidgetItemRenderer.loadSnapshot(context).copy(
             appLocale = "en",
             currentTab = "active",
@@ -253,10 +260,10 @@ class HomeNoteWidgetRenderingTest {
         val options = Bundle().apply {
             putInt(AppWidgetManager.OPTION_APPWIDGET_MIN_HEIGHT, 300)
         }
-        assertEquals(4, HomeNoteWidgetProvider.resolvePageSize(options, grid = true, itemCount = 4))
-        assertEquals(2, HomeNoteWidgetProvider.resolvePageSize(options, grid = true, itemCount = 5))
-        assertEquals(2, HomeNoteWidgetProvider.resolvePageSize(options, grid = false, itemCount = 2))
-        assertEquals(1, HomeNoteWidgetProvider.resolvePageSize(options, grid = false, itemCount = 3))
+        assertEquals(6, HomeNoteWidgetProvider.resolvePageSize(options, grid = true, itemCount = 6))
+        assertEquals(4, HomeNoteWidgetProvider.resolvePageSize(options, grid = true, itemCount = 7))
+        assertEquals(3, HomeNoteWidgetProvider.resolvePageSize(options, grid = false, itemCount = 3))
+        assertEquals(2, HomeNoteWidgetProvider.resolvePageSize(options, grid = false, itemCount = 4))
     }
 
     @Test
@@ -391,7 +398,7 @@ class HomeNoteWidgetRenderingTest {
             putInt(AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH, 360)
             putInt(AppWidgetManager.OPTION_APPWIDGET_MIN_HEIGHT, 660)
         }
-        assertEquals(12, HomeNoteWidgetProvider.resolvePageSize(capacityOptions, grid = true))
+        assertEquals(16, HomeNoteWidgetProvider.resolvePageSize(capacityOptions, grid = true))
         instrumentation.runOnMainSync {
             val density = context.resources.displayMetrics.density
             for (layout in intArrayOf(R.layout.widget_layout, R.layout.widget_layout_grid,

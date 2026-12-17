@@ -209,6 +209,16 @@ void main() {
 
     expect(find.byType(Dialog), findsOneWidget);
     expect(find.byKey(const Key('natural_quick_note_input')), findsOneWidget);
+    final closeFinder = find.byKey(const Key('natural_quick_note_close'));
+    final close = tester.widget<IconButton>(closeFinder);
+    expect(close.constraints!.minWidth, 48);
+    expect(close.constraints!.minHeight, 48);
+    expect(
+        close.tooltip,
+        MaterialLocalizations.of(tester.element(closeFinder))
+            .closeButtonTooltip);
+    expect(find.byKey(const Key('natural_quick_note_close_surface')),
+        findsOneWidget);
     const deliveryKey = Key('natural_quick_note_delivery');
     final deliveryFrame = find.byWidgetPredicate(
       (widget) => widget is Neumorphic && widget.child?.key == deliveryKey,

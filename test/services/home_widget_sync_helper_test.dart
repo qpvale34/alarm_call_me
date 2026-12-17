@@ -76,6 +76,10 @@ void main() {
       'widget_layout_grid',
       'widget_layout_small',
       'widget_layout_grid_small',
+      'widget_rebind',
+      'widget_rebind_grid',
+      'widget_rebind_small',
+      'widget_rebind_grid_small',
     ];
     const supportedViews = {
       'FrameLayout',
