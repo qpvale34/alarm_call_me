@@ -5,10 +5,12 @@ import 'package:clock_analog/model/note_model.dart';
 import 'package:clock_analog/services/alarm_coordinator.dart';
 import 'package:clock_analog/services/home_widget_sync_helper.dart';
 import 'package:clock_analog/view/home_view/home_view.dart';
+import 'package:clock_analog/view/note_view/note_editor_view.dart';
 import 'package:clock_analog/view_model/bloc/note_bloc/note_cubit.dart';
 import 'package:clock_analog/view_model/bloc/theme_bloc/theme_cubit.dart';
 import 'package:clock_analog/view_model/database_helper/note_db_helper.dart';
 import 'package:easy_localization/easy_localization.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_neumorphic_plus/flutter_neumorphic.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -30,6 +32,25 @@ class _Db extends NoteDbHelper {
   Future<List<NoteModel>> getAll() async => store.values.toList();
   @override
   Future<NoteModel?> getById(String id) async => store[id];
+
+  @override
+  Future<int> update(NoteModel note) async {
+    store[note.id] = note;
+    return 1;
+  }
+
+  @override
+  Future<int> updateAlarmState(NoteModel note) => update(note);
+}
+
+class _Alarms extends AlarmCoordinator {
+  @override
+  Future<void> cancelNote(NoteModel note) async {}
+
+  @override
+  Future<AlarmCommandResult<DateTime>> scheduleTrackedNote(NoteModel note,
+          {DateTime? now, bool replaceExisting = true}) async =>
+      const AlarmCommandResult<DateTime>(value: null);
 }
 
 class _Sync extends HomeWidgetSyncHelper {
@@ -50,6 +71,9 @@ void main() {
     testWidgets('reveals offscreen note in ${grid ? 'grid' : 'list'} layout',
         (tester) async {
       SharedPreferences.setMockInitialValues({'note_list_grid': grid});
+      const updates = MethodChannel('com.notecaller.app/app_updates');
+      tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+          updates, (_) async => {'status': 'unavailable'});
       final db = _Db();
       final now = DateTime.now();
       for (var i = 0; i < 30; i++) {
@@ -57,7 +81,7 @@ void main() {
           id: 'n$i',
           title: 'Note $i',
           textContent: 'Variable height\n' * (i % 5 + 1),
-          contactId: 'c$i',
+          contactId: 'assistant',
           contactName: 'Caller',
           alarmTime: now.add(Duration(days: i + 1)),
           alarmId: i + 1,
@@ -73,9 +97,7 @@ void main() {
         alarmId: 100,
       );
       final cubit = NoteCubit(
-          dbHelper: db,
-          alarmCoordinator: const AlarmCoordinator(),
-          widgetSyncHelper: _Sync());
+          dbHelper: db, alarmCoordinator: _Alarms(), widgetSyncHelper: _Sync());
       addTearDown(cubit.close);
       await cubit.loadNotes(showLoading: false);
       final key = GlobalKey<HomeScreenState>();
@@ -117,6 +139,38 @@ void main() {
       await tester.pump(const Duration(milliseconds: 150));
       await tester.pump();
       expect(find.byKey(const Key('note-glow-n29')), findsNothing);
+
+      // Viewing the same note twice should restart the pulse on return.
+      await tester.tap(
+          find.byKey(Key(grid ? 'grid_note_show_more_n29' : 'note_title_n29')));
+      await tester.pumpAndSettle();
+      expect(find.byType(NoteEditorView), grid ? findsNothing : findsOneWidget);
+      await tester.binding.handlePopRoute();
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 400));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 80));
+      expect(find.byKey(const Key('note-glow-n29')), findsOneWidget);
+      await tester.pumpAndSettle();
+
+      if (!grid) {
+        await tester.tap(find.byKey(const Key('note_title_n29')));
+        await tester.pumpAndSettle();
+        final field = find.byKey(const Key('note_editor_content_field'));
+        await tester.enterText(field, 'Updated content');
+        final save = find.byKey(const Key('note_editor_save_button'));
+        await tester.ensureVisible(save);
+        await tester.pumpAndSettle();
+        await tester.tap(save);
+        for (var i = 0; i < 12; i++) {
+          await tester.pump(const Duration(milliseconds: 50));
+        }
+        expect(db.store['n29']!.textContent, 'Updated content');
+        expect(find.byType(NoteEditorView), findsNothing);
+        expect(find.byKey(const Key('note-glow-n29')), findsOneWidget);
+        await tester.pumpAndSettle();
+      }
+
       key.currentState!.revealNote('expired');
       await tester.pump();
       await tester.pump();
