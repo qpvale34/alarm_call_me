@@ -45,6 +45,7 @@ for apk in "$@"; do
   adb shell 'am instrument -w dev.notecaller.launchertest/.LauncherTest\$Seed' | tee "$tmp/seed"
   grep -q 'INSTRUMENTATION_CODE: -1' "$tmp/seed"
   check_host unlocked
+  adb shell 'am instrument -w -e mode inspect dev.notecaller.launchertest/.LauncherTest\$Seed'
   adb uninstall com.notecaller.app
 done
 exit "$failed"

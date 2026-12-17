@@ -25,6 +25,15 @@ public class LauncherTest extends Instrumentation {
     // This instrumentation runs separately, before any widget is bound.
     public static class Seed extends Instrumentation {
         @Override public void onCreate(Bundle args) {
+            if ("inspect".equals(args.getString("mode"))) {
+                android.content.SharedPreferences prefs = getTargetContext()
+                        .getSharedPreferences("HomeWidgetPreferences", 0);
+                Bundle state = new Bundle();
+                state.putString("savedTab", prefs.getString("widget_tab", "none"));
+                state.putInt("savedPage", prefs.getInt("widget_page_past", 0));
+                finish(-1, state);
+                return;
+            }
             StringBuilder active = new StringBuilder(), past = new StringBuilder();
             long now = System.currentTimeMillis();
             for (int i = 1; i <= 25; i++) {
@@ -89,12 +98,12 @@ public class LauncherTest extends Instrumentation {
     }
 
     private void tap(String name) {
-        await(() -> find(name) != null && find(name).isShown() && find(name).hasOnClickListeners()
+        await(() -> home.hasWindowFocus() && view.isLaidOut() && !view.isLayoutRequested()
+                && find(name) != null && find(name).isShown() && find(name).hasOnClickListeners()
                 && find(name).getWidth() > 0, name);
         runOnMainSync(() -> {
             View target = find(name);
-            android.util.Log.i("WidgetTapTest", "Tapping " + name + " title=" + firstTitle()
-                    + " screen=" + labels);
+            android.util.Log.i("WidgetTapTest", "Tapping " + name + " title=" + firstTitle());
             int[] xy = new int[2];
             target.getLocationInWindow(xy);
             long t = SystemClock.uptimeMillis();
@@ -150,7 +159,7 @@ public class LauncherTest extends Instrumentation {
         }
         runOnMainSync(() -> {
             view = host.createView(home, quick, manager.getAppWidgetInfo(quick));
-            home.setContentView(view);
+            place(80, 80);
         });
         configure(manager, quick);
         tap("natural_note_widget_button");
@@ -175,6 +184,12 @@ public class LauncherTest extends Instrumentation {
         if (node.getText() != null) screen.append(node.getText()).append('|');
         if (node.getContentDescription() != null) screen.append(node.getContentDescription()).append('|');
         for (int i = 0; i < node.getChildCount(); i++) describe(node.getChild(i), screen);
+    }
+
+    private void place(int width, int height) {
+        float density = home.getResources().getDisplayMetrics().density;
+        home.setContentView(view, new android.widget.FrameLayout.LayoutParams(
+                Math.round(width * density), Math.round(height * density), android.view.Gravity.CENTER));
     }
 
     private void configure(AppWidgetManager manager, int id) {
@@ -206,7 +221,7 @@ public class LauncherTest extends Instrumentation {
             runOnMainSync(() -> {
                 host.startListening();
                 view = host.createView(home, id, manager.getAppWidgetInfo(id));
-                home.setContentView(view);
+                place(345, 400);
             });
             ComponentName config = manager.getAppWidgetInfo(id).configure;
             configure(manager, id);
@@ -214,11 +229,6 @@ public class LauncherTest extends Instrumentation {
             do {
                 SystemClock.sleep(150);
                 runOnMainSync(() -> {
-                    int w = (int) (345 * ctx.getResources().getDisplayMetrics().density);
-                    int h = (int) (400 * ctx.getResources().getDisplayMetrics().density);
-                    view.measure(View.MeasureSpec.makeMeasureSpec(w, View.MeasureSpec.EXACTLY),
-                            View.MeasureSpec.makeMeasureSpec(h, View.MeasureSpec.EXACTLY));
-                    view.layout(0, 0, w, h);
                     labels.setLength(0);
                     count = 0;
                     inspect(view);
