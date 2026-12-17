@@ -1,6 +1,9 @@
 package dev.notecaller.launchertest;
 
 import android.app.Instrumentation;
+import android.app.Activity;
+import android.view.accessibility.AccessibilityNodeInfo;
+import android.view.MotionEvent;
 import android.appwidget.AppWidgetHost;
 import android.appwidget.AppWidgetHostView;
 import android.appwidget.AppWidgetManager;
@@ -15,6 +18,7 @@ import android.widget.TextView;
 
 /** Test-only APK. The reader runs in a different package/UID from the release widget. */
 public class LauncherTest extends Instrumentation {
+    public static class Home extends Activity {}
     private static final String APP = "com.notecaller.app";
     private static final String TITLE = "Launcher test note";
 
@@ -23,7 +27,9 @@ public class LauncherTest extends Instrumentation {
         @Override public void onCreate(Bundle args) {
             String row = "{\"id\":\"test\",\"title\":\"" + TITLE + "\",\"alarmEpochMs\":"
                     + (System.currentTimeMillis() + 86400000L) + "}";
-            boolean ok = getTargetContext().getSharedPreferences("HomeWidgetPreferences", 0).edit()
+            boolean ok = getTargetContext().getSharedPreferences("FlutterSharedPreferences", 0)
+                    .edit().putBoolean("flutter.premium_unlocked", true).commit()
+                    && getTargetContext().getSharedPreferences("HomeWidgetPreferences", 0).edit()
                     .putBoolean("premium_unlocked", true)
                     .putString("privacy_widget_mode", "full")
                     .putString("widget_tab", "active")
@@ -53,6 +59,79 @@ public class LauncherTest extends Instrumentation {
         }
     }
 
+    private Activity home;
+    private android.content.res.Resources resources;
+    private View find(String name) {
+        return view.findViewById(resources.getIdentifier(name, "id", APP));
+    }
+
+    private void await(java.util.function.BooleanSupplier condition, String expected) {
+        long until = SystemClock.elapsedRealtime() + 12000;
+        boolean[] found = {false};
+        do {
+            SystemClock.sleep(120);
+            runOnMainSync(() -> found[0] = condition.getAsBoolean());
+            if (found[0]) return;
+        } while (SystemClock.elapsedRealtime() < until);
+        throw new AssertionError("Missing " + expected);
+    }
+
+    private void tap(String name) {
+        await(() -> find(name) != null && find(name).isShown() && find(name).hasOnClickListeners()
+                && find(name).getWidth() > 0, name);
+        runOnMainSync(() -> {
+            View target = find(name);
+            int[] xy = new int[2];
+            target.getLocationInWindow(xy);
+            long t = SystemClock.uptimeMillis();
+            for (int action : new int[]{MotionEvent.ACTION_DOWN, MotionEvent.ACTION_UP}) {
+                MotionEvent e = MotionEvent.obtain(t, t + action * 40, action,
+                        xy[0] + target.getWidth() / 2f, xy[1] + target.getHeight() / 2f, 0);
+                home.dispatchTouchEvent(e);
+                e.recycle();
+            }
+        });
+    }
+
+    private void checkTaps(AppWidgetHost host, AppWidgetManager manager) throws Exception {
+        tap("widget_tab_past");
+        await(() -> find("widget_empty_view").isShown(), "Past tab");
+        tap("widget_tab_active");
+        await(() -> find("widget_slot_0").isShown(), "Active tab");
+        tap("widget_layout_toggle");
+        await(() -> find("widget_grid_row_0") == null, "list layout");
+        tap("widget_layout_toggle");
+        await(() -> find("widget_grid_row_0") != null, "grid layout");
+        android.util.Log.i("WidgetTapTest", "Tabs, list and grid OK");
+
+        int quick = host.allocateAppWidgetId();
+        ComponentName provider = new ComponentName(APP, APP + ".NaturalNoteWidgetProvider");
+        if (!manager.bindAppWidgetIdIfAllowed(quick, provider, new Bundle())) {
+            throw new AssertionError("Cannot bind quick widget");
+        }
+        runOnMainSync(() -> {
+            view = host.createView(home, quick, manager.getAppWidgetInfo(quick));
+            home.setContentView(view);
+        });
+        configure(manager, quick);
+        tap("natural_note_widget_button");
+        long deadline = SystemClock.elapsedRealtime() + 30000;
+        while (SystemClock.elapsedRealtime() < deadline) {
+            SystemClock.sleep(350);
+            AccessibilityNodeInfo root = getUiAutomation().getRootInActiveWindow();
+            if (root != null && APP.contentEquals(root.getPackageName())
+                    && !root.findAccessibilityNodeInfosByText("Quick Note").isEmpty()) return;
+        }
+        throw new AssertionError("First tap did not open the Quick Note panel");
+    }
+
+    private void configure(AppWidgetManager manager, int id) {
+        ComponentName config = manager.getAppWidgetInfo(id).configure;
+        if (config != null) runOnMainSync(() -> home.startActivity(
+                new Intent(AppWidgetManager.ACTION_APPWIDGET_CONFIGURE)
+                        .setComponent(config).putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, id)));
+    }
+
     @Override public void onStart() {
         Context ctx = getTargetContext();
         AppWidgetManager manager = AppWidgetManager.getInstance(ctx);
@@ -60,6 +139,8 @@ public class LauncherTest extends Instrumentation {
         Bundle result = new Bundle();
         boolean shown = false;
         try {
+            home = startActivitySync(new Intent(ctx, Home.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
+            resources = ctx.getPackageManager().getResourcesForApplication(APP);
             int id = host.allocateAppWidgetId();
             ComponentName provider = new ComponentName(APP, APP + ".HomeNoteWidgetProvider");
             Bundle size = new Bundle();
@@ -72,15 +153,11 @@ public class LauncherTest extends Instrumentation {
             }
             runOnMainSync(() -> {
                 host.startListening();
-                view = host.createView(ctx, id, manager.getAppWidgetInfo(id));
+                view = host.createView(home, id, manager.getAppWidgetInfo(id));
+                home.setContentView(view);
             });
             ComponentName config = manager.getAppWidgetInfo(id).configure;
-            if (config != null) {
-                ctx.startActivity(new Intent(AppWidgetManager.ACTION_APPWIDGET_CONFIGURE)
-                        .setComponent(config)
-                        .putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, id)
-                        .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
-            }
+            configure(manager, id);
             long deadline = SystemClock.elapsedRealtime() + 10000;
             do {
                 SystemClock.sleep(150);
@@ -98,9 +175,15 @@ public class LauncherTest extends Instrumentation {
                         : labels.toString().contains(TITLE);
             } while (!shown && SystemClock.elapsedRealtime() < deadline);
             result.putString("host", "setup=" + config + " views=" + count + " text=" + labels);
+            if (shown && !locked) {
+                checkTaps(host, manager);
+                result.putString("clicks", "Past, Active, list, grid, first Quick Note tap OK");
+            }
         } catch (Throwable e) {
+            shown = false;
             result.putString("host", android.util.Log.getStackTraceString(e));
         } finally {
+            if (home != null) runOnMainSync(home::finish);
             host.stopListening();
             host.deleteHost();
         }
