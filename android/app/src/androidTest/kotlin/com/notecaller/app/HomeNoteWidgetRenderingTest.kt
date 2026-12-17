@@ -20,6 +20,29 @@ import org.junit.Test
 
 class HomeNoteWidgetRenderingTest {
     @Test
+    fun refreshReadsRestoredTabAndPageAfterEarlierNavigation() {
+        val base = InstrumentationRegistry.getInstrumentation().targetContext
+        val prefs = base.getSharedPreferences("widget_navigation_test", Context.MODE_PRIVATE)
+        val context = object : ContextWrapper(base) {
+            override fun getSharedPreferences(name: String, mode: Int): SharedPreferences = prefs
+        }
+        try {
+            WidgetItemRenderer.setCurrentTab(context, "past")
+            WidgetItemRenderer.setCurrentPage(context, "active", 2)
+            assertEquals("past", WidgetItemRenderer.getCurrentTab(prefs))
+            assertEquals(2, WidgetItemRenderer.getCurrentPage(prefs, "active"))
+            assertTrue(prefs.edit()
+                .putString(WidgetItemRenderer.KEY_WIDGET_TAB, "active")
+                .putInt(WidgetItemRenderer.KEY_PAGE_ACTIVE, 1)
+                .commit())
+            assertEquals("active", WidgetItemRenderer.getCurrentTab(prefs))
+            assertEquals(1, WidgetItemRenderer.getCurrentPage(prefs, "active"))
+        } finally {
+            prefs.edit().clear().commit()
+        }
+    }
+
+    @Test
     fun declaredInitialLayoutInflatesAndGridCanRenderAtUnknownWidth() {
         val instrumentation = InstrumentationRegistry.getInstrumentation()
         val context = instrumentation.targetContext

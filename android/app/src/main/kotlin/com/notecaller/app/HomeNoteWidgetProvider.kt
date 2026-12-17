@@ -64,6 +64,10 @@ class HomeNoteWidgetProvider : AppWidgetProvider() {
         private const val ACTION_TOGGLE_LAYOUT = "com.notecaller.app.ACTION_TOGGLE_WIDGET_LAYOUT"
         private const val ACTION_MIUI_APPWIDGET_UPDATE =
             "miui.appwidget.action.APPWIDGET_UPDATE"
+        // AppWidgetProvider dispatches this hidden system action to both
+        // onEnabled and onUpdate on a first bind or after boot.
+        private const val ACTION_ENABLE_AND_UPDATE =
+            "android.appwidget.action.APPWIDGET_ENABLE_AND_UPDATE"
 
         private const val DEFAULT_TITLE_COLOR = 0xFF1A2530.toInt()
         private const val DEFAULT_CONTENT_COLOR = 0xFF4A5568.toInt()
@@ -474,6 +478,11 @@ class HomeNoteWidgetProvider : AppWidgetProvider() {
     }
 
     override fun onEnabled(context: Context) {
+        initializeTab(context)
+        refreshAll(context)
+    }
+
+    private fun initializeTab(context: Context) {
         try {
             val appContext = context.applicationContext ?: context
             val prefs = appContext.getSharedPreferences(
@@ -483,7 +492,6 @@ class HomeNoteWidgetProvider : AppWidgetProvider() {
             if (!prefs.contains(WidgetItemRenderer.KEY_WIDGET_TAB)) {
                 WidgetItemRenderer.setCurrentTab(appContext, "active")
             }
-            refreshAll(appContext)
         } catch (e: Throwable) {
             Log.e(TAG, "Error in onEnabled: ${e.message}")
         }
@@ -510,16 +518,22 @@ class HomeNoteWidgetProvider : AppWidgetProvider() {
     // A launcher can recreate the host view after the first update. Re-read
     // IDs, dimensions, access and notes once after placement. Never replay
     // an old RemoteViews or a user's tab/page command.
-    private fun publishOnBind(context: Context, ids: IntArray?) {
+    private fun publishOnBind(context: Context, ids: IntArray?, initialize: Boolean = false) {
+        fun publish() {
+            if (initialize) initializeTab(context)
+            refreshAll(context, ids)
+        }
         val pending = goAsync()
         if (pending == null) {
-            refreshAll(context, ids)
+            publish()
             return
         }
-        syncExecutor.execute { refreshAll(context, ids) }
+        syncExecutor.execute { publish() }
         syncExecutor.schedule({
             try {
-                refreshAll(context, ids)
+                // IDs from the original broadcast can already be obsolete.
+                // Use the manager's current IDs or its component fallback.
+                refreshAll(context)
             } finally {
                 pending.finish()
             }
@@ -580,6 +594,7 @@ class HomeNoteWidgetProvider : AppWidgetProvider() {
                     refreshAll(appContext, extraIds)
                 }
                 ACTION_REFRESH -> refreshAll(appContext, extraIds)
+                ACTION_ENABLE_AND_UPDATE -> publishOnBind(appContext, extraIds, initialize = true)
                 AppWidgetManager.ACTION_APPWIDGET_UPDATE,
                 ACTION_MIUI_APPWIDGET_UPDATE -> {
                     publishOnBind(appContext, extraIds)

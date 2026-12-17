@@ -86,8 +86,6 @@ class HomeNoteWidgetHostTest {
             host.stopListening()
             host.deleteHost()
             if (granted) permission("revokebind")
-            WidgetItemRenderer.setCurrentTab(context,
-                original[WidgetItemRenderer.KEY_WIDGET_TAB] as? String ?: "active")
             val editor = prefs.edit()
             for (key in listOf("premium_unlocked", PrivacyWidgetRedactor.KEY_MODE,
                 WidgetItemRenderer.KEY_SNAPSHOT_V2, WidgetItemRenderer.KEY_WIDGET_TAB,
