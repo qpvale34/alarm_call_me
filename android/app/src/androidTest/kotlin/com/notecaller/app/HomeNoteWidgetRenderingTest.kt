@@ -95,7 +95,7 @@ class HomeNoteWidgetRenderingTest {
                 root.layout(0, 0, root.measuredWidth, root.measuredHeight)
                 assertNotNull(root.background)
                 val items = root.findViewById<View>(R.id.widget_items_container)
-                assertNull("Off-page rows should not inflate", root.findViewById<View>(R.id.widget_slot_6))
+                assertNull("Off-page rows should not inflate", root.findViewById<View>(R.id.widget_slot_8))
                 val row = root.findViewById<View>(R.id.widget_grid_row_0)
                 assertTrue("First card row must fit above pagination", row.bottom <= items.height)
                 val content = root.findViewById<View>(R.id.widget_slot_0_content)
@@ -156,6 +156,9 @@ class HomeNoteWidgetRenderingTest {
             val list = provider.buildWidgetRemoteViews(
                 context, widgetId, intArrayOf(widgetId), snapshot, prefs, formatter, pageSize = 6,
             )
+            val compactGrid = provider.buildWidgetRemoteViews(
+                context, widgetId, intArrayOf(widgetId), snapshot, prefs, formatter, pageSize = 8, grid = true,
+            )
             prefs.edit().putInt(WidgetItemRenderer.KEY_PAGE_ACTIVE, 1).commit()
             val secondPage = provider.buildWidgetRemoteViews(
                 context, widgetId, intArrayOf(widgetId), snapshot, prefs, formatter, pageSize = 6,
@@ -170,6 +173,10 @@ class HomeNoteWidgetRenderingTest {
                 pageSize = HomeNoteWidgetProvider.resolvePageSize(options, grid = true), grid = true,
             )
             instrumentation.runOnMainSync {
+                val compactRoot = compactGrid.apply(context, null)
+                assertEquals("Note 8", compactRoot.findViewById<TextView>(R.id.widget_slot_7_title).text.toString())
+                assertTrue(compactRoot.findViewById<View>(R.id.widget_slot_7).hasOnClickListeners())
+                assertNull(compactRoot.findViewById<View>(R.id.widget_slot_8))
                 val listRoot = list.apply(context, null)
                 assertNull(listRoot.findViewById<View>(R.id.widget_slot_6))
                 assertEquals("Note 6", listRoot.findViewById<TextView>(R.id.widget_slot_5_title).text.toString())

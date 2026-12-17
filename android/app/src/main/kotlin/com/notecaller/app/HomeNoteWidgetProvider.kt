@@ -78,9 +78,10 @@ class HomeNoteWidgetProvider : AppWidgetProvider() {
         private const val PAGINATION_HEIGHT_DP = 30
         private const val CARD_ROW_HEIGHT_DP = 65
         private const val ALTERNATE_LAYOUT = "widget_alternate_layout"
-        // The small layouts omit the extra 19 cards. Hidden views also cost
-        // inflation time in the launcher, even when only one note is visible.
-        private const val SMALL_SLOT_COUNT = 6
+        // The compact 5x4 grid fits four rows. Avoid inflating all 25 slots
+        // when switching tabs on the usual eight-card home screen.
+        private const val SMALL_GRID_SLOTS = 8
+        private const val SMALL_LIST_SLOTS = 6
 
         private val SLOT_IDS = arrayOf(
             SlotViewIds(
@@ -533,16 +534,16 @@ class HomeNoteWidgetProvider : AppWidgetProvider() {
             publish()
             return
         }
-        syncExecutor.execute { publish() }
-        syncExecutor.schedule({
+        syncExecutor.execute {
             try {
-                // IDs from the original broadcast can already be obsolete.
-                // Use the manager's current IDs or its component fallback.
-                refreshAll(context)
+                publish()
             } finally {
+                // Don't hold the broadcast queue through the settle delay:
+                // Android can serialize the user's first tap behind it.
+                syncExecutor.schedule({ refreshAll(context) }, HOST_SETTLE_MS, TimeUnit.MILLISECONDS)
                 pending.finish()
             }
-        }, HOST_SETTLE_MS, TimeUnit.MILLISECONDS)
+        }
     }
 
     // NOTE: Intentionally do NOT call super.onReceive(context, intent) to avoid
@@ -896,7 +897,8 @@ class HomeNoteWidgetProvider : AppWidgetProvider() {
         val titleOnly = snapshot.privacyMode == PrivacyWidgetRedactor.TITLE_ONLY
         val hidden = snapshot.privacyMode == PrivacyWidgetRedactor.HIDDEN
 
-        val small = minOf(pageSize, items.size) <= SMALL_SLOT_COUNT
+        val compactSlots = if (grid) SMALL_GRID_SLOTS else SMALL_LIST_SLOTS
+        val small = minOf(pageSize, items.size) <= compactSlots
         val alternate = widgetData.all[ALTERNATE_LAYOUT] == true
         val layout = when {
             alternate && small && grid -> R.layout.widget_rebind_grid_small
@@ -908,7 +910,7 @@ class HomeNoteWidgetProvider : AppWidgetProvider() {
             grid -> R.layout.widget_layout_grid
             else -> R.layout.widget_layout
         }
-        val slotCount = if (small) SMALL_SLOT_COUNT else SLOT_IDS.size
+        val slotCount = if (small) compactSlots else SLOT_IDS.size
         val rowCount = (slotCount + 1) / 2
         return RemoteViews(context.packageName, layout).apply {
             // 1. Localized quick action labels & tab labels with live counts

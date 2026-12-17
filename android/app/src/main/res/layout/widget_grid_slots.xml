@@ -72,4 +72,28 @@
             </LinearLayout>
         </LinearLayout>
     </LinearLayout>
+    <LinearLayout android:id="@+id/widget_grid_row_3" style="@style/WidgetNoteGridRow">
+        <LinearLayout android:id="@+id/widget_slot_6" style="@style/WidgetNoteCard.Grid.Start">
+            <TextView android:id="@+id/widget_slot_6_title" style="@style/WidgetNoteTitle" />
+            <TextView android:id="@+id/widget_slot_6_content" style="@style/WidgetNotePreview" />
+            <LinearLayout style="@style/WidgetNoteMetaRow">
+                <ImageView android:id="@+id/widget_slot_6_pin" style="@style/WidgetNotePin" />
+                <TextView android:id="@+id/widget_slot_6_date" style="@style/WidgetNoteDate" />
+                <ImageView android:id="@+id/widget_slot_6_badges" style="@style/WidgetNoteDelivery" />
+                <ImageView android:id="@+id/widget_slot_6_repeat" style="@style/WidgetNoteRepeat" />
+                <TextView android:id="@+id/widget_slot_6_meta_badges" style="@style/WidgetNoteBadges" />
+            </LinearLayout>
+        </LinearLayout>
+        <LinearLayout android:id="@+id/widget_slot_7" style="@style/WidgetNoteCard.Grid">
+            <TextView android:id="@+id/widget_slot_7_title" style="@style/WidgetNoteTitle" />
+            <TextView android:id="@+id/widget_slot_7_content" style="@style/WidgetNotePreview" />
+            <LinearLayout style="@style/WidgetNoteMetaRow">
+                <ImageView android:id="@+id/widget_slot_7_pin" style="@style/WidgetNotePin" />
+                <TextView android:id="@+id/widget_slot_7_date" style="@style/WidgetNoteDate" />
+                <ImageView android:id="@+id/widget_slot_7_badges" style="@style/WidgetNoteDelivery" />
+                <ImageView android:id="@+id/widget_slot_7_repeat" style="@style/WidgetNoteRepeat" />
+                <TextView android:id="@+id/widget_slot_7_meta_badges" style="@style/WidgetNoteBadges" />
+            </LinearLayout>
+        </LinearLayout>
+    </LinearLayout>
 </merge>
