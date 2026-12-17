@@ -528,7 +528,11 @@ class _MyAppState extends State<MyApp> with WidgetsBindingObserver {
         break;
       }
     }
-    targetNote ??= await _noteDbHelper.getById(noteId);
+    if (targetNote == null) {
+      targetNote = await _noteDbHelper.getById(noteId);
+      // The widget can point at a newer database snapshot than the open UI.
+      if (targetNote != null) await cubit.loadNotes(showLoading: false);
+    }
 
     if (targetNote == null) {
       AppLogger.log("Note not found: $noteId");

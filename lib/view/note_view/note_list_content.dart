@@ -90,7 +90,9 @@ class _NoteListContentState extends State<NoteListContent>
     final reveal = NoteRevealScope.maybeOf(context)?.onReveal;
     final id =
         await NoteEditorView.open(Navigator.of(context), existingNote: note);
-    if (id != null && mounted) reveal?.call(id);
+    // Saving can replace the source list (for example a filtered search).
+    // The home screen owns this callback and checks its own lifecycle.
+    if (id != null) reveal?.call(id);
   }
 
   static const _layoutKey = 'note_list_grid';

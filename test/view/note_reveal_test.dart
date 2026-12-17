@@ -50,7 +50,7 @@ class _Alarms extends AlarmCoordinator {
   @override
   Future<AlarmCommandResult<DateTime>> scheduleTrackedNote(NoteModel note,
           {DateTime? now, bool replaceExisting = true}) async =>
-      const AlarmCommandResult<DateTime>(value: null);
+      AlarmCommandResult<DateTime>(value: note.alarmTime);
 }
 
 class _Sync extends HomeWidgetSyncHelper {
@@ -140,19 +140,27 @@ void main() {
       await tester.pump();
       expect(find.byKey(const Key('note-glow-n29')), findsNothing);
 
+      // Wait for the route transition and the first frame containing the
+      // pulse. pumpAndSettle here would fast-forward through the whole glow.
+      Future<void> waitForReturn() async {
+        final glow = find.byKey(const Key('note-glow-n29'));
+        for (var frame = 0; frame < 120 && glow.evaluate().isEmpty; frame++) {
+          await tester.pump(const Duration(milliseconds: 16));
+        }
+        expect(find.byType(NoteEditorView), findsNothing);
+        expect(find.byKey(const Key('note_title_n29')).hitTestable(),
+            findsOneWidget);
+        expect(glow, findsOneWidget);
+        await tester.pumpAndSettle();
+      }
+
       // Viewing the same note twice should restart the pulse on return.
       await tester.tap(
           find.byKey(Key(grid ? 'grid_note_show_more_n29' : 'note_title_n29')));
       await tester.pumpAndSettle();
       expect(find.byType(NoteEditorView), grid ? findsNothing : findsOneWidget);
       await tester.binding.handlePopRoute();
-      // Reverse the route, dispose its overlay and lay out the revealed card.
-      for (var i = 0; i < 16; i++) {
-        await tester.pump(const Duration(milliseconds: 40));
-      }
-      expect(find.byType(NoteEditorView), findsNothing);
-      expect(find.byKey(const Key('note-glow-n29')), findsOneWidget);
-      await tester.pumpAndSettle();
+      await waitForReturn();
 
       if (!grid) {
         await tester.tap(find.byKey(const Key('note_title_n29')));
@@ -167,15 +175,10 @@ void main() {
         tester.binding.defaultBinaryMessenger
             .setMockMessageHandler('flutter/assets', (_) async => null);
         await tester.tap(save);
-        for (var i = 0; i < 12; i++) {
-          await tester.pump(const Duration(milliseconds: 50));
-        }
+        await waitForReturn();
         tester.binding.defaultBinaryMessenger
             .setMockMessageHandler('flutter/assets', null);
         expect(db.store['n29']!.textContent, 'Updated content');
-        expect(find.byType(NoteEditorView), findsNothing);
-        expect(find.byKey(const Key('note-glow-n29')), findsOneWidget);
-        await tester.pumpAndSettle();
       }
 
       key.currentState!.revealNote('expired');
