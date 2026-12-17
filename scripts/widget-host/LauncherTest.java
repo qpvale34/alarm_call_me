@@ -33,7 +33,12 @@ public class LauncherTest extends Instrumentation {
         }
     }
 
-    @Override public void onCreate(Bundle args) { start(); }
+    private boolean locked;
+
+    @Override public void onCreate(Bundle args) {
+        locked = "locked".equals(args.getString("state"));
+        start();
+    }
 
     private AppWidgetHostView view;
     private final StringBuilder labels = new StringBuilder();
@@ -89,7 +94,8 @@ public class LauncherTest extends Instrumentation {
                     count = 0;
                     inspect(view);
                 });
-                shown = labels.toString().contains(TITLE);
+                shown = locked ? labels.toString().contains("Premium") && labels.indexOf(TITLE) < 0
+                        : labels.toString().contains(TITLE);
             } while (!shown && SystemClock.elapsedRealtime() < deadline);
             result.putString("host", "setup=" + config + " views=" + count + " text=" + labels);
         } catch (Throwable e) {

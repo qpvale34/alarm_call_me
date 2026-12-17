@@ -12,34 +12,38 @@ javac --release 8 -cp "$jar" -d "$tmp/classes" "$src/LauncherTest.java"
 "$tools/d8" --lib "$jar" --min-api 26 --output "$tmp" "$tmp"/classes/dev/notecaller/launchertest/*.class
 "$tools/aapt2" link -I "$jar" --manifest "$src/AndroidManifest.xml" -o "$tmp/host.apk"
 zip -jq "$tmp/host.apk" "$tmp/classes.dex"
-key="$HOME/.android/debug.keystore"
-if [[ ! -e "$key" ]]; then
-  key="$tmp/test.jks"
-  keytool -genkeypair -keystore "$key" -storepass android -keypass android -alias androiddebugkey \
-    -dname CN=WidgetTest -keyalg RSA -validity 2
-fi
+key="$tmp/test.jks"
+keytool -genkeypair -keystore "$key" -storepass android -keypass android -alias androiddebugkey \
+  -dname CN=WidgetTest -keyalg RSA -validity 2
 sign=("$tools/apksigner" sign --ks "$key" --ks-pass pass:android --ks-key-alias androiddebugkey)
 "${sign[@]}" "$tmp/host.apk"
 adb install -t "$tmp/host.apk"
 adb shell appwidget grantbind --package dev.notecaller.launchertest
 adb shell getprop ro.product.cpu.abilist
 failed=0
-for apk in "$@"; do
-  echo "Testing $apk"
-  # Historical runs used different signing keys. Only re-sign a disposable copy
-  # when explicitly comparing past releases. Never modify the uploaded APK.
-  if [[ "${COMPARE_PAST_BUILDS:-}" == true ]]; then
-    "${sign[@]}" --out "$tmp/previous.apk" "$apk"
-    apk="$tmp/previous.apk"
-  fi
-  adb install "$apk"
-  adb logcat -c
-  adb shell 'am instrument -w dev.notecaller.launchertest/.LauncherTest\$Seed' | tee "$tmp/seed"
-  adb shell am instrument -w dev.notecaller.launchertest/.LauncherTest | tee "$tmp/result"
-  if ! grep -q 'INSTRUMENTATION_CODE: -1' "$tmp/seed" || ! grep -q 'INSTRUMENTATION_CODE: -1' "$tmp/result"; then
+check_host() {
+  adb shell am instrument -w -e state "$1" dev.notecaller.launchertest/.LauncherTest | tee "$tmp/result"
+  if ! grep -q 'INSTRUMENTATION_CODE: -1' "$tmp/result"; then
     adb logcat -d -v brief | grep -iE 'widget|RemoteViews|AndroidRuntime|Inflat[eio]|exception' | grep -v 'BestClock' | tail -100 || true
     failed=1
   fi
+}
+for apk in "$@"; do
+  echo "Testing original $apk on first install"
+  adb install "$apk"
+  adb logcat -c
+  check_host locked
+  adb uninstall com.notecaller.app
+
+  # Only the fixture writer needs matching signatures. The uploaded APK and
+  # its signing key are never modified or used to sign instrumentation.
+  echo "Testing temporary copy of $apk with a sample note"
+  "${sign[@]}" --out "$tmp/fixture.apk" "$apk"
+  adb install "$tmp/fixture.apk"
+  adb logcat -c
+  adb shell 'am instrument -w dev.notecaller.launchertest/.LauncherTest\$Seed' | tee "$tmp/seed"
+  grep -q 'INSTRUMENTATION_CODE: -1' "$tmp/seed"
+  check_host unlocked
   adb uninstall com.notecaller.app
 done
 exit "$failed"
