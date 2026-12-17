@@ -1,0 +1,46 @@
+name: Compare widget release APKs
+on:
+  workflow_dispatch:
+    inputs:
+      before:
+        description: Earlier APK workflow run ID
+        required: true
+      after:
+        description: Later APK workflow run ID
+        required: true
+permissions:
+  contents: read
+  actions: read
+jobs:
+  compare:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: android-release-apk
+          path: before
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+          run-id: ${{ inputs.before }}
+      - uses: actions/download-artifact@v4
+        with:
+          name: android-release-apk
+          path: after
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+          run-id: ${{ inputs.after }}
+      - name: Prepare emulator
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+          sdkmanager 'platforms;android-35' 'build-tools;35.0.0'
+      - uses: reactivecircus/android-emulator-runner@v2
+        env:
+          COMPARE_PAST_BUILDS: 'true'
+        with:
+          api-level: 35
+          target: google_apis
+          arch: x86_64
+          disable-animations: true
+          script: bash scripts/widget-host/verify.sh before/app/outputs/flutter-apk/app-release.apk after/app/outputs/flutter-apk/app-release.apk
