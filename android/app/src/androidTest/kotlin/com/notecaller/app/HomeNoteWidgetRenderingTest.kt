@@ -402,6 +402,7 @@ class HomeNoteWidgetRenderingTest {
         instrumentation.runOnMainSync {
             val density = context.resources.displayMetrics.density
             for (layout in intArrayOf(R.layout.widget_layout, R.layout.widget_layout_grid,
+                R.layout.widget_layout_small, R.layout.widget_layout_grid_small,
                 R.layout.widget_initial, R.layout.locked_widget_layout)) {
                 val root = RemoteViews(context.packageName, layout).apply(context, null)
                 for (widthDp in intArrayOf(110, 180, 360)) {
@@ -422,11 +423,7 @@ class HomeNoteWidgetRenderingTest {
                     } finally {
                         bitmap.recycle()
                     }
-                    val expectedPadding = when (layout) {
-                        R.layout.widget_initial -> 8
-                        R.layout.locked_widget_layout -> 3
-                        else -> 10
-                    }
+                    val expectedPadding = if (layout == R.layout.locked_widget_layout) 3 else 8
                     assertEquals((expectedPadding * density).roundToInt(), root.paddingTop)
                     assertEquals(root.paddingTop, root.paddingBottom)
                 }

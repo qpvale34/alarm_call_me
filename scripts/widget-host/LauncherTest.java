@@ -81,7 +81,11 @@ public class LauncherTest extends Instrumentation {
             runOnMainSync(() -> found[0] = condition.getAsBoolean());
             if (found[0]) return;
         } while (SystemClock.elapsedRealtime() < until);
-        throw new AssertionError("Missing " + expected);
+        runOnMainSync(() -> {
+            labels.setLength(0);
+            inspect(view);
+        });
+        throw new AssertionError("Missing " + expected + " actual: " + labels);
     }
 
     private void tap(String name) {
@@ -89,13 +93,17 @@ public class LauncherTest extends Instrumentation {
                 && find(name).getWidth() > 0, name);
         runOnMainSync(() -> {
             View target = find(name);
+            android.util.Log.i("WidgetTapTest", "Tapping " + name + " title=" + firstTitle()
+                    + " screen=" + labels);
             int[] xy = new int[2];
             target.getLocationInWindow(xy);
             long t = SystemClock.uptimeMillis();
             for (int action : new int[]{MotionEvent.ACTION_DOWN, MotionEvent.ACTION_UP}) {
                 MotionEvent e = MotionEvent.obtain(t, t + action * 40, action,
                         xy[0] + target.getWidth() / 2f, xy[1] + target.getHeight() / 2f, 0);
-                home.dispatchTouchEvent(e);
+                boolean handled = home.dispatchTouchEvent(e);
+                android.util.Log.i("WidgetTapTest", name + " handled=" + handled + " at "
+                        + e.getX() + "," + e.getY() + " focused=" + home.hasWindowFocus());
                 e.recycle();
             }
         });
