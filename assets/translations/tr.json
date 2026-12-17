@@ -599,7 +599,7 @@
     "imageNoteTitle": "Görsel notu",
     "imageOnlyFallback": "Görsel notu",
     "title": "Hızlı Not",
-    "hint": "Tarihsiz ve geçmişe dönük notlar her gün saat {time} için kaydedilir. Bu saat ayarlardan değiştirilebilir.",
+    "hint": "Tarihsiz ve geçmiş tarihli alınan notlar günlük tekrarlı olarak saat {time} için kaydedilir. Bu saat ayarlardan değiştirilebilir. Aynı saat ve dakika için alınan ilk nottan sonraki notlar otomatik olarak bildirim şeklinde hatırlatılır.",
     "inputHint": "Örn. Yarın 09:00'da faturayı öde",
     "call": "Arama",
     "notification": "Bildirim",

@@ -5,6 +5,7 @@ import 'package:clock_analog/services/app_update_service.dart';
 import 'package:clock_analog/view/home_view/app_update_notice.dart';
 import 'package:clock_analog/view/note_view/active_notes_view.dart';
 import 'package:clock_analog/view/note_view/note_editor_view.dart';
+import 'package:clock_analog/view/note_view/note_reveal.dart';
 import 'package:clock_analog/view/note_view/past_notes_view.dart';
 import 'package:clock_analog/view/note_view/search_notes_view.dart';
 import 'package:clock_analog/view/settings_view/settings_view.dart';
@@ -17,11 +18,24 @@ class HomeScreen extends StatefulWidget {
   final int initialIndex;
   const HomeScreen({super.key, this.initialIndex = 0});
   @override
-  State<HomeScreen> createState() => _HomeScreenState();
+  HomeScreenState createState() => HomeScreenState();
 }
 
-class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
+class HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
   late int _currentIndex;
+  NoteReveal? _reveal;
+
+  void revealNote(String id) {
+    if (!mounted) return;
+    final notes = context.read<NoteCubit>();
+    final active = notes.activeNotes.any((note) => note.id == id);
+    if (!active && !notes.pastNotes.any((note) => note.id == id)) return;
+    setState(() {
+      _currentIndex = active ? 0 : 1;
+      _builtTabIndexes.add(_currentIndex);
+      _reveal = NoteReveal(id);
+    });
+  }
 
   static const Color _activeColor = Color(0xFFF5A623);
   static const double _bottomNavPillHeight = 82;
@@ -91,6 +105,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
     if (oldWidget.initialIndex != widget.initialIndex &&
         _currentIndex != widget.initialIndex) {
       setState(() {
+        _reveal = null;
         _currentIndex = widget.initialIndex;
         _builtTabIndexes.add(_currentIndex);
       });
@@ -102,6 +117,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
       return;
     }
     setState(() {
+      _reveal = null;
       _currentIndex = index;
       _builtTabIndexes.add(index);
     });
@@ -152,7 +168,14 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
                 Expanded(
                   child: IndexedStack(
                     index: _currentIndex,
-                    children: List.generate(_tabs.length, _buildTab),
+                    children: List.generate(
+                      _tabs.length,
+                      (index) => NoteRevealScope(
+                        request: index == _currentIndex ? _reveal : null,
+                        onReveal: revealNote,
+                        child: _buildTab(index),
+                      ),
+                    ),
                   ),
                 ),
               ]),
@@ -187,13 +210,10 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
                         child: InkWell(
                           key: const Key('home_add_note_fab'),
                           customBorder: const CircleBorder(),
-                          onTap: () {
-                            Navigator.push(
-                              context,
-                              MaterialPageRoute(
-                                builder: (context) => const NoteEditorView(),
-                              ),
-                            );
+                          onTap: () async {
+                            final id = await NoteEditorView.open(
+                                Navigator.of(context));
+                            if (id != null) revealNote(id);
                           },
                           child: Container(
                             width: 56,

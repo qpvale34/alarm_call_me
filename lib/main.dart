@@ -101,6 +101,7 @@ class _MyAppState extends State<MyApp> with WidgetsBindingObserver {
   late final CallOccurrenceRepository _callOccurrenceRepository =
       CallOccurrenceRepository(database: _noteDbHelper);
   final GlobalKey<NavigatorState> _navigatorKey = GlobalKey<NavigatorState>();
+  final _homeKey = GlobalKey<HomeScreenState>();
   final Completer<void> _navigatorReady = Completer<void>();
   final ValueNotifier<bool> _isAppInBackground = ValueNotifier<bool>(false);
   final ValueNotifier<bool> _privacyCallActive = ValueNotifier<bool>(false);
@@ -459,10 +460,7 @@ class _MyAppState extends State<MyApp> with WidgetsBindingObserver {
       ),
     );
     if (note == null || !mounted) return;
-    await nav.push(
-      MaterialPageRoute(builder: (_) => NoteEditorView(existingNote: note)),
-    );
-    _refreshNotes();
+    _homeKey.currentState?.revealNote(note.id);
   }
 
   void _drainPendingWidgetNavigation() {
@@ -496,11 +494,11 @@ class _MyAppState extends State<MyApp> with WidgetsBindingObserver {
   Future<void> _openCreateNote({String? initialAction}) async {
     await _navigatorReady.future;
     if (!mounted) return;
-    await _navigatorKey.currentState?.push(
-      MaterialPageRoute(
-        builder: (context) => NoteEditorView(initialAction: initialAction),
-      ),
-    );
+    final navigator = _navigatorKey.currentState;
+    if (navigator == null) return;
+    final id =
+        await NoteEditorView.open(navigator, initialAction: initialAction);
+    if (id != null) _homeKey.currentState?.revealNote(id);
   }
 
   Future<void> _openNoteById(String noteId) async {
@@ -536,13 +534,10 @@ class _MyAppState extends State<MyApp> with WidgetsBindingObserver {
       AppLogger.log("Note not found: $noteId");
       return;
     }
-    final resolvedNote = targetNote;
-    await _navigatorKey.currentState?.push(
-      MaterialPageRoute(
-        builder: (context) => NoteEditorView(existingNote: resolvedNote),
-      ),
-    );
-    _refreshNotes();
+    final navigator = _navigatorKey.currentState;
+    if (navigator == null) return;
+    final id = await NoteEditorView.open(navigator, existingNote: targetNote);
+    if (id != null) _homeKey.currentState?.revealNote(id);
   }
 
   void _refreshNotes() {
@@ -1555,7 +1550,7 @@ class _MyAppState extends State<MyApp> with WidgetsBindingObserver {
                   },
                 );
               },
-              home: const HomeScreen(),
+              home: HomeScreen(key: _homeKey),
             ),
           );
         },

@@ -42,8 +42,7 @@
                     android:layout_height="16dp"
                     android:src="@drawable/widget_indicator_pin"
                     android:visibility="gone"
-                    android:layout_marginEnd="6dp"
-                    android:tint="#F5A623"/>
+                    android:layout_marginEnd="6dp"/>
 
                 <TextView
                     android:id="@+id/widget_item_title"
@@ -82,7 +81,6 @@
                     android:layout_width="20dp"
                     android:layout_height="20dp"
                     android:layout_marginEnd="5dp"
-                    android:background="@drawable/neu_flat"
                     android:contentDescription="Reminder delivery mode"
                     android:padding="3dp"
                     android:scaleType="centerInside"

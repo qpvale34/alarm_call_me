@@ -256,8 +256,7 @@
                 android:layout_width="14dp"
                 android:layout_height="14dp"
                 android:layout_marginEnd="6dp"
-                android:src="@drawable/widget_indicator_pin"
-                android:tint="#F5A623" />
+                android:src="@drawable/widget_indicator_pin" />
 
             <TextView
                 android:id="@+id/widget_preview_item_1_title"
@@ -309,8 +308,7 @@
             <ImageView
                 android:layout_width="14dp"
                 android:layout_height="14dp"
-                android:src="@drawable/widget_indicator_voice"
-                android:tint="#F5A623" />
+                android:src="@drawable/widget_ic_call" />
         </LinearLayout>
     </LinearLayout>
 
@@ -367,8 +365,7 @@
             <ImageView
                 android:layout_width="14dp"
                 android:layout_height="14dp"
-                android:src="@drawable/widget_indicator_text"
-                android:tint="#F5A623" />
+                android:src="@drawable/widget_ic_notification" />
         </LinearLayout>
     </LinearLayout>
 </LinearLayout>

@@ -105,7 +105,6 @@
         <item name="android:layout_width">22dp</item>
         <item name="android:layout_height">22dp</item>
         <item name="android:layout_marginStart">6dp</item>
-        <item name="android:background">@drawable/neu_flat</item>
         <item name="android:padding">3dp</item>
         <item name="android:scaleType">centerInside</item>
         <item name="android:visibility">gone</item>

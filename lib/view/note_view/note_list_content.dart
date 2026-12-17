@@ -12,6 +12,7 @@ import 'package:clock_analog/utils/localization_utils.dart';
 import 'package:clock_analog/view/common_widget/interactive_note_content.dart';
 import 'package:clock_analog/view/common_widget/neumorphic_controls.dart';
 import 'package:clock_analog/view/note_view/note_editor_view.dart';
+import 'package:clock_analog/view/note_view/note_reveal.dart';
 import 'package:clock_analog/view/note_view/widgets/deliberate_swipe_to_delete.dart';
 import 'package:clock_analog/view/note_view/widgets/note_attachment_preview.dart';
 import 'package:clock_analog/view/note_view/widgets/note_header_button.dart';
@@ -53,7 +54,45 @@ class _NoteCardKey extends ValueKey<String> {
   const _NoteCardKey(super.value);
 }
 
-class _NoteListContentState extends State<NoteListContent> {
+class _NoteListContentState extends State<NoteListContent>
+    with SingleTickerProviderStateMixin {
+  final _locator = NoteLocator();
+  NoteReveal? _request;
+  NoteReveal? _glowing;
+  late final _pulse = AnimationController(
+    vsync: this,
+    duration: const Duration(seconds: 1),
+    animationBehavior: AnimationBehavior.preserve,
+  );
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final request = NoteRevealScope.maybeOf(context)?.request;
+    if (_request == request) return;
+    _request = request;
+    _glowing = null;
+    _pulse.stop();
+    if (request != null) unawaited(_reveal(request));
+  }
+
+  Future<void> _reveal(NoteReveal request) async {
+    final found = await _locator.reveal(() => mounted && _request == request
+        ? _noteIndexes[_NoteCardKey(request.id)]
+        : null);
+    if (!found || !mounted || _request != request) return;
+    setState(() => _glowing = request);
+    await _pulse.forward(from: 0);
+    if (mounted && _glowing == request) setState(() => _glowing = null);
+  }
+
+  Future<void> _openEditor(NoteModel note) async {
+    final reveal = NoteRevealScope.maybeOf(context)?.onReveal;
+    final id =
+        await NoteEditorView.open(Navigator.of(context), existingNote: note);
+    if (id != null && mounted) reveal?.call(id);
+  }
+
   static const _layoutKey = 'note_list_grid';
   static final _gridLayout = ValueNotifier(false);
   late final Future<SharedPreferences> _preferences;
@@ -121,6 +160,8 @@ class _NoteListContentState extends State<NoteListContent> {
 
   @override
   void dispose() {
+    _pulse.dispose();
+    _locator.scroll.dispose();
     _customization.notifier.removeListener(_onCustomizationChanged);
     super.dispose();
   }
@@ -218,6 +259,7 @@ class _NoteListContentState extends State<NoteListContent> {
             findChildIndexCallback: (key) => _noteIndexes[key],
           );
           return CustomScrollView(
+            controller: _locator.scroll,
             scrollCacheExtent: const ScrollCacheExtent.pixels(320),
             slivers: [
               SliverPadding(
@@ -229,6 +271,7 @@ class _NoteListContentState extends State<NoteListContent> {
                 ),
                 sliver: grid
                     ? SliverGrid(
+                        key: _locator.sliverKey,
                         gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
                           crossAxisCount: constraints.maxWidth >= 900 ? 3 : 2,
                           crossAxisSpacing: 10,
@@ -239,7 +282,7 @@ class _NoteListContentState extends State<NoteListContent> {
                         ),
                         delegate: delegate,
                       )
-                    : SliverList(delegate: delegate),
+                    : SliverList(key: _locator.sliverKey, delegate: delegate),
               ),
             ],
           );
@@ -319,7 +362,7 @@ class _NoteListContentState extends State<NoteListContent> {
     required double screenWidth,
     required double dpr,
   }) {
-    final card = _buildNoteCardBody(
+    final body = _buildNoteCardBody(
       context,
       note,
       compact: compact,
@@ -329,6 +372,21 @@ class _NoteListContentState extends State<NoteListContent> {
       isDark: isDark,
       screenWidth: screenWidth,
       dpr: dpr,
+    );
+    final card = Stack(
+      fit: StackFit.passthrough,
+      children: [
+        body,
+        if (_glowing?.id == note.id)
+          Positioned.fill(
+            bottom: 16,
+            child: NoteGlow(
+              key: ValueKey('note-glow-${note.id}'),
+              animation: _pulse,
+              color: colorScheme.primary,
+            ),
+          ),
+      ],
     );
     return DragTarget<String>(
       key: _NoteCardKey(note.id),
@@ -482,14 +540,7 @@ class _NoteListContentState extends State<NoteListContent> {
         unawaited(_deleteWithUndo(note));
       },
       child: GestureDetector(
-        onTap: () {
-          Navigator.push(
-            context,
-            MaterialPageRoute(
-              builder: (context) => NoteEditorView(existingNote: note),
-            ),
-          );
-        },
+        onTap: () => _openEditor(note),
         child: RepaintBoundary(
           key: ValueKey('note-surface-${note.id}-$surfaceColor'),
           child: Padding(
@@ -969,7 +1020,7 @@ class _NoteListContentState extends State<NoteListContent> {
       if (note.contactName.trim().isNotEmpty) note.contactName.trim(),
       _formatAlarmTime(parentContext, note.nextAlarmTime ?? note.alarmTime),
     ];
-    await showModalBottomSheet<void>(
+    final edit = await showModalBottomSheet<bool>(
       context: parentContext,
       isScrollControlled: true,
       backgroundColor: Theme.of(parentContext).colorScheme.surface,
@@ -1048,16 +1099,7 @@ class _NoteListContentState extends State<NoteListContent> {
                         style: FilledButton.styleFrom(
                           backgroundColor: sheetPaletteAccent,
                         ),
-                        onPressed: () {
-                          Navigator.pop(sheetCtx);
-                          Navigator.push(
-                            parentContext,
-                            MaterialPageRoute(
-                              builder: (_) =>
-                                  NoteEditorView(existingNote: note),
-                            ),
-                          );
-                        },
+                        onPressed: () => Navigator.pop(sheetCtx, true),
                         icon: const Icon(Icons.edit_rounded, size: 18),
                         label: Text(
                           trOrFallback('note.edit', 'Düzenle'),
@@ -1072,6 +1114,12 @@ class _NoteListContentState extends State<NoteListContent> {
         );
       },
     );
+    if (!mounted) return;
+    if (edit == true) {
+      await _openEditor(note);
+    } else {
+      NoteRevealScope.maybeOf(this.context)?.onReveal(note.id);
+    }
   }
 
   bool _hasAnyMediaBadge(NoteModel note) {

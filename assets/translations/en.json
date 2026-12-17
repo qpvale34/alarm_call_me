@@ -599,7 +599,7 @@
     "imageNoteTitle": "Image note",
     "imageOnlyFallback": "Image note",
     "title": "Quick Note",
-    "hint": "Past or undated notes repeat daily at {time}. You can change this time in Settings.",
+    "hint": "Notes without a date or with a past date repeat daily at {time}. You can change this time in Settings. If several notes are scheduled for the same minute, all but the first are delivered as notifications.",
     "inputHint": "E.g. Pay the bill tomorrow at 09:00",
     "call": "Call",
     "notification": "Notification",

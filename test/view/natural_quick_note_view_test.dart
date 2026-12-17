@@ -550,7 +550,9 @@ void main() {
     expect(en, isNot(contains('Write a reminder with a date and time')));
     expect(tr, contains('{time}'));
     expect(en, contains('{time}'));
-    expect(tr, endsWith('ayarlardan değiştirilebilir.'));
-    expect(en, endsWith('in Settings.'));
+    expect(tr, contains('ayarlardan değiştirilebilir.'));
+    expect(en, contains('in Settings.'));
+    expect(tr, endsWith('bildirim şeklinde hatırlatılır.'));
+    expect(en, endsWith('all but the first are delivered as notifications.'));
   });
 }

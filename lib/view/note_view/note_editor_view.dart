@@ -47,6 +47,24 @@ class NoteEditorView extends StatefulWidget {
   const NoteEditorView(
       {super.key, this.existingNote, this.initialAction, this.premiumService});
 
+  /// Return the saved ID, or the viewed note's ID on back. Wait for the
+  /// transition so the highlight is visible for the full second.
+  static Future<String?> open(
+    NavigatorState navigator, {
+    NoteModel? existingNote,
+    String? initialAction,
+  }) async {
+    final route = MaterialPageRoute<String>(
+      builder: (_) => NoteEditorView(
+        existingNote: existingNote,
+        initialAction: initialAction,
+      ),
+    );
+    final savedId = await navigator.push(route);
+    await route.completed;
+    return savedId ?? existingNote?.id;
+  }
+
   @override
   State<NoteEditorView> createState() => _NoteEditorViewState();
 }
@@ -575,8 +593,9 @@ class _NoteEditorViewState extends State<NoteEditorView> {
 
     setState(() => _isSaving = true);
     try {
-      if (await _persistNote()) {
-        if (mounted) Navigator.pop(context);
+      final savedId = await _persistNote();
+      if (savedId != null) {
+        if (mounted) Navigator.pop(context, savedId);
         return;
       }
     } catch (error, stackTrace) {
@@ -592,7 +611,7 @@ class _NoteEditorViewState extends State<NoteEditorView> {
     }
   }
 
-  Future<bool> _persistNote() async {
+  Future<String?> _persistNote() async {
     final noteCubit = context.read<NoteCubit>();
     final contactId = _selectedContact?.id ?? TemplateContacts.customContactId;
     final contactName = _callerNameController.text.isNotEmpty
@@ -616,7 +635,7 @@ class _NoteEditorViewState extends State<NoteEditorView> {
             notificationImagePath: savedAvatarPath,
           )
         : await _callerAvatarService.prepare(selectedImagePath);
-    if (!mounted) return false;
+    if (!mounted) return null;
     final contactImagePath = preparedAvatar.displayImagePath;
     final notificationAvatarPath = preparedAvatar.notificationImagePath;
 
@@ -668,7 +687,9 @@ class _NoteEditorViewState extends State<NoteEditorView> {
         clearTitleColorPalette: _titleColorPalette == null,
         updatedAt: DateTime.now(),
       );
-      return noteCubit.updateNote(updatedNote, waitForAlarmSync: false);
+      final saved =
+          await noteCubit.updateNote(updatedNote, waitForAlarmSync: false);
+      return saved ? updatedNote.id : null;
     }
 
     final note = await noteCubit.createNote(
@@ -696,7 +717,7 @@ class _NoteEditorViewState extends State<NoteEditorView> {
       colorPalette: _noteColorPalette,
       titleColorPalette: _titleColorPalette,
     );
-    return note != null;
+    return note?.id;
   }
 
   Widget _buildContactSelector() {
