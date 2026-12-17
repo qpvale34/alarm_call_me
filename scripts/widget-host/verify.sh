@@ -24,7 +24,8 @@ failed=0
 check_host() {
   adb shell am instrument -w -e state "$1" dev.notecaller.launchertest/.LauncherTest | tee "$tmp/result"
   if ! grep -q 'INSTRUMENTATION_CODE: -1' "$tmp/result"; then
-    adb logcat -d -v brief | grep -iE 'widget|RemoteViews|AndroidRuntime|Inflat[eio]|exception|flutter|Background activity start|MainActivity' | grep -v 'BestClock' | tail -110 || true
+    adb logcat -d -v brief | grep -iE 'WidgetTapTest|HomeNoteWidget|RemoteViews|AndroidRuntime|flutter|Background activity start|MainActivity|notecaller.app/.+Activity' | tail -80 || true
+    adb shell dumpsys window | grep -E 'mCurrentFocus|mFocusedApp' || true
     failed=1
   fi
 }

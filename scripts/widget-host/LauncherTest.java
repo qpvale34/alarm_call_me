@@ -122,7 +122,17 @@ public class LauncherTest extends Instrumentation {
             if (root != null && APP.contentEquals(root.getPackageName())
                     && !root.findAccessibilityNodeInfosByText("Quick Note").isEmpty()) return;
         }
-        throw new AssertionError("First tap did not open the Quick Note panel");
+        StringBuilder screen = new StringBuilder();
+        describe(getUiAutomation().getRootInActiveWindow(), screen);
+        throw new AssertionError("First tap did not open the Quick Note panel: " + screen);
+    }
+
+    private void describe(AccessibilityNodeInfo node, StringBuilder screen) {
+        if (node == null || screen.length() > 600) return;
+        if (screen.length() == 0) screen.append(node.getPackageName()).append('|');
+        if (node.getText() != null) screen.append(node.getText()).append('|');
+        if (node.getContentDescription() != null) screen.append(node.getContentDescription()).append('|');
+        for (int i = 0; i < node.getChildCount(); i++) describe(node.getChild(i), screen);
     }
 
     private void configure(AppWidgetManager manager, int id) {
