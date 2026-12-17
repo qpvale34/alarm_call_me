@@ -55,6 +55,7 @@ class _NaturalQuickNoteContent extends StatefulWidget {
 }
 
 class _NaturalQuickNoteViewState extends State<_NaturalQuickNoteContent> {
+  bool _showHint = false;
   final _textController = TextEditingController();
   NoteDeliveryMode _delivery = NoteDeliveryMode.call;
   NoteTextColorPalette _palette = NoteTextColorPalette.turquoise;
@@ -243,8 +244,23 @@ class _NaturalQuickNoteViewState extends State<_NaturalQuickNoteContent> {
                         depth: 3,
                         boxShape: NeumorphicBoxShape.circle(),
                       ),
-                      padding: const EdgeInsets.all(9),
-                      child: Icon(Icons.auto_awesome_rounded, color: accent),
+                      child: Semantics(
+                        expanded: _showHint,
+                        child: IconButton(
+                          key: const Key('natural_quick_note_hint_toggle'),
+                          onPressed: () =>
+                              setState(() => _showHint = !_showHint),
+                          tooltip: _showHint
+                              ? 'quickNote.hideHint'.tr()
+                              : 'quickNote.showHint'.tr(),
+                          icon: Icon(
+                            _showHint
+                                ? Icons.info_rounded
+                                : Icons.info_outline_rounded,
+                            color: accent,
+                          ),
+                        ),
+                      ),
                     ),
                     const SizedBox(width: 12),
                     Expanded(
@@ -263,16 +279,20 @@ class _NaturalQuickNoteViewState extends State<_NaturalQuickNoteContent> {
                     ),
                   ],
                 ),
-                const SizedBox(height: 10),
-                Text(
-                  'quickNote.hint'.tr(
-                    namedArgs: {
-                      'time': (_defaultTime ?? QuickNotePreferences.initialTime)
-                          .format(context),
-                    },
+                if (_showHint) ...[
+                  const SizedBox(height: 10),
+                  Text(
+                    'quickNote.hint'.tr(
+                      namedArgs: {
+                        'time':
+                            (_defaultTime ?? QuickNotePreferences.initialTime)
+                                .format(context),
+                      },
+                    ),
+                    key: const Key('natural_quick_note_hint'),
+                    style: Theme.of(context).textTheme.bodyMedium,
                   ),
-                  style: Theme.of(context).textTheme.titleMedium,
-                ),
+                ],
                 const SizedBox(height: 12),
                 if (_imagePaths.isNotEmpty)
                   SizedBox(

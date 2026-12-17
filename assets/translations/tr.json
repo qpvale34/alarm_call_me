@@ -596,6 +596,8 @@
     "useDefault": "Varsayılan"
   },
   "quickNote": {
+    "showHint": "Hatırlatma bilgisini göster",
+    "hideHint": "Hatırlatma bilgisini gizle",
     "imageNoteTitle": "Görsel notu",
     "imageOnlyFallback": "Görsel notu",
     "title": "Hızlı Not",

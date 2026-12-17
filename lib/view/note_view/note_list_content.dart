@@ -61,7 +61,7 @@ class _NoteListContentState extends State<NoteListContent>
   NoteReveal? _glowing;
   late final _pulse = AnimationController(
     vsync: this,
-    duration: const Duration(seconds: 1),
+    duration: NoteGlow.duration,
     animationBehavior: AnimationBehavior.preserve,
   );
 

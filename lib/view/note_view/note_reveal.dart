@@ -94,6 +94,9 @@ class NoteLocator {
 }
 
 class NoteGlow extends StatelessWidget {
+  static const _pulses = 2;
+  static const duration = Duration(seconds: _pulses);
+
   const NoteGlow({super.key, required this.animation, required this.color});
   final Animation<double> animation;
   final Color color;
@@ -105,8 +108,9 @@ class NoteGlow extends StatelessWidget {
       child: AnimatedBuilder(
         animation: animation,
         builder: (context, _) {
-          final intensity =
-              reducedMotion ? 1.0 : math.sin(animation.value * math.pi).abs();
+          final intensity = reducedMotion
+              ? 1.0
+              : math.sin(animation.value * math.pi * _pulses).abs();
           return DecoratedBox(
             decoration: BoxDecoration(
               borderRadius: BorderRadius.circular(16),

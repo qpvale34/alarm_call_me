@@ -6,6 +6,7 @@ import 'package:clock_analog/services/alarm_coordinator.dart';
 import 'package:clock_analog/services/home_widget_sync_helper.dart';
 import 'package:clock_analog/view/home_view/home_view.dart';
 import 'package:clock_analog/view/note_view/note_editor_view.dart';
+import 'package:clock_analog/view/note_view/note_reveal.dart';
 import 'package:clock_analog/view_model/bloc/note_bloc/note_cubit.dart';
 import 'package:clock_analog/view_model/bloc/theme_bloc/theme_cubit.dart';
 import 'package:clock_analog/view_model/database_helper/note_db_helper.dart';
@@ -133,12 +134,26 @@ void main() {
       expect(find.byKey(const Key('note_title_n29')).hitTestable(),
           findsOneWidget);
       expect(find.byType(SliverGrid), grid ? findsOneWidget : findsNothing);
-      expect(find.byKey(const Key('note-glow-n29')), findsOneWidget);
-      await tester.pump(const Duration(milliseconds: 650));
-      expect(find.byKey(const Key('note-glow-n29')), findsOneWidget);
-      await tester.pump(const Duration(milliseconds: 150));
+      final glow = find.byKey(const Key('note-glow-n29'));
+      final pulse = tester.widget<NoteGlow>(glow).animation;
+      double opacity() {
+        final box = tester.widget<DecoratedBox>(
+            find.descendant(of: glow, matching: find.byType(DecoratedBox)));
+        final border = (box.decoration as BoxDecoration).border! as Border;
+        return border.top.color.a;
+      }
+
+      // Sample both peaks and the dark frame exactly between the two.
+      await tester
+          .pump(Duration(milliseconds: 500 - (pulse.value * 2000).round()));
+      expect(opacity(), closeTo(1, 0.01));
+      await tester.pump(const Duration(milliseconds: 500));
+      expect(opacity(), closeTo(0, 0.01));
+      await tester.pump(const Duration(milliseconds: 500));
+      expect(opacity(), closeTo(1, 0.01));
+      await tester.pump(const Duration(milliseconds: 510));
       await tester.pump();
-      expect(find.byKey(const Key('note-glow-n29')), findsNothing);
+      expect(glow, findsNothing);
 
       // Wait for the route transition and the first frame containing the
       // pulse. pumpAndSettle here would fast-forward through the whole glow.

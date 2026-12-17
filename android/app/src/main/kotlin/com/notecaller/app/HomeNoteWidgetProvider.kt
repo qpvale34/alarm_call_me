@@ -19,6 +19,7 @@ import android.view.View
 import android.widget.RemoteViews
 import java.util.Date
 import java.util.concurrent.Executors
+import java.util.concurrent.TimeUnit
 
 /**
  * Bulletproof static-slot RemoteViews AppWidgetProvider.
@@ -220,7 +221,8 @@ class HomeNoteWidgetProvider : AppWidgetProvider() {
 
         private val refreshLock = Any()
         private val mainHandler = Handler(Looper.getMainLooper())
-        private val syncExecutor = Executors.newSingleThreadExecutor { runnable ->
+        private const val HOST_SETTLE_MS = 1200L
+        private val syncExecutor = Executors.newSingleThreadScheduledExecutor { runnable ->
             Thread(runnable, "NoteCallerWidgetSync").apply { isDaemon = false }
         }
 
@@ -505,6 +507,25 @@ class HomeNoteWidgetProvider : AppWidgetProvider() {
         refreshAll(context, newWidgetIds)
     }
 
+    // A launcher can recreate the host view after the first update. Re-read
+    // IDs, dimensions, access and notes once after placement. Never replay
+    // an old RemoteViews or a user's tab/page command.
+    private fun publishOnBind(context: Context, ids: IntArray?) {
+        val pending = goAsync()
+        if (pending == null) {
+            refreshAll(context, ids)
+            return
+        }
+        syncExecutor.execute { refreshAll(context, ids) }
+        syncExecutor.schedule({
+            try {
+                refreshAll(context, ids)
+            } finally {
+                pending.finish()
+            }
+        }, HOST_SETTLE_MS, TimeUnit.MILLISECONDS)
+    }
+
     // NOTE: Intentionally do NOT call super.onReceive(context, intent) to avoid
     // R8 MemberRebindingAnalysis abstract BroadcastReceiver.onReceive issues in release APKs.
     override fun onReceive(context: Context, intent: Intent) {
@@ -520,10 +541,10 @@ class HomeNoteWidgetProvider : AppWidgetProvider() {
             } else {
                 arrayIds
             }
-            if (!WidgetPremiumGate.isUnlocked(appContext) && intent.action in arrayOf(
+            if (intent.action in arrayOf(
                     ACTION_TAB_ACTIVE, ACTION_TAB_PAST, ACTION_TOGGLE_LAYOUT,
                     ACTION_PAGE_PREV, ACTION_PAGE_NEXT,
-                )
+                ) && !WidgetPremiumGate.isUnlocked(appContext)
             ) {
                 refreshAll(appContext, extraIds)
                 return
@@ -558,10 +579,10 @@ class HomeNoteWidgetProvider : AppWidgetProvider() {
                     }
                     refreshAll(appContext, extraIds)
                 }
-                ACTION_REFRESH,
+                ACTION_REFRESH -> refreshAll(appContext, extraIds)
                 AppWidgetManager.ACTION_APPWIDGET_UPDATE,
                 ACTION_MIUI_APPWIDGET_UPDATE -> {
-                    refreshAll(appContext, extraIds)
+                    publishOnBind(appContext, extraIds)
                 }
                 AppWidgetManager.ACTION_APPWIDGET_ENABLED -> {
                     onEnabled(appContext)
@@ -597,13 +618,11 @@ class HomeNoteWidgetProvider : AppWidgetProvider() {
                     onDisabled(appContext)
                 }
                 AppWidgetManager.ACTION_APPWIDGET_RESTORED -> {
-                    val oldIds = intent.getIntArrayExtra(AppWidgetManager.EXTRA_APPWIDGET_OLD_IDS)
-                    val newIds = intent.getIntArrayExtra(AppWidgetManager.EXTRA_APPWIDGET_IDS)
-                    onRestored(appContext, oldIds, newIds)
+                    publishOnBind(appContext, extraIds)
                 }
                 Intent.ACTION_BOOT_COMPLETED,
                 Intent.ACTION_USER_UNLOCKED,
-                Intent.ACTION_MY_PACKAGE_REPLACED,
+                Intent.ACTION_MY_PACKAGE_REPLACED -> publishOnBind(appContext, extraIds)
                 Intent.ACTION_LOCALE_CHANGED,
                 Intent.ACTION_TIME_CHANGED,
                 Intent.ACTION_TIMEZONE_CHANGED,

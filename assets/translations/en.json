@@ -596,6 +596,8 @@
     "useDefault": "Default"
   },
   "quickNote": {
+    "showHint": "Show reminder info",
+    "hideHint": "Hide reminder info",
     "imageNoteTitle": "Image note",
     "imageOnlyFallback": "Image note",
     "title": "Quick Note",

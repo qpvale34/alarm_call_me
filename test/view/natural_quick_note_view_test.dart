@@ -151,6 +151,29 @@ void main() {
     expect(note.links, ['https://example.com']);
   });
 
+  testWidgets('quick note hint starts closed and toggling keeps the draft',
+      (tester) async {
+    await tester.pumpWidget(MaterialApp(
+      home: BlocProvider(
+        create: (_) => NoteCubit(),
+        child: const NaturalQuickNoteView(),
+      ),
+    ));
+    await tester.pumpAndSettle();
+    final info = find.byKey(const Key('natural_quick_note_hint_toggle'));
+    final hint = find.byKey(const Key('natural_quick_note_hint'));
+    final input = find.byKey(const Key('natural_quick_note_input'));
+    expect(hint, findsNothing);
+    await tester.enterText(input, 'Toplantı');
+    await tester.tap(info);
+    await tester.pumpAndSettle();
+    expect(hint, findsOneWidget);
+    await tester.tap(info);
+    await tester.pumpAndSettle();
+    expect(hint, findsNothing);
+    expect(tester.widget<TextField>(input).controller!.text, 'Toplantı');
+  });
+
   testWidgets('renders natural quick note controls and themed input', (
     tester,
   ) async {
