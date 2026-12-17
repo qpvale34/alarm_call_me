@@ -1,6 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <appwidget-provider xmlns:android="http://schemas.android.com/apk/res/android"
     android:initialLayout="@layout/natural_note_widget_layout"
+    android:configure="com.notecaller.app.HomeWidgetSetupActivity"
     android:previewLayout="@layout/natural_note_widget_layout"
     android:previewImage="@drawable/quick_note_art"
     android:minWidth="40dp"

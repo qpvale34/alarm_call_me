@@ -154,7 +154,7 @@ class _MyAppState extends State<MyApp> with WidgetsBindingObserver {
     final span = PerformanceTrace.start('post_frame_bootstrap');
     try {
       unawaited(LegacyVoicePackCleanup.remove());
-      final widgetNavigationReady = _initHomeWidgetNavigation();
+      final widgetNavigationReady = _initHomeWidgetNavigation(initialUri);
       unawaited(PremiumService.instance.initialize());
       unawaited(PrivacyService.instance.initialize());
       unawaited(
@@ -327,11 +327,14 @@ class _MyAppState extends State<MyApp> with WidgetsBindingObserver {
     }
   }
 
-  Future<void> _initHomeWidgetNavigation() async {
+  Future<void> _initHomeWidgetNavigation(Future<void> nativeLaunch) async {
     try {
       await HomeWidget.setAppGroupId('group.com.notecaller.app');
 
       // Register click listeners first so taps are never lost if sync is slow or deferred.
+      // An Android activity intent is authoritative. Only consult the plugin
+      // after getInitialUri has completed, otherwise its fallback can win.
+      await nativeLaunch;
       final launchedUri = _coldStartNavigationHandled
           ? null
           : await HomeWidget.initiallyLaunchedFromHomeWidget();
@@ -443,6 +446,7 @@ class _MyAppState extends State<MyApp> with WidgetsBindingObserver {
 
   Future<void> _openNaturalNoteDraft(
       String? initialText, List<String> imageTokens) async {
+    await _navigatorReady.future;
     final nav = _navigatorKey.currentState;
     if (nav == null || !mounted) return;
     final context = _navigatorKey.currentContext;

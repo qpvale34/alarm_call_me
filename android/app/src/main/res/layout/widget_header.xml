@@ -25,6 +25,7 @@
                 android:background="@drawable/btn_quick_action_circle">
 
                 <ImageView
+                    android:id="@+id/widget_action_note_icon"
                     android:layout_width="24dp"
                     android:layout_height="24dp"
                     android:layout_gravity="center"
@@ -59,6 +60,7 @@
                 android:background="@drawable/btn_quick_action_circle">
 
                 <ImageView
+                    android:id="@+id/widget_action_voice_icon"
                     android:layout_width="24dp"
                     android:layout_height="24dp"
                     android:layout_gravity="center"
@@ -93,6 +95,7 @@
                 android:background="@drawable/btn_quick_action_circle">
 
                 <ImageView
+                    android:id="@+id/widget_action_image_icon"
                     android:layout_width="24dp"
                     android:layout_height="24dp"
                     android:layout_gravity="center"
@@ -127,6 +130,7 @@
                 android:background="@drawable/btn_quick_action_circle">
 
                 <ImageView
+                    android:id="@+id/widget_action_link_icon"
                     android:layout_width="24dp"
                     android:layout_height="24dp"
                     android:layout_gravity="center"

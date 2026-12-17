@@ -1,6 +1,6 @@
 package com.notecaller.app
 
-import android.app.PendingIntent
+import android.content.ComponentName
 import android.appwidget.AppWidgetManager
 import android.appwidget.AppWidgetProvider
 import android.content.Context
@@ -26,6 +26,29 @@ class NaturalNoteWidgetProvider : AppWidgetProvider() {
         }
     }
 
+    override fun onReceive(context: Context, intent: Intent) {
+        when (intent.action) {
+            AppWidgetManager.ACTION_APPWIDGET_UPDATE,
+            AppWidgetManager.ACTION_APPWIDGET_OPTIONS_CHANGED,
+            AppWidgetManager.ACTION_APPWIDGET_RESTORED,
+            "android.appwidget.action.APPWIDGET_ENABLE_AND_UPDATE",
+            "miui.appwidget.action.APPWIDGET_UPDATE",
+            Intent.ACTION_MY_PACKAGE_REPLACED, Intent.ACTION_USER_UNLOCKED -> {
+                val manager = AppWidgetManager.getInstance(context)
+                val provider = ComponentName(context, javaClass)
+                val ids = manager.getAppWidgetIds(provider).toMutableSet()
+                fun include(id: Int) {
+                    if (id > 0 && id !in ids && manager.getAppWidgetInfo(id)?.provider == provider) {
+                        ids.add(id)
+                    }
+                }
+                intent.getIntArrayExtra(AppWidgetManager.EXTRA_APPWIDGET_IDS)?.forEach(::include)
+                include(intent.getIntExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, AppWidgetManager.INVALID_APPWIDGET_ID))
+                onUpdate(context, manager, ids.toIntArray())
+            }
+        }
+    }
+
     override fun onAppWidgetOptionsChanged(
         context: Context,
         appWidgetManager: AppWidgetManager,
@@ -42,21 +65,11 @@ class NaturalNoteWidgetProvider : AppWidgetProvider() {
                 return@forEach
             }
             val views = preview(context)
-            val intent = Intent(context, MainActivity::class.java).apply {
-                action = Intent.ACTION_VIEW
-                data = android.net.Uri.parse("notecaller://natural_note")
-                setPackage(context.packageName)
-                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP)
-            }
-            views.setOnClickPendingIntent(
-                R.id.natural_note_widget_button,
-                PendingIntent.getActivity(
-                    context,
-                    9100 + id,
-                    intent,
-                    PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
-                ),
+            val open = HomeNoteWidgetProvider.buildActivityPendingIntent(
+                context, 9100 + id, "notecaller://natural_note",
             )
+            views.setOnClickPendingIntent(R.id.natural_note_widget_button, open)
+            views.setOnClickPendingIntent(R.id.natural_note_widget_icon, open)
             manager.updateAppWidget(id, views)
         }
     }

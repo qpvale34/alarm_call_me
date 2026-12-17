@@ -255,7 +255,11 @@ class HomeNoteWidgetProvider : AppWidgetProvider() {
             }
             if (candidateIds != null) {
                 for (id in candidateIds) {
-                    if (id != AppWidgetManager.INVALID_APPWIDGET_ID) {
+                    if (id <= 0 || id in merged) continue
+                    // Some launchers send all widget IDs in one refresh. Do not
+                    // replace the separate quick shortcut with a notes layout.
+                    val owner = runCatching { appWidgetManager.getAppWidgetInfo(id)?.provider }.getOrNull()
+                    if (owner == null || owner == ComponentName(context, HomeNoteWidgetProvider::class.java)) {
                         merged.add(id)
                     }
                 }
@@ -384,7 +388,7 @@ class HomeNoteWidgetProvider : AppWidgetProvider() {
             return capacity(CHROME_HEIGHT_DP)
         }
 
-        private fun buildActivityPendingIntent(
+        internal fun buildActivityPendingIntent(
             context: Context,
             requestCode: Int,
             uriString: String,
@@ -802,11 +806,17 @@ class HomeNoteWidgetProvider : AppWidgetProvider() {
             Triple(R.id.widget_action_image, 4, "notecaller://create_note/camera"),
             Triple(R.id.widget_action_link, 7, "notecaller://create_note/link"),
         )
-        shortcuts.forEach { (viewId, requestCode, uri) ->
-            views.setOnClickPendingIntent(
-                viewId,
-                buildActivityPendingIntent(context, requestCode, uri),
-            )
+        val icons = intArrayOf(R.id.widget_action_note_icon, R.id.widget_action_voice_icon,
+            R.id.widget_action_image_icon, R.id.widget_action_link_icon)
+        val labels = intArrayOf(R.id.widget_action_note_label, R.id.widget_action_voice_label,
+            R.id.widget_action_image_label, R.id.widget_action_link_label)
+        shortcuts.forEachIndexed { index, (viewId, requestCode, uri) ->
+            val open = buildActivityPendingIntent(context, requestCode, uri)
+            views.setOnClickPendingIntent(viewId, open)
+            if (views.layoutId != R.layout.widget_initial) {
+                views.setOnClickPendingIntent(icons[index], open)
+                views.setOnClickPendingIntent(labels[index], open)
+            }
         }
     }
 
@@ -1082,6 +1092,8 @@ class HomeNoteWidgetProvider : AppWidgetProvider() {
                             extraNoteId = item.id,
                         )
                         setOnClickPendingIntent(slot.root, cardPendingIntent)
+                        setOnClickPendingIntent(slot.title, cardPendingIntent)
+                        setOnClickPendingIntent(slot.content, cardPendingIntent)
                     } else {
                         val gridPlaceholder = grid && slotIndex == visibleCount && visibleCount % 2 != 0
                         setViewVisibility(slot.root, if (gridPlaceholder) View.INVISIBLE else View.GONE)
@@ -1186,25 +1198,15 @@ class HomeNoteWidgetProvider : AppWidgetProvider() {
     }
 
     private fun bindTabs(context: Context, views: RemoteViews, widgetId: Int, resolvedIds: IntArray) {
-        views.setOnClickPendingIntent(
-            R.id.widget_tab_active,
-            buildCommandPendingIntent(
-                context = context,
-                requestCode = 2000 + widgetId,
-                actionName = ACTION_TAB_ACTIVE,
-                widgetId = widgetId,
-                widgetIds = resolvedIds,
-            ),
-        )
-        views.setOnClickPendingIntent(
-            R.id.widget_tab_past,
-            buildCommandPendingIntent(
-                context = context,
-                requestCode = 3000 + widgetId,
-                actionName = ACTION_TAB_PAST,
-                widgetId = widgetId,
-                widgetIds = resolvedIds,
-            ),
-        )
+        val active = buildCommandPendingIntent(context, 2000 + widgetId, ACTION_TAB_ACTIVE, widgetId, resolvedIds)
+        val past = buildCommandPendingIntent(context, 3000 + widgetId, ACTION_TAB_PAST, widgetId, resolvedIds)
+        views.setOnClickPendingIntent(R.id.widget_tab_active, active)
+        views.setOnClickPendingIntent(R.id.widget_tab_past, past)
+        if (views.layoutId != R.layout.widget_initial) {
+            views.setOnClickPendingIntent(R.id.widget_tab_active_icon, active)
+            views.setOnClickPendingIntent(R.id.widget_tab_active_text, active)
+            views.setOnClickPendingIntent(R.id.widget_tab_past_icon, past)
+            views.setOnClickPendingIntent(R.id.widget_tab_past_text, past)
+        }
     }
 }

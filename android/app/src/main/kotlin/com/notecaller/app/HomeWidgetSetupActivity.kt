@@ -20,13 +20,15 @@ class HomeWidgetSetupActivity : Activity() {
         setResult(RESULT_CANCELED, result)
         try {
             val manager = AppWidgetManager.getInstance(this)
-            val provider = ComponentName(this, HomeNoteWidgetProvider::class.java)
             if (id == AppWidgetManager.INVALID_APPWIDGET_ID || id < 0) return
-            if (manager.getAppWidgetInfo(id)?.provider != provider) return
-
-            // Theme.NoDisplay must finish before onResume. No Flutter engine,
-            // database or network is needed for this initial RemoteViews.
-            HomeNoteWidgetProvider.refreshAll(applicationContext, intArrayOf(id))
+            // Never send the notes layout to the one-tap shortcut or vice versa.
+            when (manager.getAppWidgetInfo(id)?.provider) {
+                ComponentName(this, NaturalNoteWidgetProvider::class.java) ->
+                    NaturalNoteWidgetProvider().onUpdate(applicationContext, manager, intArrayOf(id))
+                ComponentName(this, HomeNoteWidgetProvider::class.java) ->
+                    HomeNoteWidgetProvider.refreshAll(applicationContext, intArrayOf(id))
+                else -> return
+            }
             setResult(RESULT_OK, result)
         } finally {
             finish()

@@ -33,6 +33,18 @@ void main() {
       ),
     );
     expect(info, contains('android:minWidth="40dp"'));
+    expect(
+        info,
+        contains(
+            'android:configure="com.notecaller.app.HomeWidgetSetupActivity"'));
+    expect(
+        provider,
+        contains(
+            'setOnClickPendingIntent(R.id.natural_note_widget_icon, open)'));
+    expect(
+        provider,
+        contains(
+            'setOnClickPendingIntent(R.id.natural_note_widget_button, open)'));
     expect(info, contains('android:minHeight="40dp"'));
     expect(info, contains('android:minResizeWidth="40dp"'));
     expect(info, contains('android:minResizeHeight="40dp"'));

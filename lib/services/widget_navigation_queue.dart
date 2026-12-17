@@ -5,6 +5,8 @@ class WidgetNavigationQueue {
   Uri? _pending;
 
   void enqueue(Uri uri) {
+    // A generic launcher wake-up must not replace a pending widget action.
+    if (_pending != null && uri.host == 'open_app') return;
     _pending = uri;
   }
 

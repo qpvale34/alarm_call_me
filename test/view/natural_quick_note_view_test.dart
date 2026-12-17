@@ -161,6 +161,14 @@ void main() {
     ));
     await tester.pumpAndSettle();
     final info = find.byKey(const Key('natural_quick_note_hint_toggle'));
+    final speed = find.byKey(const Key('quick_note_speed'));
+    final close = find.byIcon(Icons.close_rounded);
+    expect(
+        find.descendant(of: speed, matching: find.byIcon(Icons.speed_rounded)),
+        findsOneWidget);
+    expect(tester.getCenter(speed).dx, lessThan(tester.getCenter(info).dx));
+    expect(tester.getCenter(info).dx, lessThan(tester.getCenter(close).dx));
+    expect(tester.getCenter(info).dy, tester.getCenter(close).dy);
     final hint = find.byKey(const Key('natural_quick_note_hint'));
     final input = find.byKey(const Key('natural_quick_note_input'));
     expect(hint, findsNothing);

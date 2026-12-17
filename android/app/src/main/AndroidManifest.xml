@@ -188,6 +188,7 @@
                 <action android:name="android.intent.action.QUICKBOOT_POWERON" />
                 <action android:name="com.notecaller.app.ACTION_TAB_ACTIVE" />
                 <action android:name="com.notecaller.app.ACTION_TAB_PAST" />
+                <action android:name="com.notecaller.app.ACTION_TOGGLE_WIDGET_LAYOUT" />
                 <action android:name="com.notecaller.app.ACTION_PAGE_PREV" />
                 <action android:name="com.notecaller.app.ACTION_PAGE_NEXT" />
                 <action android:name="com.notecaller.app.ACTION_REFRESH" />
@@ -202,6 +203,9 @@
             android:label="@string/natural_note_widget_label">
             <intent-filter>
                 <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+                <action android:name="miui.appwidget.action.APPWIDGET_UPDATE" />
+                <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
+                <action android:name="android.intent.action.USER_UNLOCKED" />
             </intent-filter>
             <meta-data
                 android:name="android.appwidget.provider"

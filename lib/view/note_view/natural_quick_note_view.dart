@@ -240,50 +240,69 @@ class _NaturalQuickNoteViewState extends State<_NaturalQuickNoteContent> {
                 Row(
                   children: [
                     Neumorphic(
+                      key: const Key('quick_note_speed'),
                       style: NeumorphicStyle(
-                        depth: _showHint ? -2 : 3,
-                        boxShape: NeumorphicBoxShape.roundRect(
-                          BorderRadius.circular(24),
-                        ),
+                        color: surface,
+                        depth: 3,
+                        boxShape: const NeumorphicBoxShape.circle(),
                       ),
-                      child: Semantics(
-                        expanded: _showHint,
-                        child: IconButton(
-                          key: const Key('natural_quick_note_hint_toggle'),
-                          onPressed: () =>
-                              setState(() => _showHint = !_showHint),
-                          tooltip: _showHint
-                              ? 'quickNote.hideHint'.tr()
-                              : 'quickNote.showHint'.tr(),
-                          color: Colors.pinkAccent,
-                          icon: Row(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              Icon(
-                                _showHint
-                                    ? Icons.info_rounded
-                                    : Icons.info_outline_rounded,
-                                size: 22,
-                              ),
-                              Icon(
-                                _showHint
-                                    ? Icons.expand_less_rounded
-                                    : Icons.expand_more_rounded,
-                                size: 18,
-                              ),
-                            ],
-                          ),
-                        ),
-                      ),
+                      padding: const EdgeInsets.all(7),
+                      child: const Icon(Icons.speed_rounded,
+                          color: Colors.pinkAccent, size: 23),
                     ),
-                    const SizedBox(width: 12),
+                    const SizedBox(width: 10),
                     Expanded(
                       child: Text(
                         'quickNote.title'.tr(),
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
                         style: Theme.of(context).textTheme.titleLarge,
                       ),
                     ),
                     const PremiumBadge(),
+                    const SizedBox(width: 4),
+                    Semantics(
+                      expanded: _showHint,
+                      child: IconButton(
+                        key: const Key('natural_quick_note_hint_toggle'),
+                        onPressed: () => setState(() => _showHint = !_showHint),
+                        tooltip: _showHint
+                            ? 'quickNote.hideHint'.tr()
+                            : 'quickNote.showHint'.tr(),
+                        color: Colors.pinkAccent,
+                        padding: const EdgeInsets.all(5),
+                        iconSize: 38,
+                        icon: Neumorphic(
+                          style: NeumorphicStyle(
+                            depth: _showHint ? -3 : 3,
+                            color: surface,
+                            boxShape: const NeumorphicBoxShape.circle(),
+                          ),
+                          child: SizedBox.square(
+                            dimension: 38,
+                            child: Column(
+                              mainAxisAlignment: MainAxisAlignment.center,
+                              children: [
+                                Icon(
+                                  _showHint
+                                      ? Icons.info_rounded
+                                      : Icons.info_outline_rounded,
+                                  size: 20,
+                                  color: Colors.pinkAccent,
+                                ),
+                                Icon(
+                                  _showHint
+                                      ? Icons.expand_less_rounded
+                                      : Icons.expand_more_rounded,
+                                  size: 14,
+                                  color: Colors.pinkAccent,
+                                ),
+                              ],
+                            ),
+                          ),
+                        ),
+                      ),
+                    ),
                     const SizedBox(width: 4),
                     IconButton(
                       onPressed: () => Navigator.maybePop(context),

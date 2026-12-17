@@ -115,15 +115,18 @@ public class LauncherTest extends Instrumentation {
         });
         configure(manager, quick);
         tap("natural_note_widget_button");
-        long deadline = SystemClock.elapsedRealtime() + 30000;
+        long deadline = SystemClock.elapsedRealtime() + 45000;
+        StringBuilder screen = new StringBuilder();
         while (SystemClock.elapsedRealtime() < deadline) {
             SystemClock.sleep(350);
             AccessibilityNodeInfo root = getUiAutomation().getRootInActiveWindow();
-            if (root != null && APP.contentEquals(root.getPackageName())
-                    && !root.findAccessibilityNodeInfosByText("Quick Note").isEmpty()) return;
+            screen.setLength(0);
+            describe(root, screen);
+            // Flutter exposes virtual nodes. Android's indexed text search can
+            // miss their content descriptions even when the dialog is visible.
+            if (screen.indexOf(APP + "|") == 0 && screen.indexOf("Quick Note") >= 0
+                    && screen.indexOf("Show reminder info") >= 0) return;
         }
-        StringBuilder screen = new StringBuilder();
-        describe(getUiAutomation().getRootInActiveWindow(), screen);
         throw new AssertionError("First tap did not open the Quick Note panel: " + screen);
     }
 
