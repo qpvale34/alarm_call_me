@@ -23,6 +23,7 @@ sign=("$tools/apksigner" sign --ks "$key" --ks-pass pass:android --ks-key-alias 
 adb install -t "$tmp/host.apk"
 adb shell appwidget grantbind --package dev.notecaller.launchertest
 adb shell getprop ro.product.cpu.abilist
+failed=0
 for apk in "$@"; do
   echo "Testing $apk"
   # Historical runs used different signing keys. Only re-sign a disposable copy
@@ -33,11 +34,12 @@ for apk in "$@"; do
   fi
   adb install "$apk"
   adb logcat -c
-  adb shell am instrument -w 'dev.notecaller.launchertest/.LauncherTest$Seed' | tee "$tmp/seed"
+  adb shell 'am instrument -w dev.notecaller.launchertest/.LauncherTest\$Seed' | tee "$tmp/seed"
   adb shell am instrument -w dev.notecaller.launchertest/.LauncherTest | tee "$tmp/result"
   if ! grep -q 'INSTRUMENTATION_CODE: -1' "$tmp/seed" || ! grep -q 'INSTRUMENTATION_CODE: -1' "$tmp/result"; then
-    adb logcat -d -v brief | grep -iE 'widget|RemoteViews|AndroidRuntime|Inflat[eio]|exception' | tail -100 || true
-    exit 1
+    adb logcat -d -v brief | grep -iE 'widget|RemoteViews|AndroidRuntime|Inflat[eio]|exception' | grep -v 'BestClock' | tail -100 || true
+    failed=1
   fi
   adb uninstall com.notecaller.app
 done
+exit "$failed"
