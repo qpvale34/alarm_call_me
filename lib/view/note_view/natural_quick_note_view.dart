@@ -240,9 +240,11 @@ class _NaturalQuickNoteViewState extends State<_NaturalQuickNoteContent> {
                 Row(
                   children: [
                     Neumorphic(
-                      style: const NeumorphicStyle(
-                        depth: 3,
-                        boxShape: NeumorphicBoxShape.circle(),
+                      style: NeumorphicStyle(
+                        depth: _showHint ? -2 : 3,
+                        boxShape: NeumorphicBoxShape.roundRect(
+                          BorderRadius.circular(24),
+                        ),
                       ),
                       child: Semantics(
                         expanded: _showHint,
@@ -253,11 +255,23 @@ class _NaturalQuickNoteViewState extends State<_NaturalQuickNoteContent> {
                           tooltip: _showHint
                               ? 'quickNote.hideHint'.tr()
                               : 'quickNote.showHint'.tr(),
-                          icon: Icon(
-                            _showHint
-                                ? Icons.info_rounded
-                                : Icons.info_outline_rounded,
-                            color: accent,
+                          color: Colors.pinkAccent,
+                          icon: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Icon(
+                                _showHint
+                                    ? Icons.info_rounded
+                                    : Icons.info_outline_rounded,
+                                size: 22,
+                              ),
+                              Icon(
+                                _showHint
+                                    ? Icons.expand_less_rounded
+                                    : Icons.expand_more_rounded,
+                                size: 18,
+                              ),
+                            ],
                           ),
                         ),
                       ),
