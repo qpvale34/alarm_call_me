@@ -146,10 +146,11 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.byType(NoteEditorView), grid ? findsNothing : findsOneWidget);
       await tester.binding.handlePopRoute();
-      await tester.pump();
-      await tester.pump(const Duration(milliseconds: 400));
-      await tester.pump();
-      await tester.pump(const Duration(milliseconds: 80));
+      // Reverse the route, dispose its overlay and lay out the revealed card.
+      for (var i = 0; i < 16; i++) {
+        await tester.pump(const Duration(milliseconds: 40));
+      }
+      expect(find.byType(NoteEditorView), findsNothing);
       expect(find.byKey(const Key('note-glow-n29')), findsOneWidget);
       await tester.pumpAndSettle();
 

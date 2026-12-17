@@ -231,141 +231,71 @@
             android:src="@drawable/widget_ic_grid" />
     </LinearLayout>
 
-    <!-- Static Sample Note Cards (2 rows) -->
+    <!-- The picker uses the same styles as the launcher with sample text only. -->
     <LinearLayout
         android:id="@+id/widget_preview_card_1"
-        android:layout_width="match_parent"
+        style="@style/WidgetNoteCard"
         android:layout_height="wrap_content"
-        android:layout_marginTop="2dp"
-        android:layout_marginBottom="6dp"
-        android:background="@drawable/neu_card"
-        android:orientation="vertical"
-        android:paddingStart="11dp"
-        android:paddingTop="8dp"
-        android:paddingEnd="11dp"
-        android:paddingBottom="8dp">
+        android:minHeight="67dp"
+        android:gravity="center_vertical"
+        android:clickable="false"
+        android:focusable="false"
+        android:visibility="visible">
 
-        <LinearLayout
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginBottom="2dp"
-            android:gravity="center_vertical"
-            android:orientation="horizontal">
-
-            <ImageView
-                android:layout_width="14dp"
-                android:layout_height="14dp"
-                android:layout_marginEnd="6dp"
-                android:src="@drawable/widget_indicator_pin" />
-
+        <LinearLayout style="@style/WidgetNoteTitleRow">
+            <ImageView style="@style/WidgetNotePin" android:visibility="visible" />
             <TextView
                 android:id="@+id/widget_preview_item_1_title"
-                android:layout_width="0dp"
-                android:layout_height="wrap_content"
-                android:layout_weight="1"
-                android:ellipsize="end"
-                android:maxLines="1"
-                android:text="@string/widget_preview_item_1_title"
-                android:textColor="#2C3E50"
-                android:textSize="13sp"
-                android:textStyle="bold" />
-        </LinearLayout>
-
-        <TextView
-            android:id="@+id/widget_preview_item_1_content"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginBottom="4dp"
-            android:ellipsize="end"
-            android:maxLines="1"
-            android:text="@string/widget_preview_item_1_content"
-            android:textColor="#7F8C8D"
-            android:textSize="11sp" />
-
-        <LinearLayout
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:gravity="center_vertical"
-            android:orientation="horizontal">
-
+                style="@style/WidgetNoteTitle"
+                android:text="@string/widget_preview_item_1_title" />
             <TextView
                 android:id="@+id/widget_preview_item_1_date"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:layout_marginEnd="8dp"
-                android:text="@string/widget_preview_item_1_date"
-                android:textColor="#7F8C8D"
-                android:textSize="10sp"
-                android:textStyle="bold" />
+                style="@style/WidgetNoteDate"
+                android:text="@string/widget_preview_item_1_date" />
+        </LinearLayout>
 
+        <LinearLayout style="@style/WidgetNotePreviewRow">
+            <TextView
+                android:id="@+id/widget_preview_item_1_content"
+                style="@style/WidgetNotePreview"
+                android:text="@string/widget_preview_item_1_content" />
             <ImageView
-                android:layout_width="14dp"
-                android:layout_height="14dp"
-                android:layout_marginEnd="5dp"
-                android:src="@drawable/widget_indicator_text"
-                android:tint="#F5A623" />
-
-            <ImageView
-                android:layout_width="14dp"
-                android:layout_height="14dp"
-                android:src="@drawable/widget_ic_call" />
+                style="@style/WidgetNoteDelivery"
+                android:src="@drawable/widget_ic_call"
+                android:visibility="visible" />
         </LinearLayout>
     </LinearLayout>
 
     <LinearLayout
         android:id="@+id/widget_preview_card_2"
-        android:layout_width="match_parent"
+        style="@style/WidgetNoteCard"
         android:layout_height="wrap_content"
-        android:background="@drawable/neu_card"
-        android:orientation="vertical"
-        android:paddingStart="11dp"
-        android:paddingTop="8dp"
-        android:paddingEnd="11dp"
-        android:paddingBottom="8dp">
+        android:minHeight="67dp"
+        android:gravity="center_vertical"
+        android:clickable="false"
+        android:focusable="false"
+        android:visibility="visible">
 
-        <TextView
-            android:id="@+id/widget_preview_item_2_title"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginBottom="2dp"
-            android:ellipsize="end"
-            android:maxLines="1"
-            android:text="@string/widget_preview_item_2_title"
-            android:textColor="#2C3E50"
-            android:textSize="13sp"
-            android:textStyle="bold" />
-
-        <TextView
-            android:id="@+id/widget_preview_item_2_content"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginBottom="4dp"
-            android:ellipsize="end"
-            android:maxLines="1"
-            android:text="@string/widget_preview_item_2_content"
-            android:textColor="#7F8C8D"
-            android:textSize="11sp" />
-
-        <LinearLayout
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:gravity="center_vertical"
-            android:orientation="horizontal">
-
+        <LinearLayout style="@style/WidgetNoteTitleRow">
+            <TextView
+                android:id="@+id/widget_preview_item_2_title"
+                style="@style/WidgetNoteTitle"
+                android:text="@string/widget_preview_item_2_title" />
             <TextView
                 android:id="@+id/widget_preview_item_2_date"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:layout_marginEnd="8dp"
-                android:text="@string/widget_preview_item_2_date"
-                android:textColor="#7F8C8D"
-                android:textSize="10sp"
-                android:textStyle="bold" />
+                style="@style/WidgetNoteDate"
+                android:text="@string/widget_preview_item_2_date" />
+        </LinearLayout>
 
+        <LinearLayout style="@style/WidgetNotePreviewRow">
+            <TextView
+                android:id="@+id/widget_preview_item_2_content"
+                style="@style/WidgetNotePreview"
+                android:text="@string/widget_preview_item_2_content" />
             <ImageView
-                android:layout_width="14dp"
-                android:layout_height="14dp"
-                android:src="@drawable/widget_ic_notification" />
+                style="@style/WidgetNoteDelivery"
+                android:src="@drawable/widget_ic_notification"
+                android:visibility="visible" />
         </LinearLayout>
     </LinearLayout>
 </LinearLayout>

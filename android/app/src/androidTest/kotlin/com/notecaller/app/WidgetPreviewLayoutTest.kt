@@ -70,6 +70,8 @@ class WidgetPreviewLayoutTest {
                 densityDpi = 480
             }
             val bitmap = Bitmap.createBitmap(1050, 840, Bitmap.Config.ARGB_8888)
+            // Nine-patch corners scale with the target canvas density.
+            bitmap.density = config.densityDpi
             instrumentation.runOnMainSync {
                 val localized = context.createConfigurationContext(config)
                 val root = LayoutInflater.from(localized).inflate(R.layout.widget_preview, null)
