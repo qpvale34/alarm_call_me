@@ -43,15 +43,6 @@ object WidgetItemRenderer {
     private const val MAX_RENDER_TITLE_CHARS = 120
     private const val MAX_RENDER_PREVIEW_CHARS = 140
 
-    @Volatile
-    private var currentTabOverride: String? = null
-
-    @Volatile
-    private var activePageOverride: Int? = null
-
-    @Volatile
-    private var pastPageOverride: Int? = null
-
     // home_widget and older app versions can store a different preference type.
     // A stale value must not abort rendering before click PendingIntents are attached.
     private fun stringPreference(prefs: SharedPreferences, key: String, fallback: String? = null): String? =
@@ -104,12 +95,6 @@ object WidgetItemRenderer {
 
     fun setCurrentTab(context: Context, tab: String) {
         val normalized = normalizeTab(tab)
-        currentTabOverride = normalized
-        if (normalized == "past") {
-            pastPageOverride = 0
-        } else {
-            activePageOverride = 0
-        }
         val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
         prefs.edit()
             .putString(KEY_WIDGET_TAB, normalized)
@@ -117,20 +102,13 @@ object WidgetItemRenderer {
             .commit()
     }
 
-    fun getCurrentTab(widgetData: SharedPreferences): String {
-        val overrideTab = currentTabOverride
-        if (!overrideTab.isNullOrBlank()) {
-            return normalizeTab(overrideTab)
-        }
-        return normalizeTab(stringPreference(widgetData, KEY_WIDGET_TAB, "active"))
-    }
+    // SharedPreferences already updates its in-memory state on commit. A second
+    // process-wide cache would mask the current values after a launcher refresh.
+    fun getCurrentTab(widgetData: SharedPreferences): String =
+        normalizeTab(stringPreference(widgetData, KEY_WIDGET_TAB, "active"))
 
     fun getCurrentPage(widgetData: SharedPreferences, tab: String): Int {
         val normalized = normalizeTab(tab)
-        val cached = if (normalized == "past") pastPageOverride else activePageOverride
-        if (cached != null) {
-            return cached.coerceAtLeast(0)
-        }
         val key = if (normalized == "past") KEY_PAGE_PAST else KEY_PAGE_ACTIVE
         return ((widgetData.all[key] as? Number)?.toInt() ?: 0).coerceAtLeast(0)
     }
@@ -138,11 +116,6 @@ object WidgetItemRenderer {
     fun setCurrentPage(context: Context, tab: String, page: Int) {
         val normalized = normalizeTab(tab)
         val clamped = page.coerceAtLeast(0)
-        if (normalized == "past") {
-            pastPageOverride = clamped
-        } else {
-            activePageOverride = clamped
-        }
         val key = if (normalized == "past") KEY_PAGE_PAST else KEY_PAGE_ACTIVE
         val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
         prefs.edit().putInt(key, clamped).commit()
