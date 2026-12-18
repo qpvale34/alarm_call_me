@@ -102,7 +102,11 @@ public class LauncherTest extends Instrumentation {
     }
 
     private void await(java.util.function.BooleanSupplier condition, String expected) {
-        long until = SystemClock.elapsedRealtime() + 12000;
+        await(condition, expected, 12000);
+    }
+
+    private void await(java.util.function.BooleanSupplier condition, String expected, long timeout) {
+        long until = SystemClock.elapsedRealtime() + timeout;
         boolean[] found = {false};
         do {
             SystemClock.sleep(120);
@@ -159,6 +163,26 @@ public class LauncherTest extends Instrumentation {
         return null;
     }
 
+    private boolean touch(AccessibilityNodeInfo node) {
+        if (node == null || !node.isEnabled() || !node.isVisibleToUser()) return false;
+        android.graphics.Rect bounds = new android.graphics.Rect();
+        node.getBoundsInScreen(bounds);
+        if (bounds.isEmpty()) return false;
+        long down = SystemClock.uptimeMillis();
+        for (int action : new int[]{MotionEvent.ACTION_DOWN, MotionEvent.ACTION_UP}) {
+            MotionEvent event = MotionEvent.obtain(down, SystemClock.uptimeMillis(), action,
+                bounds.exactCenterX(), bounds.exactCenterY(), 0);
+            event.setSource(android.view.InputDevice.SOURCE_TOUCHSCREEN);
+            try {
+                if (!getUiAutomation().injectInputEvent(event, true)) return false;
+            } finally {
+                event.recycle();
+            }
+            SystemClock.sleep(80);
+        }
+        return true;
+    }
+
     private void saveQuickNote() {
         long until = SystemClock.elapsedRealtime() + 20000;
         boolean entered = false;
@@ -175,9 +199,20 @@ public class LauncherTest extends Instrumentation {
                 Bundle args = new Bundle();
                 args.putCharSequence(AccessibilityNodeInfo.ACTION_ARGUMENT_SET_TEXT_CHARSEQUENCE, MARKER);
                 entered = node.performAction(AccessibilityNodeInfo.ACTION_SET_TEXT, args);
+                if (entered) {
+                    // The keyboard can obscure the bottom of the scrollable dialog.
+                    for (android.view.accessibility.AccessibilityWindowInfo window :
+                            getUiAutomation().getWindows()) {
+                        if (window.getType() == android.view.accessibility.AccessibilityWindowInfo.TYPE_INPUT_METHOD) {
+                            getUiAutomation().performGlobalAction(
+                                android.accessibilityservice.AccessibilityService.GLOBAL_ACTION_BACK);
+                            break;
+                        }
+                    }
+                    SystemClock.sleep(800);
+                }
             } else if (screen.indexOf(MARKER) >= 0) {
-                while (node != null && !node.isClickable()) node = node.getParent();
-                if (node != null && node.performAction(AccessibilityNodeInfo.ACTION_CLICK)) {
+                if (touch(node)) {
                     android.util.Log.i("WidgetFlow", "Save note tapped");
                     // A cold encrypted database and the first alarm can take
                     // longer than a launcher repaint on a translated arm64 APK.
@@ -249,6 +284,12 @@ public class LauncherTest extends Instrumentation {
             view = notesView;
             place(345, 400);
         });
+        // The seeded 50 cards belong to the launcher fixture only. Wait until
+        // the actual app has opened its empty database and published that state.
+        await(() -> {
+            android.widget.GridView current = (android.widget.GridView) find("widget_notes_grid");
+            return current != null && current.getAdapter() != null && current.getAdapter().getCount() == 0;
+        }, "initial empty database sync before save", 45000);
         saveQuickNote();
         returnToHost();
         await(() -> {
@@ -389,6 +430,9 @@ public class LauncherTest extends Instrumentation {
         Bundle result = new Bundle();
         boolean shown = false;
         try {
+            android.accessibilityservice.AccessibilityServiceInfo service = getUiAutomation().getServiceInfo();
+            service.flags |= android.accessibilityservice.AccessibilityServiceInfo.FLAG_RETRIEVE_INTERACTIVE_WINDOWS;
+            getUiAutomation().setServiceInfo(service);
             home = startActivitySync(new Intent(ctx, Home.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
             resources = ctx.getPackageManager().getResourcesForApplication(APP);
             int id = host.allocateAppWidgetId();
