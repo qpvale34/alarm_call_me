@@ -305,9 +305,13 @@ class HomeWidgetSyncHelper {
 
   Future<void> _writeLegacyFallback(Map<String, dynamic> payload) async {
     for (final entry in payload.entries) {
-      if (entry.value is String)
+      if (entry.value is String) {
         await _saveValue<String>(entry.key, entry.value as String);
+      }
     }
+    final slot = await HomeWidget.getWidgetData<int>('widget_grid_slot')
+        .timeout(_channelTimeout);
+    await _saveValue<int>('widget_grid_slot', ((slot ?? 0) + 1) % 4);
     await _saveValue<int>('widget_revision', payload['widget_revision'] as int);
     final updated = await HomeWidget.updateWidget(
       name: 'HomeNoteWidgetProvider',

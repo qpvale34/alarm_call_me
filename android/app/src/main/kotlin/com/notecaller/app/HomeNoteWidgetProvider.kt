@@ -288,9 +288,9 @@ class HomeNoteWidgetProvider : AppWidgetProvider() {
                 var ok = false
                 try {
                     val revision = payload[WidgetItemRenderer.KEY_WIDGET_REVISION]
-                traceWidgetFlow { "W2 received rev=$revision" }
-                val saved = WidgetItemRenderer.saveSnapshot(appContext, payload)
-                traceWidgetFlow { "W3 committed=$saved rev=$revision" }
+                    traceWidgetFlow { "W2 received rev=$revision" }
+                    val saved = WidgetItemRenderer.saveSnapshot(appContext, payload)
+                    traceWidgetFlow { "W3 committed=$saved rev=$revision" }
                     ok = refreshAll(appContext) && saved
                 } catch (e: Throwable) {
                     Log.e(TAG, "Error in saveSnapshotAndRefresh: ${e.message}")
@@ -783,10 +783,14 @@ class HomeNoteWidgetProvider : AppWidgetProvider() {
     internal fun scrollingGrid(context: Context, id: Int): RemoteViews {
         val language = NotificationLocale.languageCode(context)
         val strings = NotificationLocale.localizedContext(context, language)
-        val hidden = WidgetItemRenderer.privacyMode(context) == PrivacyWidgetRedactor.HIDDEN
+        val privacy = WidgetItemRenderer.privacyMode(context)
+        val hidden = privacy == PrivacyWidgetRedactor.HIDDEN
+        val slot = WidgetItemRenderer.gridSlot(context)
         val adapter = Intent(context, WidgetRemoteViewsService::class.java).apply {
             putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, id)
-            data = Uri.parse("notecaller-widget://grid/$id/$language/$hidden")
+            // Intent.filterEquals ignores extras. A changed URI also rebinds hosts
+            // that applied the RemoteViews but missed the separate grid invalidation.
+            data = Uri.parse("notecaller-widget://grid/$id/$language/$privacy/$slot")
         }
         val open = Intent(context, MainActivity::class.java).apply {
             action = Intent.ACTION_VIEW

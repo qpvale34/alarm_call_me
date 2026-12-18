@@ -31,6 +31,7 @@ object WidgetItemRenderer {
     const val KEY_LEGACY_NOTES = "notes_list"
     const val KEY_WIDGET_TAB = "widget_tab"
     const val KEY_WIDGET_REVISION = "widget_revision"
+    private const val KEY_GRID_SLOT = "widget_grid_slot"
     const val KEY_PAGE_ACTIVE = "widget_page_active"
     const val KEY_PAGE_PAST = "widget_page_past"
     const val MAX_WIDGET_ITEMS = 25
@@ -128,12 +129,20 @@ object WidgetItemRenderer {
         setCurrentPage(context, snapshot.currentTab, next)
     }
 
+    fun gridSlot(context: Context): Int = context
+        .getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE).getInt(KEY_GRID_SLOT, 0)
+
     fun saveSnapshot(context: Context, payload: Map<String, Any?>): Boolean {
         val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
         val editor = prefs.edit()
         val mode = PrivacyWidgetRedactor.mode(prefs)
         (payload[KEY_SNAPSHOT_V2] as? String)?.let { raw ->
             val snapshotJson = PrivacyWidgetRedactor.redactV2(raw, mode)
+            if (snapshotJson != stringPreference(prefs, KEY_SNAPSHOT_V2)) {
+                // Keep the number of bound RemoteViewsService factories bounded.
+                // Re-publishing the same data should not reset the scroll position.
+                editor.putInt(KEY_GRID_SLOT, (gridSlot(context) + 1) % 4)
+            }
             if (snapshotJson == null) editor.remove(KEY_SNAPSHOT_V2)
             else editor.putString(KEY_SNAPSHOT_V2, snapshotJson)
         }
@@ -654,6 +663,9 @@ class WidgetRemoteViewsFactory(private val context: Context) : RemoteViewsServic
         revision = 0L,
     )
 
+    private val preferences = context.getSharedPreferences(WidgetItemRenderer.PREFS_NAME, Context.MODE_PRIVATE)
+
+    @Synchronized
     private fun reloadSnapshot(source: String) {
         try {
             snapshot = if (WidgetPremiumGate.isUnlocked(context)) {
@@ -681,6 +693,13 @@ class WidgetRemoteViewsFactory(private val context: Context) : RemoteViewsServic
     }
 
     private fun currentSnapshot(): WidgetItemRenderer.Snapshot {
+        // Android can reuse an already-created factory when a slot cycles back.
+        val revision = try {
+            preferences.getLong(WidgetItemRenderer.KEY_WIDGET_REVISION, 0L)
+        } catch (_: ClassCastException) {
+            0L
+        }
+        if (snapshot.revision != revision) reloadSnapshot("revision")
         val mode = WidgetItemRenderer.privacyMode(context)
         val cached = snapshot
         return when {

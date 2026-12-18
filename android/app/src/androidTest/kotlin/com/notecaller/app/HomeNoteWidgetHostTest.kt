@@ -136,6 +136,34 @@ class HomeNoteWidgetHostTest {
             }
             publishOnly("Inserted", 1001)
             publishOnly("Edited", 1002)
+            // More changes than adapter slots: a recycled factory must also
+            // serve the newest revision, even if the row count stays the same.
+            for (rev in 1003L..1006L) publishOnly("Edit $rev", rev)
+
+            fun syncGrid(json: String, rev: Long) {
+                val result = java.util.concurrent.CompletableFuture<Boolean>()
+                HomeNoteWidgetProvider.saveSnapshotAndRefresh(context, mapOf(
+                    WidgetItemRenderer.KEY_SNAPSHOT_V2 to json,
+                    WidgetItemRenderer.KEY_WIDGET_REVISION to rev,
+                )) { result.complete(it) }
+                check(result.get(5, java.util.concurrent.TimeUnit.SECONDS))
+            }
+            syncGrid("""{"active":[],"past":[]}""", 1007)
+            val emptyUntil = SystemClock.elapsedRealtime() + 8000
+            var empty = false
+            do {
+                instrumentation.runOnMainSync {
+                    val grid = view.findViewById<android.widget.GridView>(R.id.widget_notes_grid)
+                    empty = grid?.adapter?.count == 0 &&
+                        view.findViewById<View>(R.id.widget_grid_empty)?.visibility == View.VISIBLE
+                }
+                if (!empty) SystemClock.sleep(50)
+            } while (!empty && SystemClock.elapsedRealtime() < emptyUntil)
+            assertTrue("Last deletion must show the empty state", empty)
+            syncGrid("""{"active":[],"past":[{"id":"hist","title":"History","alarmEpochMs":1000}]}""", 1008)
+            awaitTitle("History")
+            syncGrid("""{"active":[{"id":"new","title":"Live","alarmEpochMs":4102444800000}],"past":[{"id":"hist","title":"History","alarmEpochMs":1000}]}""", 1009)
+            awaitTitle("Live")
 
             // Stale tabs and previous page limits must not hide notes.
             val active = org.json.JSONArray()

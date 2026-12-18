@@ -121,6 +121,7 @@ void main() {
           TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
       messenger.setMockMethodCallHandler(channel, (call) async {
         calls.add(call);
+        if (call.method == 'getWidgetData') return 0;
         return true;
       });
       addTearDown(() => messenger.setMockMethodCallHandler(channel, null));

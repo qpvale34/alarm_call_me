@@ -179,8 +179,17 @@ public class LauncherTest extends Instrumentation {
                 while (node != null && !node.isClickable()) node = node.getParent();
                 if (node != null && node.performAction(AccessibilityNodeInfo.ACTION_CLICK)) {
                     android.util.Log.i("WidgetFlow", "Save note tapped");
-                    await(() -> !quickNoteVisible(), "quick note saved");
-                    return;
+                    // A cold encrypted database and the first alarm can take
+                    // longer than a launcher repaint on a translated arm64 APK.
+                    long savedBy = SystemClock.elapsedRealtime() + 45000;
+                    do {
+                        SystemClock.sleep(300);
+                        screen.setLength(0);
+                        describe(getUiAutomation().getRootInActiveWindow(), screen);
+                        if (screen.indexOf(APP + "|") == 0 && screen.indexOf("Show reminder info") < 0
+                                && screen.indexOf(MARKER) >= 0) return;
+                    } while (SystemClock.elapsedRealtime() < savedBy);
+                    throw new AssertionError("Quick Note save did not finish: " + screen);
                 }
             }
         } while (SystemClock.elapsedRealtime() < until);
