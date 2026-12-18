@@ -183,7 +183,18 @@ public class LauncherTest extends Instrumentation {
         return true;
     }
 
-    private void saveQuickNote() {
+    private void swipeDialog() throws Exception {
+        android.util.DisplayMetrics metrics = home.getResources().getDisplayMetrics();
+        int x = metrics.widthPixels / 2;
+        String cmd = "input swipe " + x + " " + metrics.heightPixels * 2 / 3 +
+            " " + x + " " + metrics.heightPixels / 3 + " 400";
+        try (java.io.InputStream input = new android.os.ParcelFileDescriptor.AutoCloseInputStream(
+                getUiAutomation().executeShellCommand(cmd))) {
+            while (input.read() != -1) { }
+        }
+    }
+
+    private void saveQuickNote() throws Exception {
         long until = SystemClock.elapsedRealtime() + 20000;
         boolean entered = false;
         StringBuilder screen = new StringBuilder();
@@ -194,12 +205,23 @@ public class LauncherTest extends Instrumentation {
             describe(root, screen);
             if (root == null || !APP.contentEquals(String.valueOf(root.getPackageName()))) continue;
             AccessibilityNodeInfo node = control(root, entered ? "Save note" : null);
-            if (node == null) continue;
+            if (node == null || !node.isVisibleToUser()) {
+                if (entered && screen.indexOf("Schedule preview") >= 0) {
+                    swipeDialog();
+                }
+                continue;
+            }
             if (!entered) {
-                Bundle args = new Bundle();
-                args.putCharSequence(AccessibilityNodeInfo.ACTION_ARGUMENT_SET_TEXT_CHARSEQUENCE, MARKER);
-                entered = node.performAction(AccessibilityNodeInfo.ACTION_SET_TEXT, args);
-                if (entered) {
+                if (!touch(node)) continue;
+                SystemClock.sleep(550);
+                // Android ACTION_SET_TEXT may change only the accessibility
+                // node. Inject actual keys and require the parsed Flutter preview.
+                try (java.io.InputStream input = new android.os.ParcelFileDescriptor.AutoCloseInputStream(
+                        getUiAutomation().executeShellCommand("input text " + MARKER))) {
+                    while (input.read() != -1) { }
+                }
+                entered = true;
+                {
                     // The keyboard can obscure the bottom of the scrollable dialog.
                     for (android.view.accessibility.AccessibilityWindowInfo window :
                             getUiAutomation().getWindows()) {
@@ -211,7 +233,7 @@ public class LauncherTest extends Instrumentation {
                     }
                     SystemClock.sleep(800);
                 }
-            } else if (screen.indexOf(MARKER) >= 0) {
+            } else if (screen.indexOf(MARKER) >= 0 && screen.indexOf("Schedule preview") >= 0) {
                 if (touch(node)) {
                     android.util.Log.i("WidgetFlow", "Save note tapped");
                     // A cold encrypted database and the first alarm can take
