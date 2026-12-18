@@ -43,7 +43,7 @@ class HomeWidgetSyncHelper {
   String? _lastWidgetContent;
   String? _lastWidgetLocale;
   Future<void>? _widgetUpdateDrain;
-  bool _widgetUpdatePending = false;
+  List<NoteModel> Function()? _pendingNotesProvider;
   bool _forceNextWrite = false;
   BuildContext? _pendingWidgetContext;
   int _revisionCounter = 0;
@@ -159,35 +159,33 @@ class HomeWidgetSyncHelper {
     BuildContext? context,
     bool force = false,
   ]) {
-    _widgetUpdatePending = true;
+    _pendingNotesProvider = notesProvider;
     _forceNextWrite = _forceNextWrite || force;
     _pendingWidgetContext = context ?? _pendingWidgetContext;
 
-    return _widgetUpdateDrain ??=
-        _drainWidgetUpdates(notesProvider).whenComplete(() {
-      _widgetUpdateDrain = null;
-      if (_widgetUpdatePending) {
-        scheduleUpdate(notesProvider, _pendingWidgetContext, _forceNextWrite);
-      }
-    });
+    return _widgetUpdateDrain ??= _drainWidgetUpdates();
   }
 
-  Future<void> _drainWidgetUpdates(
-    List<NoteModel> Function() notesProvider,
-  ) async {
-    while (_widgetUpdatePending) {
-      _widgetUpdatePending = false;
-      final force = _forceNextWrite;
-      _forceNextWrite = false;
-      final context = _pendingWidgetContext;
-      _pendingWidgetContext = null;
-      await _writeHomeWidget(notesProvider(), context, force);
+  Future<void> _drainWidgetUpdates() async {
+    try {
+      while (_pendingNotesProvider != null) {
+        final notesProvider = _pendingNotesProvider!;
+        _pendingNotesProvider = null;
+        final force = _forceNextWrite;
+        _forceNextWrite = false;
+        final context = _pendingWidgetContext;
+        _pendingWidgetContext = null;
+        await _writeHomeWidget(notesProvider(), context, force);
+      }
+    } finally {
+      _widgetUpdateDrain = null;
     }
   }
 
-  Future<void> _saveStringWithTimeout(String key, String value) {
-    return HomeWidget.saveWidgetData<String>(key, value)
-        .timeout(_channelTimeout);
+  Future<void> _saveValue<T>(String key, T value) async {
+    final saved =
+        await HomeWidget.saveWidgetData<T>(key, value).timeout(_channelTimeout);
+    if (saved != true) throw StateError('Widget write failed: $key');
   }
 
   Future<void> _writeHomeWidget(
@@ -306,33 +304,17 @@ class HomeWidgetSyncHelper {
   }
 
   Future<void> _writeLegacyFallback(Map<String, dynamic> payload) async {
-    await _saveStringWithTimeout(
-      'widget_snapshot_v2',
-      payload['widget_snapshot_v2'] as String,
-    );
-    await _saveStringWithTimeout(
-      'app_locale',
-      payload['app_locale'] as String,
-    );
-    await _saveStringWithTimeout(
-      'text_passed',
-      payload['text_passed'] as String,
-    );
-    await _saveStringWithTimeout(
-      'text_untitled',
-      payload['text_untitled'] as String,
-    );
-    await _saveStringWithTimeout(
-      'text_media_note',
-      payload['text_media_note'] as String,
-    );
-    await _saveStringWithTimeout('title', payload['title'] as String);
-    await _saveStringWithTimeout('content', payload['content'] as String);
-    await HomeWidget.updateWidget(
+    for (final entry in payload.entries) {
+      if (entry.value is String)
+        await _saveValue<String>(entry.key, entry.value as String);
+    }
+    await _saveValue<int>('widget_revision', payload['widget_revision'] as int);
+    final updated = await HomeWidget.updateWidget(
       name: 'HomeNoteWidgetProvider',
       qualifiedAndroidName: 'com.notecaller.app.HomeNoteWidgetProvider',
       iOSName: 'HomeNoteWidget',
     ).timeout(_channelTimeout);
+    if (updated != true) throw StateError('Widget provider update failed');
   }
 
   static Map<String, dynamic> _toWidgetItem(

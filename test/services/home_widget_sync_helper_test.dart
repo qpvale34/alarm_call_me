@@ -142,6 +142,8 @@ void main() {
           calls.any(
               (call) => call.arguments.toString().contains('Widget recovery')),
           isTrue);
+      expect(calls[calls.length - 2].arguments.toString(),
+          contains('widget_revision'));
       expect(calls.last.method, 'updateWidget');
       expect(calls.last.arguments.toString(),
           contains('com.notecaller.app.HomeNoteWidgetProvider'));
@@ -367,6 +369,36 @@ void main() {
         expect(sentPayloads.length, 3);
       },
     );
+
+    test('a save during an in-flight write uses the newest provider', () async {
+      final gate = Completer<void>();
+      final started = Completer<void>();
+      final sizes = <int>[];
+      final helper = HomeWidgetSyncHelper(
+        nowProvider: () => baseNow,
+        nativeSyncOverride: (payload) async {
+          final snapshot =
+              jsonDecode(payload['widget_snapshot_v2'] as String) as Map;
+          sizes.add((snapshot['active'] as List).length);
+          if (sizes.length == 1) {
+            started.complete();
+            await gate.future;
+          }
+          return true;
+        },
+      );
+      final first = helper.scheduleUpdate(() => []);
+      await started.future;
+      final saved = helper.scheduleUpdate(() => [
+            _makeNote(
+                id: 'live',
+                title: 'Fresh',
+                alarmTime: baseNow.add(const Duration(hours: 1))),
+          ]);
+      gate.complete();
+      await Future.wait([first, saved]);
+      expect(sizes, [0, 1]);
+    });
 
     test('coalesces burst updates so final state always reaches the widget',
         () async {

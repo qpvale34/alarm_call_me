@@ -230,7 +230,7 @@ class _ActiveCallScreenState extends State<ActiveCallScreen>
 
   Future<void> _startNotePlayback() async {
     final id = _playbackId;
-    if (!await _ringtoneStopped || !_active(id)) return;
+    if (!await _ringtoneStopped || !mounted || !_active(id)) return;
     final locale = EasyLocalization.of(context)?.locale.languageCode;
     final prefs = VoiceCustomizationService().current;
     final farewell =
