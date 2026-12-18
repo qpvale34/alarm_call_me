@@ -365,12 +365,13 @@ class TtsService {
     }
   }
 
-  Future<void> speak(String text, {String? localeCode}) async {
+  Future<void> speak(String text,
+      {String? localeCode, (String, String)? noteVoice}) async {
     final spoken = InteractiveNoteParser.toSpokenText(
       removeEmojiSequences(text),
     ).trim();
     if (spoken.isEmpty) return;
-    await _speakSegments(<String>[spoken], localeCode);
+    await _speakSegments(<String>[spoken], localeCode, noteVoice: noteVoice);
   }
 
   // Keep flags, skin tones, keycaps and joined family symbols together.
@@ -478,6 +479,7 @@ class TtsService {
     required String text,
     required String greeting,
     required String farewell,
+    bool includeFarewell = true,
     String? localeCode,
     (String, String)? noteVoice,
   }) async {
@@ -488,7 +490,7 @@ class TtsService {
     final effectiveGreeting = prefs.speakGreetingEnabled
         ? (prefs.customGreeting.isNotEmpty ? prefs.customGreeting : greeting)
         : '';
-    final effectiveFarewell = prefs.speakGreetingEnabled
+    final effectiveFarewell = includeFarewell && prefs.speakGreetingEnabled
         ? (prefs.customFarewell.isNotEmpty ? prefs.customFarewell : farewell)
         : '';
     final spokenGreeting = removeEmojiSequences(effectiveGreeting).trim();

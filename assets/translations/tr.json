@@ -107,7 +107,9 @@
     "repeat": "Tekrar",
     "resume": "Devam Et",
     "pause": "Duraklat",
-    "exitConfirmTitle": "Uygulamadan çıkılsın mı?"
+    "exitConfirmTitle": "Uygulamadan çıkılsın mı?",
+    "checkingVoiceNotes": "Ses kaydı var mı diye kontrol ediyorum.",
+    "playingVoiceNotes": "Sesli notlarınızı oynatıyorum."
   },
   "contact": {
     "assistant": "Dijital Asistan",

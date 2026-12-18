@@ -107,7 +107,9 @@
     "repeat": "Repeat",
     "resume": "Resume",
     "pause": "Pause",
-    "exitConfirmTitle": "Exit the application?"
+    "exitConfirmTitle": "Exit the application?",
+    "checkingVoiceNotes": "I’m checking for voice recordings.",
+    "playingVoiceNotes": "I’m playing your voice notes."
   },
   "contact": {
     "assistant": "Digital Assistant",

@@ -50,5 +50,26 @@ void main() {
     await tester.pump(const Duration(milliseconds: 100));
     expect(spoken, ['Merhaba', 'Toplantı', 'Görüşürüz']);
     await tester.pumpWidget(const SizedBox.shrink());
+
+    spoken.clear();
+    final textNote = note.copyWith(textContent: 'Toplantı başladı');
+    await tester.pumpWidget(RepositoryProvider<NoteCubit>.value(
+      value: _AnsweredAlarm(),
+      child: MaterialApp(
+        home: ActiveCallScreen(
+          note: textNote,
+          alarmSettings:
+              NoteAlarmService.buildAlarmSettings(textNote, textNote.alarmTime),
+        ),
+      ),
+    ));
+    await tester.pump(const Duration(milliseconds: 100));
+    expect(spoken, [
+      'Merhaba',
+      'Toplantı başladı',
+      'Ses kaydı var mı diye kontrol ediyorum.',
+      'Görüşürüz'
+    ]);
+    await tester.pumpWidget(const SizedBox.shrink());
   });
 }

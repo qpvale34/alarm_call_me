@@ -9,6 +9,7 @@ import 'package:clock_analog/model/note_model.dart';
 import 'package:clock_analog/services/audio_record_service.dart';
 import 'package:clock_analog/services/call_notification_service.dart';
 import 'package:clock_analog/services/call_occurrence_repository.dart';
+import 'package:clock_analog/services/call_recordings.dart';
 import 'package:clock_analog/services/tts_service.dart';
 import 'package:clock_analog/services/voice_customization_service.dart';
 import 'package:clock_analog/utils/localization_utils.dart';
@@ -45,7 +46,8 @@ class _ActiveCallScreenState extends State<ActiveCallScreen>
 
   Timer? _callTimer;
   int _callDuration = 0;
-  int _voiceIndex = 0;
+  int _playbackId = 0;
+  Completer<void>? _clipDone;
   bool _voicePaused = false;
   bool _isPlayingVoiceNote = false;
   bool _isPlayingAudioFile = false;
@@ -73,17 +75,54 @@ class _ActiveCallScreenState extends State<ActiveCallScreen>
   String _mediaViewerType = 'all';
   late String _liveTextContent;
 
-  Future<void> _playRecording(int index) async {
-    if (!mounted) return;
+  bool _active(int id) => mounted && !_endingCall && id == _playbackId;
+
+  void _cancelPlayback() {
+    _playbackId++;
+    _finishClip();
+  }
+
+  void _finishClip() {
+    final done = _clipDone;
+    _clipDone = null;
+    done?.complete();
+  }
+
+  Future<void> _playClip(String path, int id) async {
+    if (!_active(id)) return;
+    final done = _clipDone = Completer<void>();
     setState(() {
-      _voiceIndex = index;
+      _isReadingText = false;
       _isPlayingVoiceNote = true;
       _isPlayingAudioFile = false;
       _voicePaused = false;
     });
-    await _audioService.play(widget.note.allVoiceNotePaths[index]);
-    if (mounted && !_audioService.isPlaying) {
-      setState(() => _isPlayingVoiceNote = false);
+    await _audioService.play(path);
+    if (!identical(_clipDone, done)) return;
+    // A missing codec or unreadable file will not send a completion event.
+    if (!_audioService.isPlaying) _finishClip();
+    await done.future;
+  }
+
+  Future<void> _playRecordings(int id,
+      {Future<void> Function(String)? say}) async {
+    try {
+      await playCallRecordings(
+        paths: widget.note.allVoiceNotePaths,
+        active: () => _active(id),
+        exists: (path) => File(path).exists(),
+        playToEnd: (path) => _playClip(path, id),
+        announceCheck: say == null
+            ? null
+            : () => say(trOrFallback('call.checkingVoiceNotes',
+                'Ses kaydı var mı diye kontrol ediyorum.')),
+        announcePlayback: say == null
+            ? null
+            : () => say(trOrFallback(
+                'call.playingVoiceNotes', 'Sesli notlarınızı oynatıyorum.')),
+      );
+    } finally {
+      if (_active(id)) setState(() => _isPlayingVoiceNote = false);
     }
   }
 
@@ -97,9 +136,8 @@ class _ActiveCallScreenState extends State<ActiveCallScreen>
     _ringtoneStopped = _stopRingtone();
     _audioService.setCompletionHandler(() {
       if (!mounted) return;
-      final recordings = widget.note.allVoiceNotePaths;
-      if (_isPlayingVoiceNote && _voiceIndex + 1 < recordings.length) {
-        unawaited(_playRecording(_voiceIndex + 1));
+      if (_clipDone != null) {
+        _finishClip();
         return;
       }
       setState(() {
@@ -191,36 +229,42 @@ class _ActiveCallScreenState extends State<ActiveCallScreen>
   }
 
   Future<void> _startNotePlayback() async {
-    if ((widget.note.hasTextToRead ||
-            VoiceCustomizationService().current.speakGreetingEnabled) &&
-        await _ringtoneStopped &&
-        mounted &&
-        !_endingCall) {
+    final id = _playbackId;
+    if (!await _ringtoneStopped || !_active(id)) return;
+    final locale = EasyLocalization.of(context)?.locale.languageCode;
+    final prefs = VoiceCustomizationService().current;
+    final farewell =
+        trOrFallback('voiceStudio.defaultFarewell', 'İyi günler dilerim.');
+    final checkVoice = widget.note.hasTextToRead || widget.note.hasVoice;
+    Future<void> say(String text) async {
+      if (!_active(id)) return;
       setState(() => _isReadingText = true);
-      final localeCode =
-          mounted ? EasyLocalization.of(context)?.locale.languageCode : null;
-      _ttsService.setCompletionHandler(() {
-        if (mounted) {
-          setState(() => _isReadingText = false);
-        }
-      });
+      await _ttsService.speak(text,
+          localeCode: locale, noteVoice: widget.note.readerVoice);
+    }
 
-      final greeting = trOrFallback(
-        'voiceStudio.defaultGreeting',
-        'Merhaba, not hatırlatmanız var.',
-      );
-      final farewell = trOrFallback(
-        'voiceStudio.defaultFarewell',
-        'İyi günler dilerim.',
-      );
-
-      await _ttsService.speakConversation(
-        text: widget.note.hasTextToRead ? _liveTextContent : widget.note.title,
-        greeting: greeting,
-        farewell: farewell,
-        noteVoice: widget.note.readerVoice,
-        localeCode: localeCode,
-      );
+    try {
+      if (widget.note.hasTextToRead || prefs.speakGreetingEnabled) {
+        setState(() => _isReadingText = true);
+        await _ttsService.speakConversation(
+          text:
+              widget.note.hasTextToRead ? _liveTextContent : widget.note.title,
+          greeting: trOrFallback(
+              'voiceStudio.defaultGreeting', 'Merhaba, not hatırlatmanız var.'),
+          farewell: farewell,
+          includeFarewell: !checkVoice,
+          noteVoice: widget.note.readerVoice,
+          localeCode: locale,
+        );
+      }
+      if (!checkVoice || !_active(id)) return;
+      await _playRecordings(id, say: say);
+      if (prefs.speakGreetingEnabled) {
+        await say(
+            prefs.customFarewell.isEmpty ? farewell : prefs.customFarewell);
+      }
+    } finally {
+      if (_active(id)) setState(() => _isReadingText = false);
     }
   }
 
@@ -232,6 +276,7 @@ class _ActiveCallScreenState extends State<ActiveCallScreen>
 
   Future<void> _endCall() async {
     _endingCall = true;
+    _cancelPlayback();
     if (VoiceCustomizationService().current.hapticsEnabled) {
       HapticFeedback.heavyImpact();
     }
@@ -344,6 +389,11 @@ class _ActiveCallScreenState extends State<ActiveCallScreen>
   }
 
   Future<void> _snoozeAlarm(int minutes) async {
+    _cancelPlayback();
+    setState(() {
+      _isReadingText =
+          _isPlayingVoiceNote = _voicePaused = _isPlayingAudioFile = false;
+    });
     final noteCubit = context.read<NoteCubit>();
     await _ttsService.stop();
     await _audioService.stop();
@@ -386,9 +436,15 @@ class _ActiveCallScreenState extends State<ActiveCallScreen>
   }
 
   void _replayNote() async {
+    _cancelPlayback();
+    final id = _playbackId;
     await _ttsService.stop();
     await _audioService.stop();
-    setState(() => _isTtsPaused = false);
+    if (!_active(id)) return;
+    setState(() {
+      _isTtsPaused =
+          _voicePaused = _isPlayingVoiceNote = _isPlayingAudioFile = false;
+    });
     await _startNotePlayback();
   }
 
@@ -403,7 +459,9 @@ class _ActiveCallScreenState extends State<ActiveCallScreen>
         await _startNotePlayback();
       }
     } else {
+      _cancelPlayback();
       await _ttsService.pause();
+      if (!mounted) return;
       setState(() {
         _isTtsPaused = true;
         _isReadingText = false;
@@ -1042,7 +1100,11 @@ class _ActiveCallScreenState extends State<ActiveCallScreen>
                             });
                           }
                         } else {
-                          await _playRecording(0);
+                          _cancelPlayback();
+                          final id = _playbackId;
+                          setState(() => _isReadingText = _isTtsPaused = false);
+                          await _ttsService.stop();
+                          if (_active(id)) await _playRecordings(id);
                         }
                       },
                       child: Container(
@@ -1070,6 +1132,7 @@ class _ActiveCallScreenState extends State<ActiveCallScreen>
                       const SizedBox(width: 8),
                       GestureDetector(
                         onTap: () async {
+                          _cancelPlayback();
                           await _audioService.stop();
                           if (mounted) {
                             setState(() {
@@ -1148,6 +1211,11 @@ class _ActiveCallScreenState extends State<ActiveCallScreen>
                   children: [
                     GestureDetector(
                       onTap: () async {
+                        _cancelPlayback();
+                        final id = _playbackId;
+                        await _ttsService.stop();
+                        if (!_active(id)) return;
+                        _isReadingText = _isTtsPaused = false;
                         _voicePaused = false;
                         _isPlayingVoiceNote = false;
                         if (_isPlayingAudioFile) {
@@ -1251,7 +1319,7 @@ class _ActiveCallScreenState extends State<ActiveCallScreen>
   @override
   void dispose() {
     _callTimer?.cancel();
-    _ttsService.setCompletionHandler(null);
+    _cancelPlayback();
     _audioService.setCompletionHandler(null);
     _ttsService.stop();
     _audioService.stop();
