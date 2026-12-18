@@ -502,8 +502,12 @@ class HomeNoteWidgetProvider : AppWidgetProvider() {
             return activityPendingIntent(context, requestCode, intent)
         }
 
-        private fun activityPendingIntent(context: Context, requestCode: Int, intent: Intent): PendingIntent {
-            val flags = PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+        private fun activityPendingIntent(context: Context, requestCode: Int, intent: Intent, fillIn: Boolean = false): PendingIntent {
+            val flags = PendingIntent.FLAG_UPDATE_CURRENT or when {
+                !fillIn -> PendingIntent.FLAG_IMMUTABLE
+                Build.VERSION.SDK_INT >= 31 -> PendingIntent.FLAG_MUTABLE
+                else -> 0
+            }
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.VANILLA_ICE_CREAM) {
                 try {
                     val options = ActivityOptions.makeBasic().apply {
@@ -802,6 +806,9 @@ class HomeNoteWidgetProvider : AppWidgetProvider() {
         updateWidgets(context, appWidgetManager, appWidgetIds, widgetData)
     }
 
+    // The grid owns vertical scrolling. Cards are requested lazily by the
+    // launcher instead of parceling every saved note in a single update.
+    @Suppress("DEPRECATION", "UNUSED_PARAMETER")
     private fun updateWidgets(
         context: Context,
         appWidgetManager: AppWidgetManager,
@@ -809,131 +816,50 @@ class HomeNoteWidgetProvider : AppWidgetProvider() {
         widgetData: SharedPreferences,
         resizedWidget: Pair<Int, Bundle>? = null,
         interactive: Boolean = false,
-    ): Boolean {
-        return synchronized(refreshLock) {
-            val unlocked = WidgetPremiumGate.isUnlocked(context)
+    ): Boolean = synchronized(refreshLock) {
+        val ids = resolveAllWidgetIds(context, appWidgetManager, appWidgetIds)
+        val unlocked = WidgetPremiumGate.isUnlocked(context)
+        var ok = true
+        for (id in ids) {
             try {
-                if (!unlocked) {
-                    val locked = WidgetPremiumGate.lockedViews(context)
-                    val lockedIds = resolveAllWidgetIds(context, appWidgetManager, appWidgetIds)
-                    if (lockedIds.isEmpty()) {
-                        appWidgetManager.updateAppWidget(
-                            ComponentName(context, HomeNoteWidgetProvider::class.java), locked,
-                        )
-                    } else {
-                        lockedIds.forEach {
-                            widgetData.edit().remove("widget_base_$it").apply()
-                            appWidgetManager.updateAppWidget(it, locked)
-                        }
-                    }
-                    return@synchronized true
-                }
-                val resolvedIds = resolveAllWidgetIds(context, appWidgetManager, appWidgetIds)
-                val snapshot = WidgetItemRenderer.loadSnapshot(context)
-                val displayFormatter = WidgetItemRenderer.newDisplayFormatter(snapshot.appLocale)
-
-                if (resolvedIds.isEmpty()) {
-                    // MIUI / HyperOS fallback: even if getAppWidgetIds momentarily returns empty,
-                    // push the latest RemoteViews by ComponentName so active instances update immediately.
-                    try {
-                        val component = ComponentName(context, HomeNoteWidgetProvider::class.java)
-                        val grid = usesGrid(Bundle.EMPTY, widgetData, 0)
-                        val views = buildAdaptiveWidgetRemoteViews(
-                            context = context,
-                            widgetId = 0,
-                            resolvedIds = IntArray(0),
-                            snapshot = snapshot,
-                            widgetData = widgetData,
-                            displayFormatter = displayFormatter,
-                            options = Bundle.EMPTY,
-                            grid = grid,
-                        )
-                        appWidgetManager.updateAppWidget(component, views)
-                    } catch (e: Throwable) {
-                        Log.e(TAG, "ComponentName fallback update failed", e)
-                        appWidgetManager.updateAppWidget(
-                            ComponentName(context, HomeNoteWidgetProvider::class.java),
-                            buildFallbackRemoteViews(context, 0),
-                        )
-                    }
-                    return@synchronized true
-                }
-
-                var publishedAll = true
-                resolvedIds.forEach { widgetId ->
-                    try {
-                        val options = resizedWidget?.takeIf { it.first == widgetId }?.second
-                            ?: widgetOptions(appWidgetManager, widgetId)
-                        val grid = usesGrid(options, widgetData, widgetId)
-                        val views = buildAdaptiveWidgetRemoteViews(
-                            context = context,
-                            widgetId = widgetId,
-                            resolvedIds = resolvedIds,
-                            snapshot = snapshot,
-                            widgetData = widgetData,
-                            displayFormatter = displayFormatter,
-                            options = options,
-                            grid = grid,
-                            narrow = options.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH) in 1..169,
-                        )
-                        // Partial updates require a full base for this precise widget.
-                        // The host keeps the same control tree across all three commands.
-                        val key = "widget_base_$widgetId"
-                        val stable = !useSizeMap(options) && views.layoutId in
-                            listOf(R.layout.widget_layout_grid_small, R.layout.widget_layout_grid) &&
-                            snapshot.privacyMode == PrivacyWidgetRedactor.FULL
-                        val previous = widgetData.getInt(key, 0)
-                        val next = if (stable) views.layoutId else 0
-                        val patched = interactive && stable && previous == next && runCatching {
-                            appWidgetManager.partiallyUpdateAppWidget(intArrayOf(widgetId), views)
-                        }.onFailure { Log.w(TAG, "Partial update rejected for $widgetId", it) }.isSuccess
-                        if (!patched) {
-                            appWidgetManager.updateAppWidget(widgetId, views)
-                            if (previous != next) widgetData.edit().putInt(key, next).apply()
-                        }
-                    } catch (e: Throwable) {
-                        widgetData.edit().remove("widget_base_$widgetId").apply()
-                        Log.e(TAG, "Error updating widget $widgetId", e)
-                        try {
-                            val fallback = buildFallbackRemoteViews(context, widgetId)
-                            appWidgetManager.updateAppWidget(widgetId, fallback)
-                        } catch (fallbackError: Throwable) {
-                            Log.e(TAG, "Recovery update failed for $widgetId", fallbackError)
-                            publishedAll = false
-                        }
-                    }
-                }
-                publishedAll
-            } catch (e: Throwable) {
-                Log.e(TAG, "Error in updateWidgets", e)
-                // Snapshot/preferences failures happen before the per-widget guard.
-                // Still publish an interactive recovery view to every known instance.
-                val recoveryIds = resolveAllWidgetIds(context, appWidgetManager, appWidgetIds)
-                if (recoveryIds.isEmpty()) {
-                    try {
-                        appWidgetManager.updateAppWidget(
-                            ComponentName(context, HomeNoteWidgetProvider::class.java),
-                            if (unlocked) buildFallbackRemoteViews(context, 0)
-                            else WidgetPremiumGate.lockedViews(context),
-                        )
-                    } catch (fallbackError: Throwable) {
-                        Log.e(TAG, "Component recovery update failed", fallbackError)
-                    }
-                }
-                recoveryIds.forEach { widgetId ->
-                    widgetData.edit().remove("widget_base_$widgetId").apply()
-                    try {
-                        appWidgetManager.updateAppWidget(
-                            widgetId,
-                            if (unlocked) buildFallbackRemoteViews(context, widgetId)
-                            else WidgetPremiumGate.lockedViews(context),
-                        )
-                    } catch (fallbackError: Throwable) {
-                        Log.e(TAG, "Recovery update failed for $widgetId", fallbackError)
-                    }
-                }
-                false
+                val views = if (unlocked) scrollingGrid(context, id)
+                    else WidgetPremiumGate.lockedViews(context)
+                appWidgetManager.updateAppWidget(id, views)
+                if (unlocked) appWidgetManager.notifyAppWidgetViewDataChanged(id, R.id.widget_notes_grid)
+            } catch (error: Exception) {
+                ok = false
+                Log.e(TAG, "Grid update failed for $id", error)
             }
+        }
+        ok
+    }
+
+    @Suppress("DEPRECATION")
+    internal fun scrollingGrid(context: Context, id: Int): RemoteViews {
+        val language = NotificationLocale.languageCode(context)
+        val strings = NotificationLocale.localizedContext(context, language)
+        val hidden = WidgetItemRenderer.privacyMode(context) == PrivacyWidgetRedactor.HIDDEN
+        val adapter = Intent(context, WidgetRemoteViewsService::class.java).apply {
+            putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, id)
+            data = Uri.parse("notecaller-widget://grid/$id/$language/$hidden")
+        }
+        val open = Intent(context, MainActivity::class.java).apply {
+            action = Intent.ACTION_VIEW
+            setPackage(context.packageName)
+            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP)
+        }
+        return RemoteViews(context.packageName, R.layout.widget_scroll_grid).apply {
+            setRemoteAdapter(R.id.widget_notes_grid, adapter)
+            setEmptyView(R.id.widget_notes_grid, R.id.widget_grid_empty)
+            setTextViewText(R.id.widget_grid_empty, if (hidden) PrivacyWidgetRedactor.hiddenTitle(language)
+                else strings.getString(R.string.widget_grid_empty))
+            setOnClickPendingIntent(R.id.widget_grid_empty,
+                buildActivityPendingIntent(context, id, "notecaller://open_app"))
+            setPendingIntentTemplate(R.id.widget_notes_grid,
+                activityPendingIntent(context, id, open, fillIn = true))
+            setContentDescription(R.id.widget_add_note, strings.getString(R.string.widget_add_note))
+            setOnClickPendingIntent(R.id.widget_add_note,
+                buildActivityPendingIntent(context, id, "notecaller://create_note"))
         }
     }
 

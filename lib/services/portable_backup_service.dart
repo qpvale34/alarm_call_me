@@ -480,7 +480,7 @@ NoteModel _parseBackupNote(Map<String, dynamic> row) {
 }
 
 Iterable<String?> _pathsFor(NoteModel note) sync* {
-  yield note.voiceNotePath;
+  yield* note.allVoiceNotePaths;
   yield note.audioFilePath;
   yield note.contactImagePath;
   yield note.notificationAvatarPath;
@@ -498,13 +498,16 @@ NoteModel _rewritePaths(NoteModel note, Map<String, String> paths) {
   String? restored(String? path) =>
       path != null && _isBundledAsset(path) ? path : paths[path];
 
-  final voice = restored(note.voiceNotePath);
+  final voices =
+      note.allVoiceNotePaths.map(restored).whereType<String>().toList();
+  final voice = voices.isEmpty ? null : voices.first;
   final audio = restored(note.audioFilePath);
   final contactImage = restored(note.contactImagePath);
   final avatar = restored(note.notificationAvatarPath);
   final ringtone = restored(note.ringtonePath);
   return note.copyWith(
     voiceNotePath: voice,
+    voiceNotePaths: voices.skip(1).toList(),
     clearVoiceNotePath: voice == null,
     audioFilePath: audio,
     clearAudioFilePath: audio == null,

@@ -174,19 +174,20 @@ void main() {
     expect(hint, findsNothing);
     Finder buttonIcon(IconData icon) =>
         find.descendant(of: info, matching: find.byIcon(icon));
-    expect(tester.widget<IconButton>(info).color, Colors.pinkAccent);
+    expect(tester.widget<IconButton>(info).color, isNull);
+    expect(find.byKey(const Key('quick_note_dictate')), findsOneWidget);
     expect(buttonIcon(Icons.info_outline_rounded), findsOneWidget);
-    expect(buttonIcon(Icons.expand_more_rounded), findsOneWidget);
+    expect(buttonIcon(Icons.expand_more_rounded), findsNothing);
     await tester.enterText(input, 'Toplantı');
     await tester.tap(info);
     await tester.pumpAndSettle();
     expect(hint, findsOneWidget);
     expect(buttonIcon(Icons.info_rounded), findsOneWidget);
-    expect(buttonIcon(Icons.expand_less_rounded), findsOneWidget);
+    expect(buttonIcon(Icons.expand_less_rounded), findsNothing);
     await tester.tap(info);
     await tester.pumpAndSettle();
     expect(hint, findsNothing);
-    expect(buttonIcon(Icons.expand_more_rounded), findsOneWidget);
+    expect(buttonIcon(Icons.expand_more_rounded), findsNothing);
     expect(tester.widget<TextField>(input).controller!.text, 'Toplantı');
   });
 

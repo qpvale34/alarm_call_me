@@ -977,7 +977,8 @@ class _ActiveCallScreenState extends State<ActiveCallScreen>
 
   /// Build voice note playback controls
   Widget _buildVoiceNoteControls() {
-    final hasVoiceNote = widget.note.voiceNotePath != null;
+    final voicePaths = widget.note.allVoiceNotePaths;
+    final hasVoiceNote = voicePaths.isNotEmpty;
     final hasAudioFile = widget.note.audioFilePath != null;
 
     if (!hasVoiceNote && !hasAudioFile) {
@@ -1006,7 +1007,13 @@ class _ActiveCallScreenState extends State<ActiveCallScreen>
                           await _audioService.pause();
                           setState(() => _isPlayingVoiceNote = false);
                         } else {
-                          await _audioService.play(widget.note.voiceNotePath!);
+                          for (final path in voicePaths) {
+                            await _audioService.play(path);
+                            while (_audioService.isPlaying) {
+                              await Future<void>.delayed(
+                                  const Duration(milliseconds: 100));
+                            }
+                          }
                           setState(() => _isPlayingVoiceNote = true);
                         }
                       },

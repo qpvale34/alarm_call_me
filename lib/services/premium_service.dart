@@ -365,6 +365,9 @@ class PremiumService extends ChangeNotifier with WidgetsBindingObserver {
       HomeWidget.updateWidget(
         qualifiedAndroidName: 'com.notecaller.app.NaturalNoteWidgetProvider',
       ),
+      HomeWidget.updateWidget(
+        qualifiedAndroidName: 'com.notecaller.app.QuickVoiceWidgetProvider',
+      ),
     ]);
   }
 

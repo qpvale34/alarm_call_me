@@ -425,7 +425,35 @@
   },
   "notificationSettings": {
     "customSound": "Custom sound",
-    "title": "Notifications", "summary": "Sound, vibration, and notification privacy", "sound": "Sound", "soundEnabled": "Notification sound", "chooseSound": "Choose sound", "defaultSound": "System default", "resetSound": "Use system default", "vibration": "Vibration", "vibrationEnabled": "Vibrate", "presentation": "Appearance", "showTitle": "Show note title", "showContent": "Show note content", "headsUp": "Pop-up notifications", "badge": "Notification badge", "privacy": "Privacy", "lockScreenContent": "Show content on lock screen", "preview": "Preview", "sampleTitle": "Reminder: Water the plants", "sampleBody": "Water the plants on the balcony.", "genericTitle": "Notes Assistant reminder", "genericBody": "You have a reminder.", "test": "Send test notification", "systemSettings": "Android notification settings", "channelHelp": "Android settings can override sound and pop-up behavior. Notification volume is controlled by Android.", "testSent": "Test notification sent.", "testUnavailable": "Test notification unavailable. Check Android notification settings.", "actionUnavailable": "This action is unavailable.", "preferencesError": "Could not save notification settings.", "soundSelected": "Notification sound updated."
+    "title": "Notifications",
+    "summary": "Sound, vibration, and notification privacy",
+    "sound": "Sound",
+    "soundEnabled": "Notification sound",
+    "chooseSound": "Choose sound",
+    "defaultSound": "System default",
+    "resetSound": "Use system default",
+    "vibration": "Vibration",
+    "vibrationEnabled": "Vibrate",
+    "presentation": "Appearance",
+    "showTitle": "Show note title",
+    "showContent": "Show note content",
+    "headsUp": "Pop-up notifications",
+    "badge": "Notification badge",
+    "privacy": "Privacy",
+    "lockScreenContent": "Show content on lock screen",
+    "preview": "Preview",
+    "sampleTitle": "Reminder: Water the plants",
+    "sampleBody": "Water the plants on the balcony.",
+    "genericTitle": "Notes Assistant reminder",
+    "genericBody": "You have a reminder.",
+    "test": "Send test notification",
+    "systemSettings": "Android notification settings",
+    "channelHelp": "Android settings can override sound and pop-up behavior. Notification volume is controlled by Android.",
+    "testSent": "Test notification sent.",
+    "testUnavailable": "Test notification unavailable. Check Android notification settings.",
+    "actionUnavailable": "This action is unavailable.",
+    "preferencesError": "Could not save notification settings.",
+    "soundSelected": "Notification sound updated."
   },
   "appSupport": {
     "help": {
@@ -627,7 +655,12 @@
     "missingWeekday": "Enter a weekday for weekly repetition.",
     "yearlyUnsupported": "Yearly repetition is not supported yet.",
     "repeatUnsupported": "This interval is not supported by the current repeat system.",
-    "saveError": "Could not save note."
+    "saveError": "Could not save note.",
+    "voiceTimeTitle": "Voice note reminder time",
+    "voiceTimeSummary": "Remind about voice notes daily at the selected time",
+    "dictateHint": "Requires an internet connection",
+    "dictate": "Dictate",
+    "speechUnavailable": "Speech recognition is unavailable."
   },
   "premium": {
     "title": "Premium",
@@ -793,5 +826,22 @@
     "healthSubtitle": "Permissions, alarm status, test and performance",
     "trashSubtitle": "Restore deleted notes within 30 days",
     "moveConfirm": "The note will move to Trash. You can restore it within 30 days."
+  },
+  "quickVoice": {
+    "title": "Quick Voice Note",
+    "recording": "Recording",
+    "tapToRecord": "Tap the microphone to record",
+    "dailyAt": "Daily at {} • Notification",
+    "changeTime": "Change time",
+    "save": "Save voice note",
+    "permissionError": "Microphone permission was not granted",
+    "saveError": "Could not save voice note",
+    "playError": "Could not play recording.",
+    "saving": "Saving…",
+    "stop": "Stop",
+    "play": "Play",
+    "pause": "Pause",
+    "delete": "Delete recording",
+    "again": "Add another recording"
   }
 }

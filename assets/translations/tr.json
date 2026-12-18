@@ -425,7 +425,35 @@
   },
   "notificationSettings": {
     "customSound": "Özel ses",
-    "title": "Bildirimler", "summary": "Ses, titreşim ve bildirim gizliliği", "sound": "Ses", "soundEnabled": "Bildirim sesi", "chooseSound": "Ses seç", "defaultSound": "Sistem varsayılanı", "resetSound": "Sistem varsayılanını kullan", "vibration": "Titreşim", "vibrationEnabled": "Titreşim kullan", "presentation": "Görünüm", "showTitle": "Not başlığını göster", "showContent": "Not içeriğini göster", "headsUp": "Açılır bildirimler", "badge": "Bildirim rozeti", "privacy": "Gizlilik", "lockScreenContent": "Kilit ekranında içeriği göster", "preview": "Önizleme", "sampleTitle": "Hatırlatıcı: Bitkileri sula", "sampleBody": "Balkondaki bitkileri sula.", "genericTitle": "Not Asistanı hatırlatması", "genericBody": "Bir hatırlatıcınız var.", "test": "Test bildirimi gönder", "systemSettings": "Android bildirim ayarları", "channelHelp": "Android ayarları ses ve açılır bildirim davranışını değiştirebilir. Bildirim ses düzeyi Android tarafından denetlenir.", "testSent": "Test bildirimi gönderildi.", "testUnavailable": "Test bildirimi kullanılamıyor. Android bildirim ayarlarını kontrol edin.", "actionUnavailable": "Bu işlem kullanılamıyor.", "preferencesError": "Bildirim ayarları kaydedilemedi.", "soundSelected": "Bildirim sesi güncellendi."
+    "title": "Bildirimler",
+    "summary": "Ses, titreşim ve bildirim gizliliği",
+    "sound": "Ses",
+    "soundEnabled": "Bildirim sesi",
+    "chooseSound": "Ses seç",
+    "defaultSound": "Sistem varsayılanı",
+    "resetSound": "Sistem varsayılanını kullan",
+    "vibration": "Titreşim",
+    "vibrationEnabled": "Titreşim kullan",
+    "presentation": "Görünüm",
+    "showTitle": "Not başlığını göster",
+    "showContent": "Not içeriğini göster",
+    "headsUp": "Açılır bildirimler",
+    "badge": "Bildirim rozeti",
+    "privacy": "Gizlilik",
+    "lockScreenContent": "Kilit ekranında içeriği göster",
+    "preview": "Önizleme",
+    "sampleTitle": "Hatırlatıcı: Bitkileri sula",
+    "sampleBody": "Balkondaki bitkileri sula.",
+    "genericTitle": "Not Asistanı hatırlatması",
+    "genericBody": "Bir hatırlatıcınız var.",
+    "test": "Test bildirimi gönder",
+    "systemSettings": "Android bildirim ayarları",
+    "channelHelp": "Android ayarları ses ve açılır bildirim davranışını değiştirebilir. Bildirim ses düzeyi Android tarafından denetlenir.",
+    "testSent": "Test bildirimi gönderildi.",
+    "testUnavailable": "Test bildirimi kullanılamıyor. Android bildirim ayarlarını kontrol edin.",
+    "actionUnavailable": "Bu işlem kullanılamıyor.",
+    "preferencesError": "Bildirim ayarları kaydedilemedi.",
+    "soundSelected": "Bildirim sesi güncellendi."
   },
   "appSupport": {
     "help": {
@@ -627,7 +655,12 @@
     "missingWeekday": "Haftalık tekrar için haftanın gününü yazın.",
     "yearlyUnsupported": "Yıllık tekrar henüz desteklenmiyor.",
     "repeatUnsupported": "Bu tekrar aralığı mevcut tekrar sistemiyle desteklenmiyor.",
-    "saveError": "Not kaydedilemedi."
+    "saveError": "Not kaydedilemedi.",
+    "voiceTimeTitle": "Sesli not hatırlatma saati",
+    "voiceTimeSummary": "Sesli notları her gün seçilen saatte hatırlat",
+    "dictateHint": "İnternetsiz çalışmaz",
+    "dictate": "Sesle yaz",
+    "speechUnavailable": "Sesle yazma kullanılamıyor."
   },
   "premium": {
     "title": "Premium",
@@ -793,5 +826,22 @@
     "healthSubtitle": "İzinler, alarm durumu, deneme ve performans",
     "trashSubtitle": "Silinen notları 30 gün içinde geri yükleyin",
     "moveConfirm": "Not çöp kutusuna taşınacak. 30 gün içinde geri yükleyebilirsiniz."
+  },
+  "quickVoice": {
+    "title": "Hızlı Ses Notu",
+    "recording": "Kayıt",
+    "tapToRecord": "Kayda başlamak için mikrofona dokunun",
+    "dailyAt": "Her gün {} • Bildirim",
+    "changeTime": "Saati değiştir",
+    "save": "Sesli notu kaydet",
+    "permissionError": "Mikrofon izni verilemedi",
+    "saveError": "Sesli not kaydedilemedi",
+    "playError": "Kayıt oynatılamadı.",
+    "saving": "Kaydediliyor…",
+    "stop": "Durdur",
+    "play": "Dinle",
+    "pause": "Duraklat",
+    "delete": "Kaydı sil",
+    "again": "Yeni kayıt ekle"
   }
 }

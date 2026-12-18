@@ -22,10 +22,7 @@ import java.util.Locale
 /**
  * Shared widget snapshot loader & pure-RemoteViews card renderer.
  *
- * HomeNoteWidgetProvider binds static card slots. Single-size hosts use the
- * same weighted rows for list/grid so a tap can update the existing hierarchy.
- *
- * Legacy WidgetRemoteViewsService is preserved only for safe in-place APK upgrades.
+ * The scrolling grid uses one lazy factory per widget.
  */
 object WidgetItemRenderer {
     private const val TAG = "WidgetItemRenderer"
@@ -183,9 +180,9 @@ object WidgetItemRenderer {
         context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE),
     )
 
-    fun loadSnapshot(context: Context): Snapshot {
+    fun loadSnapshot(context: Context, combined: Boolean = false): Snapshot {
         val widgetData = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
-        val currentTab = getCurrentTab(widgetData)
+        val currentTab = if (combined) "all" else getCurrentTab(widgetData)
         val appLocale = stringPreference(widgetData, "app_locale", null)
             ?: NotificationLocale.languageCode(context)
         val textPassed = stringPreference(widgetData, "text_passed", defaultPassedText(appLocale))
@@ -268,7 +265,7 @@ object WidgetItemRenderer {
             }
         }
 
-        val sortedActive = liveActive.sortedWith(activeComparator).take(MAX_WIDGET_ITEMS)
+        val sortedActive = liveActive.sortedWith(activeComparator)
 
         val combinedPast = ArrayList<WidgetNoteItem>(newlyExpired.size + rawPast.length())
         val seenIds = HashSet<String>(newlyExpired.size + rawPast.length())
@@ -284,10 +281,10 @@ object WidgetItemRenderer {
                 combinedPast.add(item)
             }
         }
-        val sortedPast = combinedPast.sortedWith(pastComparator).take(MAX_WIDGET_ITEMS)
+        val sortedPast = combinedPast.sortedWith(pastComparator)
 
         return ParsedTabData(
-            items = if (currentTab == "active") sortedActive else sortedPast,
+            items = when (currentTab) { "all" -> sortedActive + sortedPast; "active" -> sortedActive; else -> sortedPast },
             activeCount = sortedActive.size,
             pastCount = sortedPast.size,
         )
@@ -321,11 +318,11 @@ object WidgetItemRenderer {
             }
         }
 
-        val sortedActive = activeList.sortedWith(activeComparator).take(MAX_WIDGET_ITEMS)
-        val sortedPast = pastList.sortedWith(pastComparator).take(MAX_WIDGET_ITEMS)
+        val sortedActive = activeList.sortedWith(activeComparator)
+        val sortedPast = pastList.sortedWith(pastComparator)
 
         return ParsedTabData(
-            items = if (currentTab == "active") sortedActive else sortedPast,
+            items = when (currentTab) { "all" -> sortedActive + sortedPast; "active" -> sortedActive; else -> sortedPast },
             activeCount = sortedActive.size,
             pastCount = sortedPast.size,
         )
@@ -465,13 +462,17 @@ object WidgetItemRenderer {
                 else -> snapshot.textUntitled
             }
             views.setTextViewText(R.id.widget_item_title, displayTitle)
-            if (item.titleColor != 0) {
-                views.setTextColor(R.id.widget_item_title, item.titleColor)
-            }
-            if (item.textColor != 0) {
-                views.setTextColor(R.id.widget_item_content, item.textColor)
-            }
-
+            val past = snapshot.currentTab == "past"
+            views.setTextColor(R.id.widget_item_title, when {
+                past -> 0xFF78818D.toInt()
+                item.titleColor != 0 -> item.titleColor
+                else -> 0xFF1B2430.toInt()
+            })
+            views.setTextColor(R.id.widget_item_content, when {
+                past -> 0xFF838C99.toInt()
+                item.textColor != 0 -> item.textColor
+                else -> 0xFF465261.toInt()
+            })
             views.setTextViewText(
                 R.id.widget_item_content,
                 when {
@@ -649,12 +650,13 @@ class WidgetRemoteViewsFactory(private val context: Context) : RemoteViewsServic
     private fun reloadSnapshot() {
         try {
             snapshot = if (WidgetPremiumGate.isUnlocked(context)) {
-                WidgetItemRenderer.loadSnapshot(context)
+                WidgetItemRenderer.loadSnapshot(context, combined = true)
             } else {
                 snapshot.copy(items = emptyList())
             }
             Log.d(TAG, "reloadSnapshot: tab=${snapshot.currentTab}, count=${snapshot.items.size}")
         } catch (e: Exception) {
+            snapshot = snapshot.copy(items = emptyList())
             Log.e(TAG, "Error in reloadSnapshot: ${e.message}")
         }
     }
@@ -697,7 +699,7 @@ class WidgetRemoteViewsFactory(private val context: Context) : RemoteViewsServic
         return WidgetItemRenderer.buildItemRemoteViews(
             context = context,
             item = currentSnapshot.items[position],
-            snapshot = currentSnapshot,
+            snapshot = currentSnapshot.copy(currentTab = if (position < currentSnapshot.activeCount) "active" else "past"),
             displayFormatter = displayFormatter,
         )
     }

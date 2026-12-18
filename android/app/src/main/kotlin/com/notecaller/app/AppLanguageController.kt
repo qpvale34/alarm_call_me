@@ -30,6 +30,9 @@ internal object AppLanguageController {
             val quick = ComponentName(context, NaturalNoteWidgetProvider::class.java)
             val ids = manager.getAppWidgetIds(quick)
             if (ids.isNotEmpty()) NaturalNoteWidgetProvider().onUpdate(context, manager, ids)
+            val voice = ComponentName(context, QuickVoiceWidgetProvider::class.java)
+            val voiceIds = manager.getAppWidgetIds(voice)
+            if (voiceIds.isNotEmpty()) QuickVoiceWidgetProvider().onUpdate(context, manager, voiceIds)
             if (Build.VERSION.SDK_INT >= 35) {
                 val prefs = context.getSharedPreferences("widget_previews", Context.MODE_PRIVATE)
                 val version = context.packageManager.getPackageInfo(context.packageName, 0).lastUpdateTime
@@ -39,7 +42,8 @@ internal object AppLanguageController {
                 val notes = ComponentName(context, HomeNoteWidgetProvider::class.java)
                 val noteSet = manager.setWidgetPreview(notes, category, notesPreview(context, language))
                 val quickSet = manager.setWidgetPreview(quick, category, NaturalNoteWidgetProvider.preview(context))
-                if (noteSet && quickSet) prefs.edit().putString("version", key).apply()
+                val voiceSet = manager.setWidgetPreview(voice, category, QuickVoiceWidgetProvider.voicePreview(context))
+                if (noteSet && quickSet && voiceSet) prefs.edit().putString("version", key).apply()
             }
         }.onFailure { Log.w("AppLanguage", "Could not update widget language", it) }
     }
@@ -84,8 +88,6 @@ internal object AppLanguageController {
         val strings = NotificationLocale.localizedContext(context, language)
         return RemoteViews(context.packageName, R.layout.widget_preview).apply {
             fun label(view: Int, text: Int) = setTextViewText(view, strings.getString(text))
-            label(R.id.widget_preview_tab_active_text, R.string.widget_preview_tab_active)
-            label(R.id.widget_preview_tab_past_text, R.string.widget_preview_tab_past)
             label(R.id.widget_preview_item_1_title, R.string.widget_preview_item_1_title)
             label(R.id.widget_preview_item_1_content, R.string.widget_preview_item_1_content)
             label(R.id.widget_preview_item_2_title, R.string.widget_preview_item_2_title)

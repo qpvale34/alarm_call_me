@@ -4,11 +4,6 @@ import android.app.Instrumentation;
 import android.app.Activity;
 import android.view.accessibility.AccessibilityNodeInfo;
 import android.view.MotionEvent;
-import android.graphics.Bitmap;
-import android.graphics.Rect;
-import android.view.PixelCopy;
-import java.util.concurrent.CountDownLatch;
-import java.util.concurrent.TimeUnit;
 import android.appwidget.AppWidgetHost;
 import android.appwidget.AppWidgetHostView;
 import android.appwidget.AppWidgetManager;
@@ -30,15 +25,6 @@ public class LauncherTest extends Instrumentation {
     // This instrumentation runs separately, before any widget is bound.
     public static class Seed extends Instrumentation {
         @Override public void onCreate(Bundle args) {
-            if ("inspect".equals(args.getString("mode"))) {
-                android.content.SharedPreferences prefs = getTargetContext()
-                        .getSharedPreferences("HomeWidgetPreferences", 0);
-                Bundle state = new Bundle();
-                state.putString("savedTab", prefs.getString("widget_tab", "none"));
-                state.putInt("savedPage", prefs.getInt("widget_page_past", 0));
-                finish(-1, state);
-                return;
-            }
             StringBuilder active = new StringBuilder(), past = new StringBuilder();
             long now = System.currentTimeMillis();
             for (int i = 1; i <= 25; i++) {
@@ -54,7 +40,6 @@ public class LauncherTest extends Instrumentation {
                     && getTargetContext().getSharedPreferences("HomeWidgetPreferences", 0).edit()
                     .putBoolean("premium_unlocked", true)
                     .putString("privacy_widget_mode", "full")
-                    .putString("widget_tab", "active")
                     .putString("widget_snapshot_v2", "{\"active\":[" + active + "],\"past\":[" + past + "]}")
                     .commit();
             finish(ok ? -1 : 0, new Bundle());
@@ -103,8 +88,7 @@ public class LauncherTest extends Instrumentation {
     }
 
     private void tap(String name) {
-        String hit = name.startsWith("widget_tab_") ? name + "_text" : name;
-        tap(name, hit);
+        tap(name, name);
     }
 
     private void tap(String name, String hit) {
@@ -129,100 +113,43 @@ public class LauncherTest extends Instrumentation {
     }
 
     private String firstTitle() {
-        TextView title = (TextView) find("widget_slot_0_title");
+        TextView title = (TextView) find("widget_item_title");
         return title != null && title.isShown() ? title.getText().toString() : "";
     }
 
-    private long slowest = 0;
-    private boolean singleSize = true;
-    // Read the actual host window, not just the RemoteViews text model. Only
-    // the synthetic first title is sampled and no screenshot leaves memory.
-    private int titlePixels() throws Exception {
-        Bitmap sample = Bitmap.createBitmap(160, 24, Bitmap.Config.ARGB_8888);
-        CountDownLatch done = new CountDownLatch(1);
-        int[] status = {-1};
-        runOnMainSync(() -> {
-            View title = find("widget_slot_0_title");
-            int[] xy = new int[2];
-            title.getLocationInWindow(xy);
-            Rect bounds = new Rect(xy[0], xy[1], xy[0] + title.getWidth(), xy[1] + title.getHeight());
-            PixelCopy.request(home.getWindow(), bounds, sample, result -> {
-                status[0] = result;
-                done.countDown();
-            }, home.getWindow().getDecorView().getHandler());
-        });
-        if (!done.await(3, TimeUnit.SECONDS) || status[0] != PixelCopy.SUCCESS) {
-            throw new AssertionError("Host title capture failed: " + status[0]);
-        }
-        int[] pixels = new int[sample.getWidth() * sample.getHeight()];
-        sample.getPixels(pixels, 0, sample.getWidth(), 0, 0, sample.getWidth(), sample.getHeight());
-        sample.recycle();
-        return java.util.Arrays.hashCode(pixels);
-    }
-
-    private void changePage(String control, String prefix, String page) throws Exception {
-        await(() -> home.hasWindowFocus() && find("widget_slot_0_title") != null
-                && find("widget_slot_0_title").getHeight() > 0, "rendered title");
-        int before = titlePixels();
-        String[] old = {""};
-        View[] previousTitle = new View[1];
-        runOnMainSync(() -> {
-            old[0] = firstTitle();
-            previousTitle[0] = find("widget_slot_0_title");
-        });
-        long start = SystemClock.elapsedRealtime();
-        tap(control);
-        await(() -> {
-            TextView indicator = (TextView) find("widget_page_indicator");
-            return home.hasWindowFocus()
-                    && (!singleSize || find("widget_slot_0_title") == previousTitle[0])
-                    && !old[0].equals(firstTitle()) && firstTitle().startsWith(prefix)
-                    && indicator != null && indicator.isShown()
-                    && indicator.getText().toString().startsWith(page + " / ");
-        }, control + " did not repaint the same widget on page " + page);
-        while (titlePixels() == before) {
-            if (SystemClock.elapsedRealtime() - start > 2500) {
-                throw new AssertionError("Saved selection did not reach the window: " + control);
-            }
-            SystemClock.sleep(40);
-        }
-        slowest = Math.max(slowest, SystemClock.elapsedRealtime() - start);
-        if (slowest > 2500) throw new AssertionError("Delayed widget update: " + slowest + " ms");
-    }
 
     private void checkTaps(AppWidgetHost host, AppWidgetManager manager) throws Exception {
-        changePage("widget_tab_past", "History ", "1");
-        // Allow the deferred host refresh to run. It must not reset the tab.
-        SystemClock.sleep(550);
-        await(() -> firstTitle().startsWith("History "), "persistent Past selection");
-        changePage("widget_page_next", "History ", "2");
-        changePage("widget_page_prev", "History ", "1");
-        changePage("widget_tab_active", TITLE, "1");
-        changePage("widget_page_next", TITLE, "2");
-        changePage("widget_page_prev", TITLE, "1");
-        tap("widget_layout_toggle");
-        await(() -> home.hasWindowFocus() && firstTitle().startsWith(TITLE)
-                && !find("widget_slot_1").isShown()
-                && find("widget_slot_0").getWidth() > view.getWidth() * 0.75
-                && ((TextView) find("widget_slot_2_title")).getText().toString().equals(TITLE + "2"),
-                "full-width list with consecutive notes");
-        changePage("widget_page_next", TITLE + "4", "2");
-        changePage("widget_page_prev", TITLE + "1", "1");
-        changePage("widget_tab_past", "History ", "1");
-        changePage("widget_tab_active", TITLE, "1");
-        tap("widget_layout_toggle");
-        await(() -> home.hasWindowFocus() && firstTitle().startsWith(TITLE)
-                && find("widget_slot_1").isShown()
-                && find("widget_slot_0").getWidth() < view.getWidth() / 2
-                && ((TextView) find("widget_slot_1_title")).getText().toString().equals(TITLE + "2"),
-                "two-column grid with consecutive notes");
-        changePage("widget_page_prev", TITLE + "25", "5");
-        await(() -> !find("widget_slot_1").isShown() && !find("widget_grid_row_1").isShown(),
-                "last page must hide previous notes");
-        changePage("widget_page_next", TITLE + "1", "1");
-        android.util.Log.i("WidgetTapTest", "Tabs, list and grid OK");
-        checkShortenedHeightNoClip(manager);
-
+        await(() -> find("widget_notes_grid") instanceof android.widget.GridView, "scrollable grid");
+        android.widget.GridView grid = (android.widget.GridView) find("widget_notes_grid");
+        await(() -> grid != null && grid.getAdapter() != null
+                && grid.getNumColumns() == 2 && grid.getAdapter().getCount() == 50
+                && find("widget_item_title") != null
+                && ((TextView) find("widget_item_title")).getText().toString().equals(TITLE + "1"),
+                "two-column notes grid starts at Sample note 1");
+        if (find("widget_tab_active") != null || find("widget_tab_past") != null
+                || find("widget_page_next") != null || find("widget_page_prev") != null
+                || find("widget_layout_toggle") != null) {
+            throw new AssertionError("Tabs, paging, or layout toggle still present");
+        }
+        runOnMainSync(() -> grid.smoothScrollToPosition(49));
+        await(() -> {
+            if (grid.getLastVisiblePosition() != 49) return false;
+            View cell = grid.getChildAt(49 - grid.getFirstVisiblePosition());
+            TextView title = cell == null ? null : cell.findViewById(
+                    resources.getIdentifier("widget_item_title", "id", APP));
+            return title != null && title.getText().toString().equals("History 25");
+        }, "scroll to final past note History 25 at index 49");
+        runOnMainSync(() -> grid.smoothScrollToPosition(0));
+        await(() -> {
+            TextView title = (TextView) find("widget_item_title");
+            return title != null && title.getText().toString().equals(TITLE + "1");
+        }, "scroll back to Sample note 1");
+        View add = find("widget_add_note");
+        if (add == null || !add.isClickable() || !add.hasOnClickListeners()) {
+            throw new AssertionError("widget_add_note is missing clickable listener");
+        }
+        runOnMainSync(add::performClick);
+        SystemClock.sleep(300);
         int quick = host.allocateAppWidgetId();
         ComponentName provider = new ComponentName(APP, APP + ".NaturalNoteWidgetProvider");
         if (!manager.bindAppWidgetIdIfAllowed(quick, provider, new Bundle())) {
@@ -235,6 +162,27 @@ public class LauncherTest extends Instrumentation {
         configure(manager, quick);
         tap("natural_note_widget_button", "natural_note_widget_icon");
         awaitQuickNote("cold");
+        returnToHost();
+        tap("natural_note_widget_button", "natural_note_widget_icon");
+        awaitQuickNote("warm");
+        returnToHost();
+
+        // Bind Quick Voice widget and verify its tap opens the English capture dialog.
+        int quickVoiceId = host.allocateAppWidgetId();
+        ComponentName quickVoiceProvider = new ComponentName(APP, APP + ".QuickVoiceWidgetProvider");
+        if (!manager.bindAppWidgetIdIfAllowed(quickVoiceId, quickVoiceProvider, new Bundle())) {
+            throw new AssertionError("Cannot bind Quick Voice widget");
+        }
+        runOnMainSync(() -> {
+            view = host.createView(home, quickVoiceId, manager.getAppWidgetInfo(quickVoiceId));
+            place(80, 80);
+        });
+        configure(manager, quickVoiceId);
+        tap("quick_voice_widget_button", "quick_voice_widget_icon");
+        awaitQuickVoiceDialog();
+    }
+
+    private void returnToHost() throws Exception {
         // Dismiss the keyboard and dialog without destroying MainActivity.
         for (int i = 0; i < 2 && quickNoteVisible(); i++) {
             getUiAutomation().performGlobalAction(
@@ -248,14 +196,26 @@ public class LauncherTest extends Instrumentation {
                 getUiAutomation().executeShellCommand(command))) {
             while (stream.read() != -1) { }
         }
-        tap("natural_note_widget_button", "natural_note_widget_icon");
-        awaitQuickNote("warm");
+        await(() -> home.hasWindowFocus(), "launcher resumed");
     }
 
     private boolean quickNoteVisible() {
         StringBuilder screen = new StringBuilder();
         describe(getUiAutomation().getRootInActiveWindow(), screen);
         return screen.indexOf("Show reminder info") >= 0;
+    }
+
+    private void awaitQuickVoiceDialog() {
+        long deadline = SystemClock.elapsedRealtime() + 45000;
+        StringBuilder screen = new StringBuilder();
+        while (SystemClock.elapsedRealtime() < deadline) {
+            SystemClock.sleep(350);
+            screen.setLength(0);
+            describe(getUiAutomation().getRootInActiveWindow(), screen);
+            if (screen.toString().toLowerCase(java.util.Locale.ROOT)
+                    .contains("quick voice note")) return;
+        }
+        throw new AssertionError("Quick Voice widget tap did not open its dialog: " + screen);
     }
 
     private void awaitQuickNote(String launch) {
@@ -274,83 +234,13 @@ public class LauncherTest extends Instrumentation {
         throw new AssertionError(launch + " first tap did not open Quick Note: " + screen);
     }
 
-    private int topInHost(View child) {
-        int[] hostLoc = new int[2];
-        int[] childLoc = new int[2];
-        view.getLocationOnScreen(hostLoc);
-        child.getLocationOnScreen(childLoc);
-        return childLoc[1] - hostLoc[1];
-    }
 
-    private int bottomInHost(View child) {
-        return topInHost(child) + child.getHeight();
-    }
 
-    private void resizeContent(int widthDp, int heightDp) {
-        float density = home.getResources().getDisplayMetrics().density;
-        android.view.ViewGroup.LayoutParams lp = view.getLayoutParams();
-        lp.width = Math.round(widthDp * density) + view.getPaddingLeft() + view.getPaddingRight();
-        lp.height = Math.round(heightDp * density) + view.getPaddingTop() + view.getPaddingBottom();
-        view.setLayoutParams(lp);
-    }
 
-    private void checkShortenedHeightNoClip(AppWidgetManager manager) throws Exception {
-        // Navigation above exercised a single RemoteViews, like the legacy launcher.
-        Bundle sizes = manager.getAppWidgetOptions(view.getAppWidgetId());
-        sizes.putInt(AppWidgetManager.OPTION_APPWIDGET_MIN_HEIGHT, 317);
-        sizes.putInt(AppWidgetManager.OPTION_APPWIDGET_MAX_HEIGHT, 317);
-        manager.updateAppWidgetOptions(view.getAppWidgetId(), sizes);
-        runOnMainSync(() -> resizeContent(345, 317));
-        await(() -> {
-            TextView indicator = (TextView) find("widget_page_indicator");
-            return indicator != null && "1 / 7".equals(indicator.getText().toString());
-        }, "single-size host should update capacity on resize");
-        changePage("widget_page_next", TITLE + "5", "2");
-        changePage("widget_page_prev", TITLE + "1", "1");
 
-        // Switch this same widget to a host that advertises multiple sizes.
-        singleSize = false;
-        sizes.putInt(AppWidgetManager.OPTION_APPWIDGET_MIN_HEIGHT, 400);
-        sizes.putInt(AppWidgetManager.OPTION_APPWIDGET_MAX_HEIGHT, 400);
-        sizes.putParcelableArrayList(AppWidgetManager.OPTION_APPWIDGET_SIZES,
-                new java.util.ArrayList<>(java.util.Arrays.asList(
-                        new android.util.SizeF(345, 400), new android.util.SizeF(345, 317),
-                        new android.util.SizeF(345, 240))));
-        manager.updateAppWidgetOptions(view.getAppWidgetId(), sizes);
-        runOnMainSync(() -> resizeContent(345, 317));
-        await(() -> {
-            View row1 = find("widget_grid_row_1");
-            View row2 = find("widget_grid_row_2");
-            View pager = find("widget_pagination_bar");
-            TextView indicator = (TextView) find("widget_page_indicator");
-            return home.hasWindowFocus()
-                    && row1 != null && row1.isShown()
-                    && (row2 == null || !row2.isShown())
-                    && pager != null && pager.isShown()
-                    && indicator != null && "1 / 7".equals(indicator.getText().toString())
-                    && bottomInHost(row1) <= topInHost(pager)
-                    && bottomInHost(pager) <= view.getHeight() - view.getPaddingBottom();
-        }, "shortened 317dp host must show 2 uncut rows + pager 1 / 7");
-        changePage("widget_page_next", TITLE + "5", "2");
-        changePage("widget_page_prev", TITLE + "1", "1");
 
-        runOnMainSync(() -> resizeContent(345, 240));
-        await(() -> {
-            View row0 = find("widget_grid_row_0");
-            View row1 = find("widget_grid_row_1");
-            View pager = find("widget_pagination_bar");
-            TextView indicator = (TextView) find("widget_page_indicator");
-            return home.hasWindowFocus()
-                    && row0 != null && row0.isShown()
-                    && (row1 == null || !row1.isShown())
-                    && pager != null && pager.isShown()
-                    && indicator != null && "1 / 13".equals(indicator.getText().toString())
-                    && bottomInHost(row0) <= topInHost(pager)
-                    && bottomInHost(pager) <= view.getHeight() - view.getPaddingBottom();
-        }, "shortened 240dp host must show 1 uncut row + pager 1 / 13");
-        changePage("widget_page_next", TITLE + "3", "2");
-        android.util.Log.i("WidgetTapTest", "Shortened heights 317dp and 240dp no-clip OK");
-    }
+
+
 
     private void describe(AccessibilityNodeInfo node, StringBuilder screen) {
         if (node == null || screen.length() > 600) return;
@@ -413,7 +303,7 @@ public class LauncherTest extends Instrumentation {
             result.putString("host", "setup=" + config + " views=" + count + " text=" + labels);
             if (shown && !locked) {
                 checkTaps(host, manager);
-                result.putString("clicks", "25+25 notes, tabs and pages (PixelCopy), list, grid, shortened height no-clip and cold/warm Quick Note OK. Slowest tab/page: " + slowest + " ms");
+                result.putString("clicks", "25+25 notes GridView scroll, plus listener, cold/warm Natural Note and Quick Voice dialog OK");
             }
         } catch (Throwable e) {
             shown = false;

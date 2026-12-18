@@ -34,6 +34,11 @@ class NoteModel {
   final String title;
   final String? textContent;
   final String? voiceNotePath;
+  final List<String> voiceNotePaths;
+  List<String> get allVoiceNotePaths => List.unmodifiable(<String>{
+        if (voiceNotePath != null && voiceNotePath!.isNotEmpty) voiceNotePath!,
+        ...voiceNotePaths
+      }.toList());
   final String? audioFilePath;
   final List<String>? imagePaths;
   final List<String>? videoPaths;
@@ -76,6 +81,7 @@ class NoteModel {
     required this.title,
     this.textContent,
     this.voiceNotePath,
+    List<String> voiceNotePaths = const [],
     this.audioFilePath,
     List<String>? imagePaths,
     List<String>? videoPaths,
@@ -105,7 +111,10 @@ class NoteModel {
     this.titleColorPalette,
     this.readerVoiceName,
     this.readerVoiceLocale,
-  })  : imagePaths =
+  })  : voiceNotePaths = List.unmodifiable(voiceNotePaths
+            .where((e) => e.isNotEmpty && e != voiceNotePath)
+            .toSet()),
+        imagePaths =
             imagePaths == null ? null : List<String>.unmodifiable(imagePaths),
         videoPaths =
             videoPaths == null ? null : List<String>.unmodifiable(videoPaths),
@@ -118,14 +127,14 @@ class NoteModel {
   /// Check if note has any content
   bool get hasContent =>
       (textContent != null && textContent!.isNotEmpty) ||
-      voiceNotePath != null ||
+      hasVoice ||
       audioFilePath != null ||
       (imagePaths != null && imagePaths!.isNotEmpty) ||
       (videoPaths != null && videoPaths!.isNotEmpty) ||
       (links != null && links!.isNotEmpty);
 
   /// Check if note has voice recording
-  bool get hasVoice => voiceNotePath != null && voiceNotePath!.isNotEmpty;
+  bool get hasVoice => allVoiceNotePaths.isNotEmpty;
 
   /// Check if note has audio file (MP3, etc.)
   bool get hasAudioFile => audioFilePath != null && audioFilePath!.isNotEmpty;
@@ -197,13 +206,35 @@ class NoteModel {
     return alarmTime.isBefore(DateTime.now());
   }
 
+  static String? _legacyVoicePath(String? raw) {
+    if (raw == null || !raw.startsWith('notecaller:voices:')) return raw;
+    final paths = _decodeVoicePaths(raw);
+    return paths.isEmpty ? null : paths.first;
+  }
+
+  static List<String> _decodeVoicePaths(String? raw) {
+    if (raw == null) return const [];
+    if (!raw.startsWith('notecaller:voices:'))
+      return raw.isEmpty ? const [] : [raw];
+    try {
+      final value = jsonDecode(raw.substring('notecaller:voices:'.length));
+      return value is List
+          ? value.whereType<String>().where((path) => path.isNotEmpty).toList()
+          : const [];
+    } on FormatException {
+      return const [];
+    }
+  }
+
   /// Convert to Map for SQLite storage
   Map<String, dynamic> toMap() {
     return {
       'id': id,
       'title': title,
       'textContent': textContent,
-      'voiceNotePath': voiceNotePath,
+      'voiceNotePath': allVoiceNotePaths.length > 1
+          ? 'notecaller:voices:${jsonEncode(allVoiceNotePaths)}'
+          : (allVoiceNotePaths.isEmpty ? null : allVoiceNotePaths.first),
       'audioFilePath': audioFilePath,
       'imagePaths': imagePaths != null ? jsonEncode(imagePaths) : null,
       'videoPaths': videoPaths != null ? jsonEncode(videoPaths) : null,
@@ -242,7 +273,8 @@ class NoteModel {
       id: map['id'] as String,
       title: map['title'] as String,
       textContent: map['textContent'] as String?,
-      voiceNotePath: map['voiceNotePath'] as String?,
+      voiceNotePath: _legacyVoicePath(map['voiceNotePath'] as String?),
+      voiceNotePaths: _decodeVoicePaths(map['voiceNotePath'] as String?),
       audioFilePath: map['audioFilePath'] as String?,
       imagePaths: map['imagePaths'] != null
           ? List<String>.from(jsonDecode(map['imagePaths'] as String))
@@ -299,6 +331,7 @@ class NoteModel {
     String? textContent,
     bool clearTextContent = false,
     String? voiceNotePath,
+    List<String>? voiceNotePaths,
     bool clearVoiceNotePath = false,
     String? audioFilePath,
     bool clearAudioFilePath = false,
@@ -353,6 +386,9 @@ class NoteModel {
       textContent: clearTextContent ? null : (textContent ?? this.textContent),
       voiceNotePath:
           clearVoiceNotePath ? null : (voiceNotePath ?? this.voiceNotePath),
+      voiceNotePaths: clearVoiceNotePath
+          ? const []
+          : (voiceNotePaths ?? this.voiceNotePaths),
       audioFilePath:
           clearAudioFilePath ? null : (audioFilePath ?? this.audioFilePath),
       imagePaths: clearImagePaths ? null : (imagePaths ?? this.imagePaths),
@@ -411,6 +447,7 @@ class NoteModel {
         other.title == title &&
         other.textContent == textContent &&
         other.voiceNotePath == voiceNotePath &&
+        listEquals(other.voiceNotePaths, voiceNotePaths) &&
         other.audioFilePath == audioFilePath &&
         listEquals(other.imagePaths, imagePaths) &&
         listEquals(other.videoPaths, videoPaths) &&
@@ -448,6 +485,7 @@ class NoteModel {
         title,
         textContent,
         voiceNotePath,
+        Object.hashAll(voiceNotePaths),
         audioFilePath,
         imagePaths == null ? null : Object.hashAll(imagePaths!),
         videoPaths == null ? null : Object.hashAll(videoPaths!),

@@ -45,7 +45,8 @@ class MainActivity : FlutterActivity() {
 
     private val pendingNavigationUris = ArrayDeque<String>()
     private var navigationReady = false
-    private var pendingQuickNote = false
+    private var pendingQuickNote: String? = null
+    private var speechResult: MethodChannel.Result? = null
 
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
@@ -74,6 +75,25 @@ class MainActivity : FlutterActivity() {
         // Flutter tarafı "getInitialUri" veya "refreshWidgets" çağrısı yaptığında cevap ver
         methodChannel!!.setMethodCallHandler { call, result ->
             when (call.method) {
+                "dictate" -> {
+                    if (speechResult != null) {
+                        result.error("busy", "Recognition in progress", null)
+                    } else {
+                        val speech = Intent(android.speech.RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
+                            putExtra(android.speech.RecognizerIntent.EXTRA_LANGUAGE_MODEL,
+                                android.speech.RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
+                            putExtra(android.speech.RecognizerIntent.EXTRA_LANGUAGE,
+                                if (call.arguments == "tr") "tr-TR" else "en-US")
+                        }
+                        speechResult = result
+                        try {
+                            startActivityForResult(speech, 4093)
+                        } catch (e: Exception) {
+                            speechResult = null
+                            result.error("unavailable", "Speech recognizer unavailable", null)
+                        }
+                    }
+                }
                 "getInitialUri" -> {
                     navigationReady = true
                     result.success(pendingNavigationUris.pollFirst())
@@ -84,7 +104,7 @@ class MainActivity : FlutterActivity() {
                 "takeQuickNote" -> {
                     // The event and the resumed lifecycle may race. Only one wins.
                     val requested = pendingQuickNote
-                    pendingQuickNote = false
+                    pendingQuickNote = null
                     result.success(requested)
                 }
                 "syncAppLanguage" -> {
@@ -313,9 +333,9 @@ class MainActivity : FlutterActivity() {
             configureLockScreenFlags()
         }
         val uri = consumeNavigationUri(intent) ?: return
-        if (navigationReady && uri == "notecaller://natural_note") {
+        if (navigationReady && (uri == "notecaller://natural_note" || uri == "notecaller://quick_voice")) {
             // A warm engine may not yet be listening when Android resumes it.
-            pendingQuickNote = true
+            pendingQuickNote = uri
             methodChannel?.invokeMethod("quickNotePending", null)
         } else if (navigationReady && methodChannel != null) {
             methodChannel?.invokeMethod("onWidgetClicked", uri)
@@ -350,6 +370,13 @@ class MainActivity : FlutterActivity() {
     @Deprecated("Deprecated in Android API, used for broad calendar app compatibility.")
     override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
         super.onActivityResult(requestCode, resultCode, data)
+        if (requestCode == 4093) {
+            val text = if (resultCode == Activity.RESULT_OK)
+                data?.getStringArrayListExtra(android.speech.RecognizerIntent.EXTRA_RESULTS)?.firstOrNull() else null
+            speechResult?.success(text)
+            speechResult = null
+            return
+        }
         appUpdateController?.onActivityResult(requestCode, resultCode)
         privacyController?.onActivityResult(requestCode, resultCode)
         notificationSettingsController?.onActivityResult(requestCode, resultCode, data)
@@ -367,6 +394,8 @@ class MainActivity : FlutterActivity() {
     }
 
     override fun cleanUpFlutterEngine(flutterEngine: FlutterEngine) {
+        speechResult?.success(null)
+        speechResult = null
         navigationReady = false
         methodChannel?.setMethodCallHandler(null)
         methodChannel = null
@@ -404,6 +433,10 @@ class MainActivity : FlutterActivity() {
         val uri = extractWidgetUri(source) ?: return null
         val target = source?.data ?: return uri
         if (target.host == "call") {
+            source.data = null
+            return uri
+        }
+        if (target.host == "quick_voice") {
             source.data = null
             return uri
         }

@@ -27,8 +27,7 @@ class NoteShareService {
     final paths = <String>[
       ...?note.imagePaths,
       ...?note.videoPaths,
-      if (note.voiceNotePath != null && note.voiceNotePath!.trim().isNotEmpty)
-        note.voiceNotePath!,
+      ...note.allVoiceNotePaths,
       if (note.audioFilePath != null && note.audioFilePath!.trim().isNotEmpty)
         note.audioFilePath!,
     ];

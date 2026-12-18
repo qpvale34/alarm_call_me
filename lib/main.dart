@@ -32,6 +32,7 @@ import 'package:clock_analog/view/call_view/incoming_call_screen.dart';
 import 'package:clock_analog/view/home_view/home_view.dart';
 import 'package:clock_analog/view/note_view/note_editor_view.dart';
 import 'package:clock_analog/view/note_view/natural_quick_note_view.dart';
+import 'package:clock_analog/view/note_view/quick_voice_note_view.dart';
 import 'package:clock_analog/view/settings_view/premium_page.dart';
 import 'package:clock_analog/view/settings_view/reminder_setup_page.dart';
 import 'package:clock_analog/view_model/bloc/note_bloc/note_cubit.dart';
@@ -315,9 +316,10 @@ class _MyAppState extends State<MyApp> with WidgetsBindingObserver {
   Future<void> _takeQuickNote() async {
     if (!Platform.isAndroid || !mounted) return;
     try {
-      final pending = await _widgetChannel.invokeMethod<bool>('takeQuickNote');
-      if (pending == true && mounted) {
-        _handleWidgetNavigation(Uri.parse('notecaller://natural_note'));
+      final pending =
+          await _widgetChannel.invokeMethod<String>('takeQuickNote');
+      if (pending != null && mounted) {
+        _handleWidgetNavigation(Uri.parse(pending));
       }
     } on PlatformException catch (e) {
       AppLogger.log('Quick Note delivery failed: ${e.code}');
@@ -425,6 +427,10 @@ class _MyAppState extends State<MyApp> with WidgetsBindingObserver {
           );
         }
         break;
+      case DeepLinkRouteType.quickVoice:
+        unawaited(_naturalNoteQueue.run(
+            'voice', () => _openNaturalNoteDraft(null, const [], voice: true)));
+        break;
       case DeepLinkRouteType.naturalNote:
         unawaited(_openNaturalNote(
           route.naturalNoteText,
@@ -460,7 +466,8 @@ class _MyAppState extends State<MyApp> with WidgetsBindingObserver {
       );
 
   Future<void> _openNaturalNoteDraft(
-      String? initialText, List<String> imageTokens) async {
+      String? initialText, List<String> imageTokens,
+      {bool voice = false}) async {
     await _navigatorReady.future;
     final nav = _navigatorKey.currentState;
     if (nav == null || !mounted) return;
@@ -473,10 +480,12 @@ class _MyAppState extends State<MyApp> with WidgetsBindingObserver {
     final note = await showDialog<NoteModel>(
       context: context,
       useRootNavigator: true,
-      builder: (_) => NaturalQuickNoteView(
-        initialText: initialText,
-        initialImagePaths: imagePaths,
-      ),
+      builder: (_) => voice
+          ? const QuickVoiceNoteView()
+          : NaturalQuickNoteView(
+              initialText: initialText,
+              initialImagePaths: imagePaths,
+            ),
     );
     if (note == null || !mounted) return;
     _homeKey.currentState?.revealNote(note.id);

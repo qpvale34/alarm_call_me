@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/quick_voice_widget_button"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:clipChildren="true"
+    android:padding="0dp"
+    android:contentDescription="@string/quick_voice_widget_description">
+
+    <ImageView
+        android:id="@+id/quick_voice_widget_icon"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_gravity="top|center_horizontal"
+        android:adjustViewBounds="true"
+        android:contentDescription="@string/quick_voice_widget_label"
+        android:scaleType="fitCenter"
+        android:src="@drawable/quick_voice_art" />
+</FrameLayout>

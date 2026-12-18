@@ -23,6 +23,8 @@ class HomeWidgetSetupActivity : Activity() {
             if (id == AppWidgetManager.INVALID_APPWIDGET_ID || id < 0) return
             // Never send the notes layout to the one-tap shortcut or vice versa.
             when (manager.getAppWidgetInfo(id)?.provider) {
+                ComponentName(this, QuickVoiceWidgetProvider::class.java) ->
+                    QuickVoiceWidgetProvider().onUpdate(applicationContext, manager, intArrayOf(id))
                 ComponentName(this, NaturalNoteWidgetProvider::class.java) ->
                     NaturalNoteWidgetProvider().onUpdate(applicationContext, manager, intArrayOf(id))
                 ComponentName(this, HomeNoteWidgetProvider::class.java) ->

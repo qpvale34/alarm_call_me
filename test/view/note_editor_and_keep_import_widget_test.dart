@@ -472,9 +472,12 @@ void main() {
       scrollable: find.byType(Scrollable).first,
     );
     final toolbarCenter = tester.getCenter(preview).dy;
+    final toolbarRow = tester.widget<Row>(
+        find.ancestor(of: preview, matching: find.byType(Row)).first);
+    expect(toolbarRow.mainAxisAlignment, MainAxisAlignment.center);
     for (final key in [
       'note_editor_expand_toggle',
-      'editor_note_color_btn',
+      'editor_toolbar_bullet',
       'editor_toolbar_checklist',
     ]) {
       final button = find.byKey(Key(key));
@@ -509,20 +512,18 @@ void main() {
     await tester.tap(find.byKey(const Key('premium-reward-decline')));
     await tester.pumpAndSettle();
     expect(tester.widget<NeumorphicColorSwatch>(titleColor).selected, isFalse);
-    final contentColor = find.byKey(const Key('editor_note_color_btn'));
-    await tester.scrollUntilVisible(contentColor, 250,
-        scrollable: find.byType(Scrollable).first);
+    final contentColor = find.byKey(const Key('editor_content_color_amber'));
+    await tester.ensureVisible(contentColor);
     await tester.tap(contentColor);
     await tester.pumpAndSettle();
     expect(find.byKey(const Key('premium-reward-dialog')), findsOneWidget);
-    expect(find.byKey(const Key('editor_color_default')), findsNothing);
     await tester.tap(find.byKey(const Key('premium-reward-decline')));
     await tester.pumpAndSettle();
     await premium.unlockWithOwnerCode(_testOwnerCode);
     await tester.tap(contentColor);
     await tester.pumpAndSettle();
     expect(find.byKey(const Key('premium-reward-dialog')), findsNothing);
-    expect(find.byKey(const Key('editor_color_default')), findsOneWidget);
+    expect(tester.widget<NeumorphicColorSwatch>(contentColor).selected, isTrue);
   });
 
   testWidgets('custom caller selection requires Premium', (tester) async {

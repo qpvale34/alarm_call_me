@@ -6,6 +6,7 @@ enum DeepLinkRouteType {
   openNote,
   openApp,
   naturalNote,
+  quickVoice,
   premium,
   invalid,
 }
@@ -81,6 +82,8 @@ class DeepLinkRoute {
           type: DeepLinkRouteType.premium,
           uri: uri,
         );
+      case 'quick_voice':
+        return DeepLinkRoute._(type: DeepLinkRouteType.quickVoice, uri: uri);
       case 'natural_note':
         return DeepLinkRoute._(
           type: DeepLinkRouteType.naturalNote,

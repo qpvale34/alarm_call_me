@@ -2,6 +2,7 @@ import 'package:clock_analog/view/common_widget/premium_badge.dart';
 import 'package:clock_analog/services/premium_service.dart';
 import 'package:clock_analog/view/common_widget/premium_feature_gate.dart';
 import 'dart:async';
+import 'package:flutter/services.dart';
 import 'dart:io';
 
 import 'package:clock_analog/model/note_model.dart';
@@ -57,6 +58,44 @@ class _NaturalQuickNoteContent extends StatefulWidget {
 class _NaturalQuickNoteViewState extends State<_NaturalQuickNoteContent> {
   bool _showHint = false;
   final _textController = TextEditingController();
+  bool _dictating = false;
+
+  Future<void> _dictate() async {
+    if (_dictating) return;
+    final previous = _textController.value;
+    setState(() => _dictating = true);
+    try {
+      final words = await const MethodChannel('com.notecaller.app/widget')
+          .invokeMethod<String>('dictate', context.locale.languageCode);
+      if (!mounted ||
+          words == null ||
+          words.trim().isEmpty ||
+          previous.text != _textController.text) return;
+      final selection = previous.selection;
+      final start = selection.isValid ? selection.start : previous.text.length;
+      final end = selection.isValid ? selection.end : start;
+      final prefix =
+          start > 0 && previous.text[start - 1].trim().isNotEmpty ? ' ' : '';
+      final suffix =
+          end < previous.text.length && previous.text[end].trim().isNotEmpty
+              ? ' '
+              : '';
+      final insertion = '$prefix${words.trim()}$suffix';
+      final value = previous.text.replaceRange(start, end, insertion);
+      _textController.value = TextEditingValue(
+          text: value,
+          selection: TextSelection.collapsed(offset: start + insertion.length));
+      _parseDebounce?.cancel();
+      setState(() => _setParsed(value));
+    } catch (_) {
+      if (mounted)
+        ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(content: Text('quickNote.speechUnavailable'.tr())));
+    } finally {
+      if (mounted) setState(() => _dictating = false);
+    }
+  }
+
   NoteDeliveryMode _delivery = NoteDeliveryMode.call;
   NoteTextColorPalette _palette = NoteTextColorPalette.turquoise;
   bool _saving = false;
@@ -269,7 +308,6 @@ class _NaturalQuickNoteViewState extends State<_NaturalQuickNoteContent> {
                         tooltip: _showHint
                             ? 'quickNote.hideHint'.tr()
                             : 'quickNote.showHint'.tr(),
-                        color: Colors.pinkAccent,
                         padding: const EdgeInsets.all(5),
                         iconSize: 38,
                         icon: Neumorphic(
@@ -280,25 +318,11 @@ class _NaturalQuickNoteViewState extends State<_NaturalQuickNoteContent> {
                           ),
                           child: SizedBox.square(
                             dimension: 38,
-                            child: Column(
-                              mainAxisAlignment: MainAxisAlignment.center,
-                              children: [
-                                Icon(
-                                  _showHint
-                                      ? Icons.info_rounded
-                                      : Icons.info_outline_rounded,
-                                  size: 20,
-                                  color: Colors.pinkAccent,
-                                ),
-                                Icon(
-                                  _showHint
-                                      ? Icons.expand_less_rounded
-                                      : Icons.expand_more_rounded,
-                                  size: 14,
-                                  color: Colors.pinkAccent,
-                                ),
-                              ],
-                            ),
+                            child: Icon(
+                                _showHint
+                                    ? Icons.info_rounded
+                                    : Icons.info_outline_rounded,
+                                size: 21),
                           ),
                         ),
                       ),
@@ -410,6 +434,14 @@ class _NaturalQuickNoteViewState extends State<_NaturalQuickNoteContent> {
                     maxLines: 7,
                     decoration: InputDecoration(
                       hintText: 'quickNote.inputHint'.tr(),
+                      suffixIcon: IconButton(
+                        key: const Key('quick_note_dictate'),
+                        tooltip: 'quickNote.dictateHint'.tr(),
+                        onPressed: _dictating ? null : _dictate,
+                        icon: Icon(Icons.mic_rounded,
+                            color: actionAccent,
+                            semanticLabel: 'quickNote.dictate'.tr()),
+                      ),
                       border: InputBorder.none,
                     ),
                   ),

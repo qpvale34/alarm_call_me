@@ -10,7 +10,7 @@ import android.widget.RemoteViews
 import com.gdelataillade.alarm.services.NotificationLocale
 
 /** Independent one-tap widget for the natural-language note surface. */
-class NaturalNoteWidgetProvider : AppWidgetProvider() {
+open class NaturalNoteWidgetProvider : AppWidgetProvider() {
     companion object {
         internal const val EXTRA_QUICK_NOTE = "com.notecaller.app.QUICK_NOTE_WIDGET"
 
@@ -66,12 +66,29 @@ class NaturalNoteWidgetProvider : AppWidgetProvider() {
                 manager.updateAppWidget(id, WidgetPremiumGate.lockedViews(context, compact = true))
                 return@forEach
             }
-            val views = preview(context)
+            val voice = this is QuickVoiceWidgetProvider
+            val views = if (voice) QuickVoiceWidgetProvider.voicePreview(context) else preview(context)
             val open = HomeNoteWidgetProvider.buildActivityPendingIntent(
-                context, 9100 + id, "notecaller://natural_note",
+                context, 9100 + id, if (voice) "notecaller://quick_voice" else "notecaller://natural_note",
             )
-            views.setOnClickPendingIntent(R.id.natural_note_widget_button, open)
+            if (voice) views.setOnClickPendingIntent(R.id.quick_voice_widget_button, open)
+            else views.setOnClickPendingIntent(R.id.natural_note_widget_button, open)
             manager.updateAppWidget(id, views)
+        }
+    }
+}
+
+class QuickVoiceWidgetProvider : NaturalNoteWidgetProvider() {
+    companion object {
+        fun voicePreview(context: Context): RemoteViews {
+            val language = NotificationLocale.languageCode(context)
+            val strings = NotificationLocale.localizedContext(context, language)
+            return RemoteViews(context.packageName, R.layout.quick_voice_widget_layout).apply {
+                setImageViewResource(R.id.quick_voice_widget_icon, if (language == "tr")
+                    R.drawable.quick_voice_art_tr else R.drawable.quick_voice_art_en)
+                setContentDescription(R.id.quick_voice_widget_icon, strings.getString(R.string.quick_voice_widget_label))
+                setContentDescription(R.id.quick_voice_widget_button, strings.getString(R.string.quick_voice_widget_description))
+            }
         }
     }
 }

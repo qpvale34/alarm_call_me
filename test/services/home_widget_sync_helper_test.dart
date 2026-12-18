@@ -71,6 +71,8 @@ void main() {
 
   test('Android home widget layouts use RemoteViews-compatible views', () {
     const layouts = [
+      'widget_scroll_grid',
+      'widget_list_item',
       'widget_initial',
       'widget_layout',
       'widget_layout_grid',
@@ -78,6 +80,7 @@ void main() {
       'widget_layout_grid_small',
     ];
     const supportedViews = {
+      'GridView',
       'FrameLayout',
       'ImageView',
       'LinearLayout',
@@ -165,7 +168,7 @@ void main() {
     });
 
     test(
-      'splits active (soonest-first) and past (newest-first) with pinned priority and caps at 25 per tab',
+      'splits active (soonest-first) and past (newest-first) with pinned priority without losing items beyond 25',
       () {
         final notes = <NoteModel>[];
 
@@ -235,8 +238,8 @@ void main() {
         final past =
             (snapshot['past'] as List<dynamic>).cast<Map<String, dynamic>>();
 
-        expect(active.length, HomeWidgetSyncHelper.maxActiveWidgetItems);
-        expect(past.length, HomeWidgetSyncHelper.maxPastWidgetItems);
+        expect(active.length, 41);
+        expect(past.length, 40);
 
         // Pinned active comes first, then soonest upcoming (active_38 at +5m, daily_repeat at +10m)
         expect(active[0]['id'], 'active_pinned');

@@ -73,8 +73,8 @@ class AppLanguageTest {
                     val expected = (strings.getDrawable(art) as BitmapDrawable).bitmap
                     assertTrue(expected.sameAs((icon.drawable as BitmapDrawable).bitmap))
                     assertEquals(if (english) "Quick Note" else "Hızlı Not", icon.contentDescription.toString())
-                    val tab = notes.apply(context, null).findViewById<TextView>(R.id.widget_preview_tab_active_text)
-                    assertEquals(if (english) "Active" else "Aktif", tab.text.toString())
+                    val tab = notes.apply(context, null).findViewById<TextView>(R.id.widget_preview_item_1_title)
+                    assertEquals(strings.getString(R.string.widget_preview_item_1_title), tab.text.toString())
                 }
             }
         } finally {

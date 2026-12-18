@@ -730,16 +730,12 @@ void main() {
         );
         await tester.pumpAndSettle();
 
-        final colorBtn = find.byKey(const Key('editor_note_color_btn'));
-        await tester.ensureVisible(colorBtn);
-        await tester.tap(colorBtn);
-        await tester.pumpAndSettle();
-
-        expect(find.byKey(const Key('editor_color_default')), findsOneWidget);
-        final indigoChip = find.byKey(const Key('editor_color_indigo'));
-        expect(indigoChip, findsOneWidget);
+        final indigoChip = find.byKey(const Key('editor_content_color_indigo'));
+        await tester.ensureVisible(indigoChip);
         await tester.tap(indigoChip);
         await tester.pumpAndSettle();
+        expect(
+            tester.widget<NeumorphicColorSwatch>(indigoChip).selected, isTrue);
 
         // Global default still untouched
         expect(

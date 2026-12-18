@@ -32,8 +32,6 @@ class HomeWidgetSyncHelper {
       MethodChannel('com.notecaller.app/widget');
 
   static const int snapshotSchemaVersion = 2;
-  static const int maxActiveWidgetItems = 25;
-  static const int maxPastWidgetItems = 25;
   static const int maxWidgetTitleLength = 120;
   static const int maxWidgetPreviewLength = 100;
 
@@ -66,14 +64,12 @@ class HomeWidgetSyncHelper {
     return scheduledTime;
   }
 
-  /// Builds the bounded, pre-split v2 snapshot JSON consumed by the Android widget.
-  /// Keeps SharedPreferences XML (<15 KB) and Binder IPC payloads tiny regardless
-  /// of total SQLite database size (e.g. hundreds of alarm or imported Keep notes).
+  /// All cards are scrollable. Only per-card preview text is truncated.
   static Map<String, dynamic> buildSnapshotObject(
     List<NoteModel> notes,
     DateTime now, {
-    int maxActive = maxActiveWidgetItems,
-    int maxPast = maxPastWidgetItems,
+    int? maxActive,
+    int? maxPast,
     WidgetPrivacyMode privacyMode = WidgetPrivacyMode.full,
   }) {
     if (privacyMode == WidgetPrivacyMode.hidden) {
@@ -92,7 +88,7 @@ class HomeWidgetSyncHelper {
             note.isEnabled &&
             effectiveTimes[note.id] != null &&
             note.alarmSyncState != AlarmSyncState.pendingDelete),
-        maxActive, (a, b) {
+        maxActive ?? notes.length, (a, b) {
       if (a.isPinned != b.isPinned) {
         return a.isPinned ? -1 : 1;
       }
@@ -104,11 +100,11 @@ class HomeWidgetSyncHelper {
     final pastNotes = boundedSorted(
         notes.where((note) {
           if (note.alarmSyncState == AlarmSyncState.pendingDelete) return false;
-          if (note.isRepeating) return false;
+          if (note.isRepeating && note.isEnabled) return false;
           final isExpired = effectiveTimes[note.id] == null;
           return !note.isEnabled || isExpired;
         }),
-        maxPast,
+        maxPast ?? notes.length,
         (a, b) {
           if (a.isPinned != b.isPinned) {
             return a.isPinned ? -1 : 1;
@@ -117,7 +113,7 @@ class HomeWidgetSyncHelper {
         });
 
     final activeItems = activeNotes
-        .take(maxActive)
+        .take(maxActive ?? notes.length)
         .map(
           (note) => _toWidgetItem(
             note,
@@ -127,7 +123,7 @@ class HomeWidgetSyncHelper {
         .toList(growable: false);
 
     final pastItems = pastNotes
-        .take(maxPast)
+        .take(maxPast ?? notes.length)
         .map(
           (note) => _toWidgetItem(
             note,

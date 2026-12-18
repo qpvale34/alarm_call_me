@@ -23,7 +23,7 @@ enum NoteAttachmentKind {
       image => note.imagePaths ?? const <String>[],
       video => note.videoPaths ?? const <String>[],
       audio => [
-          if (note.hasVoice) note.voiceNotePath!,
+          ...note.allVoiceNotePaths,
           if (note.hasAudioFile) note.audioFilePath!
         ],
       link => note.links ?? const <String>[],
