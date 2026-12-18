@@ -33,15 +33,25 @@ jobs:
           path: after
           github-token: ${{ secrets.GITHUB_TOKEN }}
           run-id: ${{ inputs.after }}
+      - uses: subosito/flutter-action@v2
+        if: inputs.addresses != ''
+        with:
+          flutter-version: '3.47.0'
+          channel: stable
+          cache: true
       - name: Resolve optional release stack addresses
         if: inputs.addresses != ''
         env:
           ADDRESSES: ${{ inputs.addresses }}
+          RUN_ID: ${{ inputs.after }}
+          GH_TOKEN: ${{ github.token }}
         run: |
           unzip -q after/symbols.zip -d after
           symbols=$(find after -name '*arm64*.symbols' -print -quit)
           if [[ "$ADDRESSES" =~ ^[0-9a-fA-Fx[:space:]]+$ ]]; then
-            addr2line -f -C -i -e "$symbols" $ADDRESSES
+            "$ANDROID_HOME/ndk/$(ls "$ANDROID_HOME/ndk" | sort -V | tail -1)/toolchains/llvm/prebuilt/linux-x86_64/bin/llvm-addr2line" -f -C -i -e "$symbols" $ADDRESSES || true
+            gh run view "$RUN_ID" --log | sed -n 's/.*E\/flutter *( *[0-9]*)[: ]*//p' > /tmp/trace.txt
+            flutter symbolize --debug-info="$symbols" --input=/tmp/trace.txt | tail -45
           fi
       - name: Prepare emulator
         run: |
