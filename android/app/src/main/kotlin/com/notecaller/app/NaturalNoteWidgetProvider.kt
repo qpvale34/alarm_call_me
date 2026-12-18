@@ -12,6 +12,8 @@ import com.gdelataillade.alarm.services.NotificationLocale
 /** Independent one-tap widget for the natural-language note surface. */
 class NaturalNoteWidgetProvider : AppWidgetProvider() {
     companion object {
+        internal const val EXTRA_QUICK_NOTE = "com.notecaller.app.QUICK_NOTE_WIDGET"
+
         internal fun preview(context: Context): RemoteViews {
             val language = NotificationLocale.languageCode(context)
             val strings = NotificationLocale.localizedContext(context, language)
@@ -69,7 +71,6 @@ class NaturalNoteWidgetProvider : AppWidgetProvider() {
                 context, 9100 + id, "notecaller://natural_note",
             )
             views.setOnClickPendingIntent(R.id.natural_note_widget_button, open)
-            views.setOnClickPendingIntent(R.id.natural_note_widget_icon, open)
             manager.updateAppWidget(id, views)
         }
     }

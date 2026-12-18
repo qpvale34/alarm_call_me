@@ -103,11 +103,16 @@ public class LauncherTest extends Instrumentation {
     }
 
     private void tap(String name) {
+        String hit = name.startsWith("widget_tab_") ? name + "_text" : name;
+        tap(name, hit);
+    }
+
+    private void tap(String name, String hit) {
         await(() -> home.hasWindowFocus() && view.isLaidOut() && !view.isLayoutRequested()
                 && find(name) != null && find(name).isShown() && find(name).hasOnClickListeners()
                 && find(name).getWidth() > 0, name);
         runOnMainSync(() -> {
-            View target = find(name);
+            View target = find(hit);
             android.util.Log.i("WidgetTapTest", "Tapping " + name + " title=" + firstTitle());
             int[] xy = new int[2];
             target.getLocationInWindow(xy);
@@ -195,7 +200,7 @@ public class LauncherTest extends Instrumentation {
         await(() -> home.hasWindowFocus() && firstTitle().startsWith(TITLE)
                 && find("widget_grid_row_0") != null, "grid layout");
         android.util.Log.i("WidgetTapTest", "Tabs, list and grid OK");
-        checkShortenedHeightNoClip();
+        checkShortenedHeightNoClip(manager);
 
         int quick = host.allocateAppWidgetId();
         ComponentName provider = new ComponentName(APP, APP + ".NaturalNoteWidgetProvider");
@@ -207,7 +212,32 @@ public class LauncherTest extends Instrumentation {
             place(80, 80);
         });
         configure(manager, quick);
-        tap("natural_note_widget_button");
+        tap("natural_note_widget_button", "natural_note_widget_icon");
+        awaitQuickNote("cold");
+        // Dismiss the keyboard and dialog without destroying MainActivity.
+        for (int i = 0; i < 2 && quickNoteVisible(); i++) {
+            getUiAutomation().performGlobalAction(
+                    android.accessibilityservice.AccessibilityService.GLOBAL_ACTION_BACK);
+            SystemClock.sleep(750);
+        }
+        if (quickNoteVisible()) throw new AssertionError("Quick Note did not close");
+        // Bring this same widget host to the foreground with the app still running.
+        String command = "am start -W -f 0x10020000 -n dev.notecaller.launchertest/.LauncherTest$Home";
+        try (java.io.InputStream stream = new android.os.ParcelFileDescriptor.AutoCloseInputStream(
+                getUiAutomation().executeShellCommand(command))) {
+            while (stream.read() != -1) { }
+        }
+        tap("natural_note_widget_button", "natural_note_widget_icon");
+        awaitQuickNote("warm");
+    }
+
+    private boolean quickNoteVisible() {
+        StringBuilder screen = new StringBuilder();
+        describe(getUiAutomation().getRootInActiveWindow(), screen);
+        return screen.indexOf("Show reminder info") >= 0;
+    }
+
+    private void awaitQuickNote(String launch) {
         long deadline = SystemClock.elapsedRealtime() + 45000;
         StringBuilder screen = new StringBuilder();
         while (SystemClock.elapsedRealtime() < deadline) {
@@ -220,7 +250,7 @@ public class LauncherTest extends Instrumentation {
             if (screen.indexOf(APP + "|") == 0 && screen.indexOf("Quick Note") >= 0
                     && screen.indexOf("Show reminder info") >= 0) return;
         }
-        throw new AssertionError("First tap did not open the Quick Note panel: " + screen);
+        throw new AssertionError(launch + " first tap did not open Quick Note: " + screen);
     }
 
     private int topInHost(View child) {
@@ -243,10 +273,28 @@ public class LauncherTest extends Instrumentation {
         view.setLayoutParams(lp);
     }
 
-    private void checkShortenedHeightNoClip() throws Exception {
-        // Keep AppWidgetManager options inflated at 400dp while shrinking the actual
-        // rendered AppWidgetHostView (as happens on MIUI/HyperOS). API 31+ size buckets
-        // must drop the overflowing row and show uncut cards + pagination bar.
+    private void checkShortenedHeightNoClip(AppWidgetManager manager) throws Exception {
+        // Navigation above exercised a single RemoteViews, like the legacy launcher.
+        Bundle sizes = manager.getAppWidgetOptions(view.getAppWidgetId());
+        sizes.putInt(AppWidgetManager.OPTION_APPWIDGET_MIN_HEIGHT, 317);
+        sizes.putInt(AppWidgetManager.OPTION_APPWIDGET_MAX_HEIGHT, 317);
+        manager.updateAppWidgetOptions(view.getAppWidgetId(), sizes);
+        runOnMainSync(() -> resizeContent(345, 317));
+        await(() -> {
+            TextView indicator = (TextView) find("widget_page_indicator");
+            return indicator != null && "1 / 7".equals(indicator.getText().toString());
+        }, "single-size host should update capacity on resize");
+        changePage("widget_page_next", TITLE + "5", "2");
+        changePage("widget_page_prev", TITLE + "1", "1");
+
+        // Switch this same widget to a host that advertises multiple sizes.
+        sizes.putInt(AppWidgetManager.OPTION_APPWIDGET_MIN_HEIGHT, 400);
+        sizes.putInt(AppWidgetManager.OPTION_APPWIDGET_MAX_HEIGHT, 400);
+        sizes.putParcelableArrayList(AppWidgetManager.OPTION_APPWIDGET_SIZES,
+                new java.util.ArrayList<>(java.util.Arrays.asList(
+                        new android.util.SizeF(345, 400), new android.util.SizeF(345, 317),
+                        new android.util.SizeF(345, 240))));
+        manager.updateAppWidgetOptions(view.getAppWidgetId(), sizes);
         runOnMainSync(() -> resizeContent(345, 317));
         await(() -> {
             View row1 = find("widget_grid_row_1");
@@ -343,7 +391,7 @@ public class LauncherTest extends Instrumentation {
             result.putString("host", "setup=" + config + " views=" + count + " text=" + labels);
             if (shown && !locked) {
                 checkTaps(host, manager);
-                result.putString("clicks", "25+25 notes, tabs and pages (PixelCopy), list, grid, shortened height no-clip and Quick Note OK. Slowest tab/page: " + slowest + " ms");
+                result.putString("clicks", "25+25 notes, tabs and pages (PixelCopy), list, grid, shortened height no-clip and cold/warm Quick Note OK. Slowest tab/page: " + slowest + " ms");
             }
         } catch (Throwable e) {
             shown = false;

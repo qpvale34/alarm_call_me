@@ -95,18 +95,18 @@
             </FrameLayout>
         </LinearLayout>
         <LinearLayout
+            android:id="@+id/widget_layout_touch_area"
             android:layout_width="0dp"
             android:layout_height="42dp"
             android:layout_weight="1"
-            android:gravity="center"
-            android:id="@+id/widget_layout_touch_area"
-            android:clickable="true"
-            android:focusable="true">
+            android:gravity="center">
             <ImageView
                 android:id="@+id/widget_layout_toggle"
                 android:layout_width="42dp"
                 android:layout_height="42dp"
                 android:background="@drawable/btn_quick_action_circle"
+                android:clickable="true"
+                android:focusable="true"
                 android:contentDescription="Toggle note layout"
                 android:padding="9dp"
                 android:scaleType="fitCenter"

@@ -124,11 +124,20 @@ class HomeNoteWidgetRenderingTest {
                 assertEquals(View.GONE, root.findViewById<View>(R.id.widget_grid_row_1).visibility)
                 assertEquals("1 / 2", root.findViewById<TextView>(R.id.widget_page_indicator).text.toString())
                 for (id in intArrayOf(R.id.widget_layout_toggle, R.id.widget_page_next,
-                    R.id.widget_tab_past, R.id.widget_tab_past_icon, R.id.widget_tab_active_text,
-                    R.id.widget_action_note, R.id.widget_action_note_icon, R.id.widget_action_voice_icon,
-                    R.id.widget_action_image_icon, R.id.widget_action_link_icon,
-                    R.id.widget_slot_1, R.id.widget_slot_1_title, R.id.widget_slot_1_content)) {
+                    R.id.widget_tab_active, R.id.widget_tab_past,
+                    R.id.widget_action_note, R.id.widget_action_voice,
+                    R.id.widget_action_image, R.id.widget_action_link,
+                    R.id.widget_slot_1)) {
                     assertTrue("Missing grid click listener: $id", root.findViewById<View>(id).hasOnClickListeners())
+                }
+                for (id in intArrayOf(R.id.widget_layout_touch_area,
+                    R.id.widget_tab_active_icon, R.id.widget_tab_active_text,
+                    R.id.widget_tab_past_icon, R.id.widget_tab_past_text,
+                    R.id.widget_action_note_icon, R.id.widget_action_voice_icon,
+                    R.id.widget_action_image_icon, R.id.widget_action_link_icon,
+                    R.id.widget_slot_1_title, R.id.widget_slot_1_content)) {
+                    assertFalse("Only the containing control should handle the tap: $id",
+                        root.findViewById<View>(id).hasOnClickListeners())
                 }
             }
         } finally {
@@ -479,6 +488,19 @@ class HomeNoteWidgetRenderingTest {
                 assertEquals("Square artwork must retain its proportions", bounds.width(), bounds.height(), 1f)
                 assertTrue("Artwork must fit inside the cell", icon.top + bounds.bottom <= height + 1f)
             }
+        }
+    }
+
+    @Test
+    fun singleSizeAndXiaomiHostsUseOneLayout() {
+        val options = Bundle()
+        assertFalse(HomeNoteWidgetProvider.useSizeMap(options, "Google", "google"))
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+            options.putParcelableArrayList(AppWidgetManager.OPTION_APPWIDGET_SIZES,
+                arrayListOf(android.util.SizeF(345f, 400f), android.util.SizeF(345f, 317f)))
+            assertFalse(HomeNoteWidgetProvider.useSizeMap(options, "Xiaomi", "Redmi"))
+            assertFalse(HomeNoteWidgetProvider.useSizeMap(options, "other", "POCO"))
+            assertTrue(HomeNoteWidgetProvider.useSizeMap(options, "Google", "google"))
         }
     }
 

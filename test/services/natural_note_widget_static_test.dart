@@ -39,8 +39,8 @@ void main() {
             'android:configure="com.notecaller.app.HomeWidgetSetupActivity"'));
     expect(
         provider,
-        contains(
-            'setOnClickPendingIntent(R.id.natural_note_widget_icon, open)'));
+        isNot(contains(
+            'setOnClickPendingIntent(R.id.natural_note_widget_icon, open)')));
     expect(
         provider,
         contains(

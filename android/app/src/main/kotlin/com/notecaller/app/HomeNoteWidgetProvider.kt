@@ -397,6 +397,23 @@ class HomeNoteWidgetProvider : AppWidgetProvider() {
             (prefs.all["widget_grid_$widgetId"] as? Boolean)
                 ?: (options.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH) >= 300)
 
+        // The original provider shipped a single RemoteViews per widget ID.
+        // Only opt into a size map when the host actually advertises multiple
+        // heights. Xiaomi launchers can keep showing a stale map after a tap.
+        @Suppress("DEPRECATION")
+        internal fun useSizeMap(
+            options: Bundle,
+            manufacturer: String = Build.MANUFACTURER,
+            brand: String = Build.BRAND,
+        ): Boolean {
+            if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S) return false
+            val xiaomi = listOf("xiaomi", "redmi", "poco")
+            if (manufacturer.lowercase() in xiaomi || brand.lowercase() in xiaomi) return false
+            val sizes = options.getParcelableArrayList<SizeF>(AppWidgetManager.OPTION_APPWIDGET_SIZES)
+                ?: return false
+            return sizes.map { it.height }.distinct().size > 1
+        }
+
         internal fun requiredHeightDp(rows: Int, needsPager: Boolean): Int =
             (if (needsPager) CHROME_HEIGHT_DP else CHROME_HEIGHT_DP - PAGINATION_HEIGHT_DP) +
                 rows.coerceAtLeast(1) * CARD_ROW_HEIGHT_DP
@@ -472,6 +489,10 @@ class HomeNoteWidgetProvider : AppWidgetProvider() {
                     Intent.FLAG_ACTIVITY_NEW_TASK or
                         Intent.FLAG_ACTIVITY_CLEAR_TOP,
                 )
+                if (uriString == "notecaller://natural_note") {
+                    addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP)
+                    putExtra(NaturalNoteWidgetProvider.EXTRA_QUICK_NOTE, true)
+                }
                 if (extraNoteId != null) {
                     putExtra("note_id", extraNoteId)
                 }
@@ -512,6 +533,7 @@ class HomeNoteWidgetProvider : AppWidgetProvider() {
         ): PendingIntent {
             val intent = Intent(context, HomeNoteWidgetProvider::class.java).apply {
                 action = actionName
+                setPackage(context.packageName)
                 addFlags(Intent.FLAG_RECEIVER_FOREGROUND or Intent.FLAG_INCLUDE_STOPPED_PACKAGES)
                 putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, widgetId)
                 putExtra(AppWidgetManager.EXTRA_APPWIDGET_IDS, widgetIds)
@@ -900,15 +922,11 @@ class HomeNoteWidgetProvider : AppWidgetProvider() {
             Triple(R.id.widget_action_image, 4, "notecaller://create_note/camera"),
             Triple(R.id.widget_action_link, 7, "notecaller://create_note/link"),
         )
-        val icons = intArrayOf(R.id.widget_action_note_icon, R.id.widget_action_voice_icon,
-            R.id.widget_action_image_icon, R.id.widget_action_link_icon)
-        shortcuts.forEachIndexed { index, (viewId, requestCode, uri) ->
-            val open = buildActivityPendingIntent(context, requestCode, uri)
-            views.setOnClickPendingIntent(viewId, open)
-            if (views.layoutId != R.layout.widget_initial) {
-                views.setOnClickPendingIntent(icons[index], open)
-
-            }
+        shortcuts.forEach { (viewId, requestCode, uri) ->
+            views.setOnClickPendingIntent(
+                viewId,
+                buildActivityPendingIntent(context, requestCode, uri),
+            )
         }
     }
 
@@ -976,7 +994,7 @@ class HomeNoteWidgetProvider : AppWidgetProvider() {
         narrow: Boolean = false,
     ): RemoteViews {
         val defaultPageSize = resolvePageSize(options, grid, snapshot.items.size)
-        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S) {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S || !useSizeMap(options)) {
             return buildWidgetRemoteViews(
                 context = context,
                 widgetId = widgetId,
@@ -985,6 +1003,7 @@ class HomeNoteWidgetProvider : AppWidgetProvider() {
                 widgetData = widgetData,
                 displayFormatter = displayFormatter,
                 pageSize = defaultPageSize,
+                useHostPageSize = true,
                 grid = grid,
                 narrow = narrow,
             )
@@ -1031,6 +1050,7 @@ class HomeNoteWidgetProvider : AppWidgetProvider() {
         pageSize: Int,
         grid: Boolean = false,
         narrow: Boolean = false,
+        useHostPageSize: Boolean = false,
     ): RemoteViews {
         if (pageSize == 0) return buildFallbackRemoteViews(context, widgetId, snapshot)
         val currentTab = snapshot.currentTab
@@ -1234,8 +1254,6 @@ class HomeNoteWidgetProvider : AppWidgetProvider() {
                             extraNoteId = item.id,
                         )
                         setOnClickPendingIntent(slot.root, cardPendingIntent)
-                        setOnClickPendingIntent(slot.title, cardPendingIntent)
-                        setOnClickPendingIntent(slot.content, cardPendingIntent)
                     } else {
                         val gridPlaceholder = grid && slotIndex == visibleCount && visibleCount % 2 != 0
                         setViewVisibility(slot.root, if (gridPlaceholder) View.INVISIBLE else View.GONE)
@@ -1246,7 +1264,7 @@ class HomeNoteWidgetProvider : AppWidgetProvider() {
                 setViewVisibility(R.id.widget_empty_view, View.GONE)
 
                 if (totalPages > 1) {
-                    val pageSlotCode = (widgetId and 0xFF) * 32 + (safePageSize and 0x1F)
+                    val pageSlotCode = widgetId * 32 + safePageSize
                     setViewVisibility(R.id.widget_pagination_bar, View.VISIBLE)
                     setTextViewText(
                         R.id.widget_page_indicator,
@@ -1256,22 +1274,22 @@ class HomeNoteWidgetProvider : AppWidgetProvider() {
                         R.id.widget_page_prev,
                         buildCommandPendingIntent(
                             context = context,
-                            requestCode = 40_000 + pageSlotCode,
+                            requestCode = if (useHostPageSize) 4000 + widgetId else 40_000 + pageSlotCode,
                             actionName = ACTION_PAGE_PREV,
                             widgetId = widgetId,
                             widgetIds = resolvedIds,
-                            pageSize = safePageSize,
+                            pageSize = if (useHostPageSize) 0 else safePageSize,
                         ),
                     )
                     setOnClickPendingIntent(
                         R.id.widget_page_next,
                         buildCommandPendingIntent(
                             context = context,
-                            requestCode = 50_000 + pageSlotCode,
+                            requestCode = if (useHostPageSize) 5000 + widgetId else 50_000 + pageSlotCode,
                             actionName = ACTION_PAGE_NEXT,
                             widgetId = widgetId,
                             widgetIds = resolvedIds,
-                            pageSize = safePageSize,
+                            pageSize = if (useHostPageSize) 0 else safePageSize,
                         ),
                     )
                     setOnClickPendingIntent(
@@ -1336,23 +1354,20 @@ class HomeNoteWidgetProvider : AppWidgetProvider() {
             )
             views.setContentDescription(R.id.widget_layout_toggle, label)
         }
-        val toggle = buildCommandPendingIntent(context, widgetId, ACTION_TOGGLE_LAYOUT, widgetId, resolvedIds)
-        views.setOnClickPendingIntent(R.id.widget_layout_toggle, toggle)
-        if (!recovery) {
-            views.setOnClickPendingIntent(R.id.widget_layout_touch_area, toggle)
-        }
+        views.setOnClickPendingIntent(
+            R.id.widget_layout_toggle,
+            buildCommandPendingIntent(context, widgetId, ACTION_TOGGLE_LAYOUT, widgetId, resolvedIds),
+        )
     }
 
     private fun bindTabs(context: Context, views: RemoteViews, widgetId: Int, resolvedIds: IntArray) {
-        val active = buildCommandPendingIntent(context, 2000 + widgetId, ACTION_TAB_ACTIVE, widgetId, resolvedIds)
-        val past = buildCommandPendingIntent(context, 3000 + widgetId, ACTION_TAB_PAST, widgetId, resolvedIds)
-        views.setOnClickPendingIntent(R.id.widget_tab_active, active)
-        views.setOnClickPendingIntent(R.id.widget_tab_past, past)
-        if (views.layoutId != R.layout.widget_initial) {
-            views.setOnClickPendingIntent(R.id.widget_tab_active_icon, active)
-            views.setOnClickPendingIntent(R.id.widget_tab_active_text, active)
-            views.setOnClickPendingIntent(R.id.widget_tab_past_icon, past)
-            views.setOnClickPendingIntent(R.id.widget_tab_past_text, past)
-        }
+        views.setOnClickPendingIntent(
+            R.id.widget_tab_active,
+            buildCommandPendingIntent(context, 2000 + widgetId, ACTION_TAB_ACTIVE, widgetId, resolvedIds),
+        )
+        views.setOnClickPendingIntent(
+            R.id.widget_tab_past,
+            buildCommandPendingIntent(context, 3000 + widgetId, ACTION_TAB_PAST, widgetId, resolvedIds),
+        )
     }
 }

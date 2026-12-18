@@ -11,7 +11,7 @@
 1. Flutter’da `HomeWidgetSyncHelper` ile oluşturulan `widget_snapshot_v2` verisini `MainActivity` üzerinden kaydet. Önce kaydet, sonra widget’ı yenile. Kayıt başarısız olursa not veritabanını silme. Geçici hatada geçerli notları boş veriyle değiştirme.
 2. `res/xml/widget_info.xml` içindeki `android:configure` ile `HomeWidgetSetupActivity` bağlantısını koru. Yerleştirme tamamlanmadan doğru sağlayıcı ve kimliği doğrula, eldeki notları yayınla. Hızlı Not ayrı sağlayıcıdır. Tek dokunuşta `notecaller://natural_note` açılmalıdır.
 3. Sistem ve MIUI güncellemesi, paket yükseltme, yeniden başlatma ve kilit açma sonrasında veriyi yeniden oku. Ana ekran ilk görünümü geri koyarsa 1,2 saniye sonra tekrar yayınla. Gecikme boyunca Android yayın kuyruğunu bekletme. Boyut değişiminde yeni ölçüleri kullan.
-4. Sekme, sayfa veya düzen seçimini bir kez kaydet. Ekranı hemen yenile. Ana ekran görünümü değiştirirse 350 ms sonra son durumu tekrar oku. Art arda dokunmalarda eski bekleyen kontrolü iptal et. Komutu ikinci kez çalıştırmak sayfa atlatır. Eski bir RemoteViews nesnesini tekrar kullanmak güncel seçimi veya gizlilik ayarını bozabilir.
+4. Sekmeyi, sayfayı veya düzeni bir kez kaydet. Bekleyen yerleşim kontrolünü iptal et ve yeni görünümü hemen yayınla. Komutu tekrar çalıştırmak sayfa atlatır.
 5. Çizimden önce Premium, gizlilik ve dili yeniden denetle. Sadece başlık modunda içerik, tarih, sabitleme ve ek simgelerini gösterme. Önizlemelerde gerçek not kullanma. Günlüklere not, bağlantı veya dosya yolu yazma.
 6. `note_list_content.dart` içindeki kartı ve `app_themes.dart` renklerini referans al. Ana yüzey #E0E5EC, ışık sol üstten, koyu gölge sağ alttan gelir. Android RemoteViews için ölçeklenebilir NinePatch kullan. Seçili sekme içe basık, diğer düğmeler kabartmalı kalır. Simgeye ve etikete dokunmak aynı işlemi yapar.
 7. Başlığı ve metni tam genişlikte tut. Sabitleme, tarih, hatırlatma türü, tekrar ve ekler tek alt satırda ortalanır. Liste, ızgara, küçük ve geniş düzenlerde aynı stilleri ve seçici önizlemesini denetle. Gölgeleri kesme. Kart yüksekliği veya boşluğu değişirse `resolvePageSize` hesabını ve testleri birlikte güncelle.
@@ -25,11 +25,13 @@
 
 ## Yayın kontrolü
 
-Sekme, sayfa ve görünüm düğmeleri doğrudan `HomeNoteWidgetProvider` yayın alıcısına (`PendingIntent.getBroadcast`, `FLAG_RECEIVER_FOREGROUND | FLAG_INCLUDE_STOPPED_PACKAGES`) gider; ara Activity / pencere açılmaz ve `updateAppWidgetOptions` yarışına girmeden doğrudan `updateAppWidget` çağrılır. Android 12+ (API 31+) cihazlarda `RemoteViews(Map<SizeF, RemoteViews>)` yükseklik dilimleriyle gerçek `AppWidgetHostView` yüksekliğine göre kırpılmayan satır sayısı ve sayfalama çubuğu otomatik seçilir; sayfa düğmeleri kendi `EXTRA_PAGE_SIZE` değerini taşır.
+Eski proje kopyası (\`2948f3e\`) gibi her denetimin tek dokunma alanı olmalı. Sekme, sayfa ve düzen düğmeleri doğrudan \`HomeNoteWidgetProvider\` alıcısına gider. Simge ve metin için ayrı komut bağlama. Ara pencere açma. Seçimi kaydet, güncel notlarla \`updateAppWidget\` çağır. Premium ve gizlilik kontrollerini koru.
 
-Ana ekran bağlantısı koptuğunda veya başlatıcı eski görünümü koruduğunda ara pencere açılmaz; tüm kontroller doğrudan güncel durumu kaydedip `updateAppWidget` ile yerinde yeniler. Premium ve gizlilik kontrolleri her yayın ve yenileme yolunda uygulanır. Ana ekran bağlantısını yalnızca başlatıcı yeniden kurabilir.
+Xiaomi, Redmi, POCO ve birden fazla yükseklik bildirmeyen başlatıcılarda her kimlik için tek \`RemoteViews\` gönder. Sayfa kapasitesini widget’ın güncel boyutundan hesapla. Diğer Android 12+ başlatıcılarda birden çok yükseklik bildirildiyse boyut haritasını kullan. Her düzenin sayfa düğmeleri kendi \`EXTRA_PAGE_SIZE\` değerini taşır.
 
-GitHub emülatöründe normal PixelCopy testinden sonra `AppWidgetHost.stopListening()` ile bağlantıyı kes. İlk dokunuşta Android seçeneklerinin ilerlediğini ve ekranda sayfa 1 kaldığını doğrula. İkinci dokunuşta sayfa 2 açılmalı, sayfa 3 olmamalıdır. Gerçek cihazda başka widget’lar da aynı anda donmuşsa telefonu normal biçimde yeniden başlatıp tekrar dene. Ana ekran verilerini silme.
+Hızlı Not için tek hedef \`notecaller://natural_note\`. İlk açılışta \`getInitialUri\`, çalışan uygulamada \`takeQuickNote\` üzerinden isteği bir kez al. Metin paylaşımının içeriğini koru. Uygulama arka plandayken paneli açmak için devam etmesini bekle.
+
+GitHub emülatöründe \`scripts/widget-host/verify.sh\` kilitli görünümü, 25 aktif ve 25 geçmiş notla sekmeleri, sayfa değişimlerini, liste ve ızgarayı, boyut değişimini ve Hızlı Not’a ilk dokunuşu sınar. Xiaomi’de ayrıca widget’ı kaldırmadan aynı akışı dene. Başlatıcı verilerini silme.
 
 Dış çizgi, başlatıcının yuvarlak maskesine çarpmaması için 5 dp içeride başlar. Çizgi 3 dp, köşe yarıçapı 3 dp kalır. İç boşluğu iki kez ekleme.
 

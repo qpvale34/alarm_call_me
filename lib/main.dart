@@ -134,7 +134,9 @@ class _MyAppState extends State<MyApp> with WidgetsBindingObserver {
     // "onWidgetClicked" metodunu dinle (uygulama arkaplandayken widget tıklamaları)
     _widgetChannel.setMethodCallHandler((call) async {
       AppLogger.log("📱 MethodChannel event: ${call.method}");
-      if (call.method == 'onWidgetClicked') {
+      if (call.method == 'quickNotePending') {
+        await _takeQuickNote();
+      } else if (call.method == 'onWidgetClicked') {
         final args = call.arguments;
         final uriStr = args as String?;
         if (uriStr != null) {
@@ -310,6 +312,20 @@ class _MyAppState extends State<MyApp> with WidgetsBindingObserver {
     }
   }
 
+  Future<void> _takeQuickNote() async {
+    if (!Platform.isAndroid || !mounted) return;
+    try {
+      final pending = await _widgetChannel.invokeMethod<bool>('takeQuickNote');
+      if (pending == true && mounted) {
+        _handleWidgetNavigation(Uri.parse('notecaller://natural_note'));
+      }
+    } on PlatformException catch (e) {
+      AppLogger.log('Quick Note delivery failed: ${e.code}');
+    } on MissingPluginException {
+      // The Android activity is being attached again.
+    }
+  }
+
   Future<void> _consumeInitialUri() async {
     try {
       final initialUri = await _widgetChannel.invokeMethod<String>(
@@ -329,9 +345,16 @@ class _MyAppState extends State<MyApp> with WidgetsBindingObserver {
 
   Future<void> _initHomeWidgetNavigation(Future<void> nativeLaunch) async {
     try {
+      await _widgetClickSubscription?.cancel();
+      _widgetClickSubscription = HomeWidget.widgetClicked.listen((Uri? uri) {
+        if (uri != null) {
+          AppLogger.log("📱 home_widget warm navigation received");
+          _handleWidgetNavigation(uri);
+        }
+      });
+
       await HomeWidget.setAppGroupId('group.com.notecaller.app');
 
-      // Register click listeners first so taps are never lost if sync is slow or deferred.
       // An Android activity intent is authoritative. Only consult the plugin
       // after getInitialUri has completed, otherwise its fallback can win.
       await nativeLaunch;
@@ -342,14 +365,6 @@ class _MyAppState extends State<MyApp> with WidgetsBindingObserver {
         AppLogger.log("📱 home_widget cold navigation received");
         _handleColdStartNavigation(launchedUri);
       }
-
-      await _widgetClickSubscription?.cancel();
-      _widgetClickSubscription = HomeWidget.widgetClicked.listen((Uri? uri) {
-        if (uri != null) {
-          AppLogger.log("📱 home_widget warm navigation received");
-          _handleWidgetNavigation(uri);
-        }
-      });
 
       unawaited(_syncInitialHomeWidget());
     } catch (e) {
@@ -869,6 +884,7 @@ class _MyAppState extends State<MyApp> with WidgetsBindingObserver {
     }
     if (state == AppLifecycleState.resumed) {
       _drainPendingWidgetNavigation();
+      unawaited(_takeQuickNote());
       if (_alarmServicesReady && _alarmSubscription == null) {
         _setupAlarmListener();
       }

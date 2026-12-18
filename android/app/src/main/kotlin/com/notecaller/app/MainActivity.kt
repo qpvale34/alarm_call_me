@@ -45,6 +45,7 @@ class MainActivity : FlutterActivity() {
 
     private val pendingNavigationUris = ArrayDeque<String>()
     private var navigationReady = false
+    private var pendingQuickNote = false
 
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
@@ -79,6 +80,12 @@ class MainActivity : FlutterActivity() {
                     while (pendingNavigationUris.isNotEmpty()) {
                         methodChannel?.invokeMethod("onWidgetClicked", pendingNavigationUris.removeFirst())
                     }
+                }
+                "takeQuickNote" -> {
+                    // The event and the resumed lifecycle may race. Only one wins.
+                    val requested = pendingQuickNote
+                    pendingQuickNote = false
+                    result.success(requested)
                 }
                 "syncAppLanguage" -> {
                     val language = call.arguments as? String
@@ -315,7 +322,11 @@ class MainActivity : FlutterActivity() {
             configureLockScreenFlags()
         }
         val uri = consumeNavigationUri(intent) ?: return
-        if (navigationReady && methodChannel != null) {
+        if (navigationReady && uri == "notecaller://natural_note") {
+            // A warm engine may not yet be listening when Android resumes it.
+            pendingQuickNote = true
+            methodChannel?.invokeMethod("quickNotePending", null)
+        } else if (navigationReady && methodChannel != null) {
             methodChannel?.invokeMethod("onWidgetClicked", uri)
         } else {
             pendingNavigationUris.addLast(uri)
@@ -394,6 +405,11 @@ class MainActivity : FlutterActivity() {
     }
 
     private fun consumeNavigationUri(source: Intent?): String? {
+        if (source?.getBooleanExtra(NaturalNoteWidgetProvider.EXTRA_QUICK_NOTE, false) == true) {
+            source.removeExtra(NaturalNoteWidgetProvider.EXTRA_QUICK_NOTE)
+            source.data = null
+            return "notecaller://natural_note"
+        }
         val uri = extractWidgetUri(source) ?: return null
         val target = source?.data ?: return uri
         if (target.host == "call") {

@@ -3,7 +3,7 @@
     <uses-sdk android:minSdkVersion="26" android:targetSdkVersion="35" />
     <queries><package android:name="com.notecaller.app" /></queries>
     <application android:label="Widget host test" android:allowBackup="false">
-        <activity android:name=".LauncherTest$Home" android:exported="false" />
+        <activity android:name=".LauncherTest$Home" android:exported="true" android:launchMode="singleTask" />
     </application>
     <instrumentation android:name=".LauncherTest$Seed"
         android:targetPackage="com.notecaller.app" />
