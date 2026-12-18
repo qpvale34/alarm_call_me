@@ -11,7 +11,6 @@ import android.os.Bundle
 import android.os.ParcelFileDescriptor
 import android.os.SystemClock
 import android.view.View
-import android.widget.FrameLayout
 import android.widget.GridView
 import android.widget.RemoteViews
 import android.widget.TextView
@@ -241,7 +240,7 @@ class HomeNoteWidgetHostTest {
             )))
             val views3 = HomeNoteWidgetProvider().scrollingGrid(context, 99)
             instrumentation.runOnMainSync {
-                val parent = FrameLayout(context)
+                val parent = AppWidgetHostView(context)
                 val applied = views3.apply(context, parent)
                 val grid = applied.findViewById<GridView>(R.id.widget_notes_grid)
                 assertEquals(3, grid.adapter?.count)
@@ -259,7 +258,7 @@ class HomeNoteWidgetHostTest {
             )))
             val views4 = HomeNoteWidgetProvider().scrollingGrid(context, 99)
             instrumentation.runOnMainSync {
-                val parent = FrameLayout(context)
+                val parent = AppWidgetHostView(context)
                 val applied = views4.apply(context, parent)
                 val grid = applied.findViewById<GridView>(R.id.widget_notes_grid)
                 assertEquals(4, grid.adapter?.count)
