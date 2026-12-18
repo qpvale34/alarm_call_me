@@ -763,11 +763,11 @@ class HomeNoteWidgetProvider : AppWidgetProvider() {
         var ok = true
         for (id in ids) {
             try {
-                val views = if (unlocked) scrollingGrid(context, id)
-                    else WidgetPremiumGate.lockedViews(context)
+                val (views, usedInline) = if (unlocked) buildScrollingGrid(context, id)
+                    else WidgetPremiumGate.lockedViews(context) to false
                 appWidgetManager.updateAppWidget(id, views)
-                traceWidgetFlow { "W4 published id=$id unlocked=$unlocked" }
-                if (unlocked) {
+                traceWidgetFlow { "W4 published id=$id unlocked=$unlocked inline=$usedInline" }
+                if (unlocked && !usedInline) {
                     appWidgetManager.notifyAppWidgetViewDataChanged(id, R.id.widget_notes_grid)
                     traceWidgetFlow { "W5 notified id=$id grid=${R.id.widget_notes_grid}" }
                 }
@@ -779,26 +779,21 @@ class HomeNoteWidgetProvider : AppWidgetProvider() {
         ok
     }
 
+    internal fun scrollingGrid(context: Context, id: Int): RemoteViews =
+        buildScrollingGrid(context, id).first
+
     @Suppress("DEPRECATION")
-    internal fun scrollingGrid(context: Context, id: Int): RemoteViews {
+    private fun buildScrollingGrid(context: Context, id: Int): Pair<RemoteViews, Boolean> {
         val language = NotificationLocale.languageCode(context)
         val strings = NotificationLocale.localizedContext(context, language)
         val privacy = WidgetItemRenderer.privacyMode(context)
         val hidden = privacy == PrivacyWidgetRedactor.HIDDEN
-        val slot = WidgetItemRenderer.gridSlot(context)
-        val adapter = Intent(context, WidgetRemoteViewsService::class.java).apply {
-            putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, id)
-            // Intent.filterEquals ignores extras. A changed URI also rebinds hosts
-            // that applied the RemoteViews but missed the separate grid invalidation.
-            data = Uri.parse("notecaller-widget://grid/$id/$language/$privacy/$slot")
-        }
         val open = Intent(context, MainActivity::class.java).apply {
             action = Intent.ACTION_VIEW
             setPackage(context.packageName)
             addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP)
         }
-        return RemoteViews(context.packageName, R.layout.widget_scroll_grid).apply {
-            setRemoteAdapter(R.id.widget_notes_grid, adapter)
+        val views = RemoteViews(context.packageName, R.layout.widget_scroll_grid).apply {
             setEmptyView(R.id.widget_notes_grid, R.id.widget_grid_empty)
             setTextViewText(R.id.widget_grid_empty, if (hidden) PrivacyWidgetRedactor.hiddenTitle(language)
                 else strings.getString(R.string.widget_grid_empty))
@@ -810,6 +805,35 @@ class HomeNoteWidgetProvider : AppWidgetProvider() {
             setOnClickPendingIntent(R.id.widget_add_note,
                 buildActivityPendingIntent(context, id, "notecaller://create_note"))
         }
+        var usedInline = false
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+            try {
+                val snap = WidgetItemRenderer.loadSnapshot(context, combined = true)
+                val items = WidgetItemRenderer.buildRemoteCollectionItems(
+                    context = context,
+                    snapshot = snap,
+                    maxItems = snap.items.size,
+                    maxParcelBytes = WidgetItemRenderer.INLINE_BUDGET_BYTES,
+                )
+                if (items.itemCount == snap.items.size) {
+                    views.setRemoteAdapter(R.id.widget_notes_grid, items)
+                    usedInline = true
+                }
+            } catch (t: Throwable) {
+                Log.w(TAG, "Inline collection failed for $id, falling back to service", t)
+            }
+        }
+        if (!usedInline) {
+            val slot = WidgetItemRenderer.gridSlot(context)
+            val adapter = Intent(context, WidgetRemoteViewsService::class.java).apply {
+                putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, id)
+                // Intent.filterEquals ignores extras. A changed URI also rebinds hosts
+                // that applied the RemoteViews but missed the separate grid invalidation.
+                data = Uri.parse("notecaller-widget://grid/$id/$language/$privacy/$slot")
+            }
+            views.setRemoteAdapter(R.id.widget_notes_grid, adapter)
+        }
+        return views to usedInline
     }
 
     private fun bindQuickActions(context: Context, views: RemoteViews) {

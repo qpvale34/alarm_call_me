@@ -37,6 +37,7 @@ object WidgetItemRenderer {
     const val MAX_WIDGET_ITEMS = 25
     const val FALLBACK_COMPACT_ITEMS = 10
     const val MAX_COLLECTION_PARCEL_BYTES = 96 * 1024
+    const val INLINE_BUDGET_BYTES = 300 * 1024
     private const val MAX_RENDER_TITLE_CHARS = 120
     private const val MAX_RENDER_PREVIEW_CHARS = 140
 
@@ -572,7 +573,7 @@ object WidgetItemRenderer {
             val itemViews = buildItemRemoteViews(
                 context = context,
                 item = item,
-                snapshot = snapshot,
+                snapshot = snapshot.copy(currentTab = if (index < snapshot.activeCount) "active" else "past"),
                 displayFormatter = displayFormatter,
             )
             val itemBytes = measureRemoteViewsBytes(itemViews)

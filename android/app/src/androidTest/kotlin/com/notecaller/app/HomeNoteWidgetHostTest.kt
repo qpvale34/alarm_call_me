@@ -6,14 +6,19 @@ import android.appwidget.AppWidgetManager
 import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
+import android.os.Build
 import android.os.Bundle
 import android.os.ParcelFileDescriptor
 import android.os.SystemClock
 import android.view.View
+import android.widget.FrameLayout
+import android.widget.GridView
 import android.widget.RemoteViews
 import android.widget.TextView
 import androidx.test.platform.app.InstrumentationRegistry
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
+import org.junit.Assume.assumeTrue
 import org.junit.Test
 
 /** Exercise the Android service and the actual receiver, not just RemoteViews.apply(). */
@@ -205,6 +210,70 @@ class HomeNoteWidgetHostTest {
                     is String -> editor.putString(key, previous)
                     is Boolean -> editor.putBoolean(key, previous)
                     is Int -> editor.putInt(key, previous)
+                    else -> editor.remove(key)
+                }
+            }
+            editor.commit()
+        }
+    }
+
+    @Test
+    fun scrollingGridDeliversInlineNotesWithoutServiceBinding() {
+        assumeTrue(Build.VERSION.SDK_INT >= Build.VERSION_CODES.S)
+        val instrumentation = InstrumentationRegistry.getInstrumentation()
+        val context = instrumentation.targetContext
+        val prefs = context.getSharedPreferences(WidgetItemRenderer.PREFS_NAME, Context.MODE_PRIVATE)
+        val original = prefs.all
+        val futureMs = System.currentTimeMillis() + 86_400_000L
+        try {
+            check(prefs.edit().putBoolean("premium_unlocked", true)
+                .putString(PrivacyWidgetRedactor.KEY_MODE, PrivacyWidgetRedactor.FULL)
+                .putString(WidgetItemRenderer.KEY_WIDGET_TAB, "active")
+                .commit())
+            val threeNotes = """{"active":[""" +
+                """{"id":"n1","title":"Note 1","alarmEpochMs":$futureMs},""" +
+                """{"id":"n2","title":"Note 2","alarmEpochMs":${futureMs + 60_000L}},""" +
+                """{"id":"n3","title":"Note 3","alarmEpochMs":${futureMs + 120_000L}}""" +
+                """],"past":[]}"""
+            check(WidgetItemRenderer.saveSnapshot(context, mapOf(
+                WidgetItemRenderer.KEY_SNAPSHOT_V2 to threeNotes,
+                WidgetItemRenderer.KEY_WIDGET_REVISION to 2001L,
+            )))
+            val views3 = HomeNoteWidgetProvider().scrollingGrid(context, 99)
+            instrumentation.runOnMainSync {
+                val parent = FrameLayout(context)
+                val applied = views3.apply(context, parent)
+                val grid = applied.findViewById<GridView>(R.id.widget_notes_grid)
+                assertEquals(3, grid.adapter?.count)
+            }
+
+            val fourNotes = """{"active":[""" +
+                """{"id":"n1","title":"Note 1","alarmEpochMs":$futureMs},""" +
+                """{"id":"n2","title":"Note 2","alarmEpochMs":${futureMs + 60_000L}},""" +
+                """{"id":"n3","title":"Note 3","alarmEpochMs":${futureMs + 120_000L}},""" +
+                """{"id":"n4","title":"Note 4","alarmEpochMs":${futureMs + 180_000L}}""" +
+                """],"past":[]}"""
+            check(WidgetItemRenderer.saveSnapshot(context, mapOf(
+                WidgetItemRenderer.KEY_SNAPSHOT_V2 to fourNotes,
+                WidgetItemRenderer.KEY_WIDGET_REVISION to 2002L,
+            )))
+            val views4 = HomeNoteWidgetProvider().scrollingGrid(context, 99)
+            instrumentation.runOnMainSync {
+                val parent = FrameLayout(context)
+                val applied = views4.apply(context, parent)
+                val grid = applied.findViewById<GridView>(R.id.widget_notes_grid)
+                assertEquals(4, grid.adapter?.count)
+            }
+        } finally {
+            val editor = prefs.edit()
+            for (key in listOf("premium_unlocked", PrivacyWidgetRedactor.KEY_MODE,
+                WidgetItemRenderer.KEY_SNAPSHOT_V2, WidgetItemRenderer.KEY_WIDGET_TAB,
+                WidgetItemRenderer.KEY_WIDGET_REVISION)) {
+                when (val previous = original[key]) {
+                    is String -> editor.putString(key, previous)
+                    is Boolean -> editor.putBoolean(key, previous)
+                    is Int -> editor.putInt(key, previous)
+                    is Long -> editor.putLong(key, previous)
                     else -> editor.remove(key)
                 }
             }

@@ -15,3 +15,6 @@ Ana widget iki sütunlu GridView kullanır. WidgetRemoteViewsService hücreleri 
 - updateAppWidget sonrasında notifyAppWidgetViewDataChanged çağrısını R.id.widget_notes_grid ile koru. onDataSetChanged veriyi yeniden okumalı. Yeniden kullanılan okuyucu da widget_revision değişimini kontrol etmeli.
 - GitHub emülatöründe WidgetFlow etiketiyle W2 veri alımını, W3 kaydı, W4 widget yayınını, W5 liste bildirimini, W6 veri okumasını, W7 ilk hücreyi izler. Aynı sürümü takip et. W5 sonrasında W6 yoksa kimlik, bağlı okuyucu ve ana ekranın bildirim teslimini ayrı ayrı kontrol et.
 - HomeNoteWidgetHostTest ile ayrı liste bildirimi olmadan ardışık düzenlemeleri, son notun silinmesini ve boş durumdan çıkışı dene. LauncherTest içinde Hızlı Not kaydının ilk bağlanan widget üzerinde göründüğünü doğrula.
+- API 31+ üzerinde notlar `RemoteCollectionItems` ile doğrudan `RemoteViews` içinde gönderilir; böylece yenileme launcher'ın servisi yeniden sorgulamasına bağlı kalmaz.
+- Notlar bütçeye sığmazsa veya API < 31 ise mevcut `WidgetRemoteViewsService` adaptörü yedek olarak kalır.
+- Satır içi `RemoteCollectionItems` bütçesi `300 KB` (`INLINE_BUDGET_BYTES`) olarak sınırlıdır.
