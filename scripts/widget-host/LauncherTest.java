@@ -254,8 +254,8 @@ public class LauncherTest extends Instrumentation {
             SystemClock.sleep(350);
             screen.setLength(0);
             describe(getUiAutomation().getRootInActiveWindow(), screen);
-            if (screen.toString().toLowerCase(java.util.Locale.ROOT)
-                    .contains("quick voice note")) return;
+            if (screen.indexOf(APP + "|") == 0 && screen.indexOf("Quick Voice Note") >= 0
+                    && screen.indexOf("Tap the microphone to record") >= 0) return;
         }
         throw new AssertionError("Quick Voice widget tap did not open its dialog: " + screen);
     }

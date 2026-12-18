@@ -2,6 +2,10 @@ name: Compare widget release APKs
 on:
   workflow_dispatch:
     inputs:
+      addresses:
+        description: Optional space-separated arm64 virtual addresses from the later APK
+        required: false
+        type: string
       before:
         description: Earlier APK workflow run ID
         required: true
@@ -29,6 +33,16 @@ jobs:
           path: after
           github-token: ${{ secrets.GITHUB_TOKEN }}
           run-id: ${{ inputs.after }}
+      - name: Resolve optional release stack addresses
+        if: inputs.addresses != ''
+        env:
+          ADDRESSES: ${{ inputs.addresses }}
+        run: |
+          unzip -q after/symbols.zip -d after
+          symbols=$(find after -name '*arm64*.symbols' -print -quit)
+          if [[ "$ADDRESSES" =~ ^[0-9a-fA-Fx[:space:]]+$ ]]; then
+            addr2line -f -C -i -e "$symbols" $ADDRESSES
+          fi
       - name: Prepare emulator
         run: |
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
