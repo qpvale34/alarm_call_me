@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="widget_initial_status">Open Notes Assistant to sync your notes.</string>
+    <string name="widget_initial_status">Preparing Notes Assistant…</string>
     <string name="widget_repeating_reminder">Repeating reminder</string>
     <string name="widget_preview_action_note">Note</string>
     <string name="widget_preview_action_voice">Voice</string>

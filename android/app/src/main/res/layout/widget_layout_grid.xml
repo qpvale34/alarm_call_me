@@ -1,15 +1,743 @@
 <?xml version="1.0" encoding="utf-8"?>
-<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android" android:id="@+id/widget_root" android:layout_width="match_parent" android:layout_height="match_parent" android:background="@drawable/widget_neumorphic_border" android:orientation="vertical" android:padding="8dp">
-    <include layout="@layout/widget_header" />
-    <FrameLayout android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1">
-        <LinearLayout android:id="@+id/widget_items_wrapper" android:layout_width="match_parent" android:layout_height="match_parent" android:orientation="vertical" android:visibility="gone">
-            <LinearLayout android:id="@+id/widget_items_container" android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1" android:orientation="vertical">
-                <include layout="@layout/widget_grid_slots" />
-                <include layout="@layout/widget_grid_slots_extra" />
-            </LinearLayout>
-            <include layout="@layout/widget_pager" />
+<!-- Clean Neumorphic Home Widget (100% static-slot RemoteViews — zero ListView/RemoteViewsService/addView OEM freezes) -->
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/widget_root"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="@drawable/widget_neumorphic_border"
+    android:orientation="vertical"
+    android:padding="10dp">
+
+    <!-- Quick Actions Row (4 Items: Note, Voice, Image, Link) -->
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:orientation="horizontal"
+        android:gravity="center"
+        android:layout_marginBottom="6dp">
+
+        <!-- 1. Note Action (Blue) -->
+        <LinearLayout
+            android:id="@+id/widget_action_note"
+            android:layout_width="0dp"
+            android:layout_weight="1"
+            android:layout_height="wrap_content"
+            android:gravity="center"
+            android:orientation="vertical"
+            android:clickable="true"
+            android:focusable="true">
+
+            <FrameLayout
+                android:layout_width="42dp"
+                android:layout_height="42dp"
+                android:background="@drawable/btn_quick_action_circle">
+
+                <ImageView
+                    android:layout_width="24dp"
+                    android:layout_height="24dp"
+                    android:layout_gravity="center"
+                    android:src="@drawable/ic_ref_note" />
+            </FrameLayout>
+
+            <TextView
+                android:id="@+id/widget_action_note_label"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="Not"
+                android:textColor="#5F6368"
+                android:textSize="10sp"
+                android:textStyle="bold"
+                android:layout_marginTop="2dp" />
         </LinearLayout>
-        <include layout="@layout/widget_empty" />
+
+        <!-- 2. Voice Action (Orange) -->
+        <LinearLayout
+            android:id="@+id/widget_action_voice"
+            android:layout_width="0dp"
+            android:layout_weight="1"
+            android:layout_height="wrap_content"
+            android:gravity="center"
+            android:orientation="vertical"
+            android:clickable="true"
+            android:focusable="true">
+
+            <FrameLayout
+                android:layout_width="42dp"
+                android:layout_height="42dp"
+                android:background="@drawable/btn_quick_action_circle">
+
+                <ImageView
+                    android:layout_width="24dp"
+                    android:layout_height="24dp"
+                    android:layout_gravity="center"
+                    android:src="@drawable/ic_ref_voice" />
+            </FrameLayout>
+
+            <TextView
+                android:id="@+id/widget_action_voice_label"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="Ses"
+                android:textColor="#5F6368"
+                android:textSize="10sp"
+                android:textStyle="bold"
+                android:layout_marginTop="2dp" />
+        </LinearLayout>
+
+        <!-- 3. Image Action (Pink) -->
+        <LinearLayout
+            android:id="@+id/widget_action_image"
+            android:layout_width="0dp"
+            android:layout_weight="1"
+            android:layout_height="wrap_content"
+            android:gravity="center"
+            android:orientation="vertical"
+            android:clickable="true"
+            android:focusable="true">
+
+            <FrameLayout
+                android:layout_width="42dp"
+                android:layout_height="42dp"
+                android:background="@drawable/btn_quick_action_circle">
+
+                <ImageView
+                    android:layout_width="24dp"
+                    android:layout_height="24dp"
+                    android:layout_gravity="center"
+                    android:src="@drawable/ic_ref_image" />
+            </FrameLayout>
+
+            <TextView
+                android:id="@+id/widget_action_image_label"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="Resim"
+                android:textColor="#5F6368"
+                android:textSize="10sp"
+                android:textStyle="bold"
+                android:layout_marginTop="2dp" />
+        </LinearLayout>
+
+        <!-- 4. Link Action (Green) -->
+        <LinearLayout
+            android:id="@+id/widget_action_link"
+            android:layout_width="0dp"
+            android:layout_weight="1"
+            android:layout_height="wrap_content"
+            android:gravity="center"
+            android:orientation="vertical"
+            android:clickable="true"
+            android:focusable="true">
+
+            <FrameLayout
+                android:layout_width="42dp"
+                android:layout_height="42dp"
+                android:background="@drawable/btn_quick_action_circle">
+
+                <ImageView
+                    android:layout_width="24dp"
+                    android:layout_height="24dp"
+                    android:layout_gravity="center"
+                    android:src="@drawable/ic_ref_link" />
+            </FrameLayout>
+
+            <TextView
+                android:id="@+id/widget_action_link_label"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="Link"
+                android:textColor="#5F6368"
+                android:textSize="10sp"
+                android:textStyle="bold"
+                android:layout_marginTop="2dp" />
+        </LinearLayout>
+    </LinearLayout>
+
+    <!-- Tabs Row (Neumorphic Pills with Icons) -->
+    <LinearLayout
+        android:id="@+id/tab_container"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:paddingTop="1dp"
+        android:paddingBottom="6dp"
+        android:orientation="horizontal"
+        android:gravity="center">
+
+        <!-- Active Tab -->
+        <FrameLayout
+            android:id="@+id/widget_tab_active"
+            android:layout_width="0dp"
+            android:layout_weight="1"
+            android:layout_height="34dp"
+            android:layout_marginEnd="5dp"
+            android:clickable="true"
+            android:focusable="true">
+
+            <ImageView
+                android:id="@+id/widget_tab_active_background"
+                android:layout_width="match_parent"
+                android:layout_height="match_parent"
+                android:scaleType="fitXY"
+                android:src="@drawable/neu_pressed" />
+
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="match_parent"
+                android:gravity="center"
+                android:orientation="horizontal">
+
+                <ImageView
+                    android:id="@+id/widget_tab_active_icon"
+                    android:layout_width="15dp"
+                    android:layout_height="15dp"
+                    android:src="@drawable/ic_tab_active_orange"
+                    android:scaleType="fitCenter" />
+
+                <TextView
+                    android:id="@+id/widget_tab_active_text"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:text="Aktif"
+                    android:textColor="#F5A623"
+                    android:textSize="12sp"
+                    android:textStyle="bold"
+                    android:maxLines="1"
+                    android:ellipsize="end"
+                    android:layout_marginStart="5dp" />
+            </LinearLayout>
+        </FrameLayout>
+
+        <!-- Past Tab -->
+        <FrameLayout
+            android:id="@+id/widget_tab_past"
+            android:layout_width="0dp"
+            android:layout_weight="1"
+            android:layout_height="34dp"
+            android:layout_marginStart="5dp"
+            android:clickable="true"
+            android:focusable="true">
+
+            <ImageView
+                android:id="@+id/widget_tab_past_background"
+                android:layout_width="match_parent"
+                android:layout_height="match_parent"
+                android:scaleType="fitXY"
+                android:src="@drawable/neu_flat" />
+
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="match_parent"
+                android:gravity="center"
+                android:orientation="horizontal">
+
+                <ImageView
+                    android:id="@+id/widget_tab_past_icon"
+                    android:layout_width="15dp"
+                    android:layout_height="15dp"
+                    android:src="@drawable/ic_tab_past_grey"
+                    android:scaleType="fitCenter" />
+
+                <TextView
+                    android:id="@+id/widget_tab_past_text"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:text="Geçmiş"
+                    android:textColor="#9E9E9E"
+                    android:textSize="12sp"
+                    android:textStyle="bold"
+                    android:maxLines="1"
+                    android:ellipsize="end"
+                    android:layout_marginStart="5dp" />
+            </LinearLayout>
+        </FrameLayout>
+        <ImageView
+            android:id="@+id/widget_layout_toggle"
+            android:layout_width="40dp"
+            android:layout_height="34dp"
+            android:layout_marginStart="5dp"
+            android:background="@drawable/neu_flat"
+            android:contentDescription="Toggle note layout"
+            android:padding="7dp"
+            android:scaleType="centerInside"
+            android:src="@drawable/widget_ic_list" />
+    </LinearLayout>
+
+    <!-- Static-Slot Note Cards + Pagination + Empty State -->
+    <FrameLayout
+        android:layout_width="match_parent"
+        android:layout_height="0dp"
+        android:layout_weight="1"
+        android:layout_marginTop="2dp">
+
+        <!-- Static note cards for launchers that cannot host collections reliably. -->
+        <LinearLayout
+            android:id="@+id/widget_items_wrapper"
+            android:layout_width="match_parent"
+            android:layout_height="match_parent"
+            android:orientation="vertical"
+            android:visibility="gone">
+
+            <LinearLayout
+                android:id="@+id/widget_items_container"
+                android:layout_width="match_parent"
+                android:layout_height="0dp"
+                android:layout_weight="1"
+                android:orientation="vertical">
+
+                <LinearLayout android:id="@+id/widget_grid_row_0" style="@style/WidgetNoteGridRow">
+                    <LinearLayout android:id="@+id/widget_slot_0" style="@style/WidgetNoteCard.Grid.Start">
+                        <LinearLayout style="@style/WidgetNoteTitleRow">
+                            <ImageView android:id="@+id/widget_slot_0_pin" style="@style/WidgetNotePin" />
+                            <TextView android:id="@+id/widget_slot_0_title" style="@style/WidgetNoteTitle" />
+                            <TextView android:id="@+id/widget_slot_0_date" style="@style/WidgetNoteDate" />
+                        </LinearLayout>
+                        <LinearLayout style="@style/WidgetNotePreviewRow">
+                            <TextView android:id="@+id/widget_slot_0_content" style="@style/WidgetNotePreview" />
+                            <ImageView android:id="@+id/widget_slot_0_badges" style="@style/WidgetNoteDelivery" />
+                            <ImageView android:id="@+id/widget_slot_0_repeat" style="@style/WidgetNoteRepeat" />
+                            <TextView android:id="@+id/widget_slot_0_meta_badges" style="@style/WidgetNoteBadges" />
+                        </LinearLayout>
+                    </LinearLayout>
+                    <LinearLayout android:id="@+id/widget_slot_1" style="@style/WidgetNoteCard.Grid">
+                        <LinearLayout style="@style/WidgetNoteTitleRow">
+                            <ImageView android:id="@+id/widget_slot_1_pin" style="@style/WidgetNotePin" />
+                            <TextView android:id="@+id/widget_slot_1_title" style="@style/WidgetNoteTitle" />
+                            <TextView android:id="@+id/widget_slot_1_date" style="@style/WidgetNoteDate" />
+                        </LinearLayout>
+                        <LinearLayout style="@style/WidgetNotePreviewRow">
+                            <TextView android:id="@+id/widget_slot_1_content" style="@style/WidgetNotePreview" />
+                            <ImageView android:id="@+id/widget_slot_1_badges" style="@style/WidgetNoteDelivery" />
+                            <ImageView android:id="@+id/widget_slot_1_repeat" style="@style/WidgetNoteRepeat" />
+                            <TextView android:id="@+id/widget_slot_1_meta_badges" style="@style/WidgetNoteBadges" />
+                        </LinearLayout>
+                    </LinearLayout>
+                </LinearLayout>
+
+                <LinearLayout android:id="@+id/widget_grid_row_1" style="@style/WidgetNoteGridRow">
+                    <LinearLayout android:id="@+id/widget_slot_2" style="@style/WidgetNoteCard.Grid.Start">
+                        <LinearLayout style="@style/WidgetNoteTitleRow">
+                            <ImageView android:id="@+id/widget_slot_2_pin" style="@style/WidgetNotePin" />
+                            <TextView android:id="@+id/widget_slot_2_title" style="@style/WidgetNoteTitle" />
+                            <TextView android:id="@+id/widget_slot_2_date" style="@style/WidgetNoteDate" />
+                        </LinearLayout>
+                        <LinearLayout style="@style/WidgetNotePreviewRow">
+                            <TextView android:id="@+id/widget_slot_2_content" style="@style/WidgetNotePreview" />
+                            <ImageView android:id="@+id/widget_slot_2_badges" style="@style/WidgetNoteDelivery" />
+                            <ImageView android:id="@+id/widget_slot_2_repeat" style="@style/WidgetNoteRepeat" />
+                            <TextView android:id="@+id/widget_slot_2_meta_badges" style="@style/WidgetNoteBadges" />
+                        </LinearLayout>
+                    </LinearLayout>
+                    <LinearLayout android:id="@+id/widget_slot_3" style="@style/WidgetNoteCard.Grid">
+                        <LinearLayout style="@style/WidgetNoteTitleRow">
+                            <ImageView android:id="@+id/widget_slot_3_pin" style="@style/WidgetNotePin" />
+                            <TextView android:id="@+id/widget_slot_3_title" style="@style/WidgetNoteTitle" />
+                            <TextView android:id="@+id/widget_slot_3_date" style="@style/WidgetNoteDate" />
+                        </LinearLayout>
+                        <LinearLayout style="@style/WidgetNotePreviewRow">
+                            <TextView android:id="@+id/widget_slot_3_content" style="@style/WidgetNotePreview" />
+                            <ImageView android:id="@+id/widget_slot_3_badges" style="@style/WidgetNoteDelivery" />
+                            <ImageView android:id="@+id/widget_slot_3_repeat" style="@style/WidgetNoteRepeat" />
+                            <TextView android:id="@+id/widget_slot_3_meta_badges" style="@style/WidgetNoteBadges" />
+                        </LinearLayout>
+                    </LinearLayout>
+                </LinearLayout>
+
+                <LinearLayout android:id="@+id/widget_grid_row_2" style="@style/WidgetNoteGridRow">
+                    <LinearLayout android:id="@+id/widget_slot_4" style="@style/WidgetNoteCard.Grid.Start">
+                        <LinearLayout style="@style/WidgetNoteTitleRow">
+                            <ImageView android:id="@+id/widget_slot_4_pin" style="@style/WidgetNotePin" />
+                            <TextView android:id="@+id/widget_slot_4_title" style="@style/WidgetNoteTitle" />
+                            <TextView android:id="@+id/widget_slot_4_date" style="@style/WidgetNoteDate" />
+                        </LinearLayout>
+                        <LinearLayout style="@style/WidgetNotePreviewRow">
+                            <TextView android:id="@+id/widget_slot_4_content" style="@style/WidgetNotePreview" />
+                            <ImageView android:id="@+id/widget_slot_4_badges" style="@style/WidgetNoteDelivery" />
+                            <ImageView android:id="@+id/widget_slot_4_repeat" style="@style/WidgetNoteRepeat" />
+                            <TextView android:id="@+id/widget_slot_4_meta_badges" style="@style/WidgetNoteBadges" />
+                        </LinearLayout>
+                    </LinearLayout>
+                    <LinearLayout android:id="@+id/widget_slot_5" style="@style/WidgetNoteCard.Grid">
+                        <LinearLayout style="@style/WidgetNoteTitleRow">
+                            <ImageView android:id="@+id/widget_slot_5_pin" style="@style/WidgetNotePin" />
+                            <TextView android:id="@+id/widget_slot_5_title" style="@style/WidgetNoteTitle" />
+                            <TextView android:id="@+id/widget_slot_5_date" style="@style/WidgetNoteDate" />
+                        </LinearLayout>
+                        <LinearLayout style="@style/WidgetNotePreviewRow">
+                            <TextView android:id="@+id/widget_slot_5_content" style="@style/WidgetNotePreview" />
+                            <ImageView android:id="@+id/widget_slot_5_badges" style="@style/WidgetNoteDelivery" />
+                            <ImageView android:id="@+id/widget_slot_5_repeat" style="@style/WidgetNoteRepeat" />
+                            <TextView android:id="@+id/widget_slot_5_meta_badges" style="@style/WidgetNoteBadges" />
+                        </LinearLayout>
+                    </LinearLayout>
+                </LinearLayout>
+
+                <LinearLayout android:id="@+id/widget_grid_row_3" style="@style/WidgetNoteGridRow">
+                    <LinearLayout android:id="@+id/widget_slot_6" style="@style/WidgetNoteCard.Grid.Start">
+                        <LinearLayout style="@style/WidgetNoteTitleRow">
+                            <ImageView android:id="@+id/widget_slot_6_pin" style="@style/WidgetNotePin" />
+                            <TextView android:id="@+id/widget_slot_6_title" style="@style/WidgetNoteTitle" />
+                            <TextView android:id="@+id/widget_slot_6_date" style="@style/WidgetNoteDate" />
+                        </LinearLayout>
+                        <LinearLayout style="@style/WidgetNotePreviewRow">
+                            <TextView android:id="@+id/widget_slot_6_content" style="@style/WidgetNotePreview" />
+                            <ImageView android:id="@+id/widget_slot_6_badges" style="@style/WidgetNoteDelivery" />
+                            <ImageView android:id="@+id/widget_slot_6_repeat" style="@style/WidgetNoteRepeat" />
+                            <TextView android:id="@+id/widget_slot_6_meta_badges" style="@style/WidgetNoteBadges" />
+                        </LinearLayout>
+                    </LinearLayout>
+                    <LinearLayout android:id="@+id/widget_slot_7" style="@style/WidgetNoteCard.Grid">
+                        <LinearLayout style="@style/WidgetNoteTitleRow">
+                            <ImageView android:id="@+id/widget_slot_7_pin" style="@style/WidgetNotePin" />
+                            <TextView android:id="@+id/widget_slot_7_title" style="@style/WidgetNoteTitle" />
+                            <TextView android:id="@+id/widget_slot_7_date" style="@style/WidgetNoteDate" />
+                        </LinearLayout>
+                        <LinearLayout style="@style/WidgetNotePreviewRow">
+                            <TextView android:id="@+id/widget_slot_7_content" style="@style/WidgetNotePreview" />
+                            <ImageView android:id="@+id/widget_slot_7_badges" style="@style/WidgetNoteDelivery" />
+                            <ImageView android:id="@+id/widget_slot_7_repeat" style="@style/WidgetNoteRepeat" />
+                            <TextView android:id="@+id/widget_slot_7_meta_badges" style="@style/WidgetNoteBadges" />
+                        </LinearLayout>
+                    </LinearLayout>
+                </LinearLayout>
+
+                <LinearLayout android:id="@+id/widget_grid_row_4" style="@style/WidgetNoteGridRow">
+                    <LinearLayout android:id="@+id/widget_slot_8" style="@style/WidgetNoteCard.Grid.Start">
+                        <LinearLayout style="@style/WidgetNoteTitleRow">
+                            <ImageView android:id="@+id/widget_slot_8_pin" style="@style/WidgetNotePin" />
+                            <TextView android:id="@+id/widget_slot_8_title" style="@style/WidgetNoteTitle" />
+                            <TextView android:id="@+id/widget_slot_8_date" style="@style/WidgetNoteDate" />
+                        </LinearLayout>
+                        <LinearLayout style="@style/WidgetNotePreviewRow">
+                            <TextView android:id="@+id/widget_slot_8_content" style="@style/WidgetNotePreview" />
+                            <ImageView android:id="@+id/widget_slot_8_badges" style="@style/WidgetNoteDelivery" />
+                            <ImageView android:id="@+id/widget_slot_8_repeat" style="@style/WidgetNoteRepeat" />
+                            <TextView android:id="@+id/widget_slot_8_meta_badges" style="@style/WidgetNoteBadges" />
+                        </LinearLayout>
+                    </LinearLayout>
+                    <LinearLayout android:id="@+id/widget_slot_9" style="@style/WidgetNoteCard.Grid">
+                        <LinearLayout style="@style/WidgetNoteTitleRow">
+                            <ImageView android:id="@+id/widget_slot_9_pin" style="@style/WidgetNotePin" />
+                            <TextView android:id="@+id/widget_slot_9_title" style="@style/WidgetNoteTitle" />
+                            <TextView android:id="@+id/widget_slot_9_date" style="@style/WidgetNoteDate" />
+                        </LinearLayout>
+                        <LinearLayout style="@style/WidgetNotePreviewRow">
+                            <TextView android:id="@+id/widget_slot_9_content" style="@style/WidgetNotePreview" />
+                            <ImageView android:id="@+id/widget_slot_9_badges" style="@style/WidgetNoteDelivery" />
+                            <ImageView android:id="@+id/widget_slot_9_repeat" style="@style/WidgetNoteRepeat" />
+                            <TextView android:id="@+id/widget_slot_9_meta_badges" style="@style/WidgetNoteBadges" />
+                        </LinearLayout>
+                    </LinearLayout>
+                </LinearLayout>
+
+                <LinearLayout android:id="@+id/widget_grid_row_5" style="@style/WidgetNoteGridRow">
+                    <LinearLayout android:id="@+id/widget_slot_10" style="@style/WidgetNoteCard.Grid.Start">
+                        <LinearLayout style="@style/WidgetNoteTitleRow">
+                            <ImageView android:id="@+id/widget_slot_10_pin" style="@style/WidgetNotePin" />
+                            <TextView android:id="@+id/widget_slot_10_title" style="@style/WidgetNoteTitle" />
+                            <TextView android:id="@+id/widget_slot_10_date" style="@style/WidgetNoteDate" />
+                        </LinearLayout>
+                        <LinearLayout style="@style/WidgetNotePreviewRow">
+                            <TextView android:id="@+id/widget_slot_10_content" style="@style/WidgetNotePreview" />
+                            <ImageView android:id="@+id/widget_slot_10_badges" style="@style/WidgetNoteDelivery" />
+                            <ImageView android:id="@+id/widget_slot_10_repeat" style="@style/WidgetNoteRepeat" />
+                            <TextView android:id="@+id/widget_slot_10_meta_badges" style="@style/WidgetNoteBadges" />
+                        </LinearLayout>
+                    </LinearLayout>
+                    <LinearLayout android:id="@+id/widget_slot_11" style="@style/WidgetNoteCard.Grid">
+                        <LinearLayout style="@style/WidgetNoteTitleRow">
+                            <ImageView android:id="@+id/widget_slot_11_pin" style="@style/WidgetNotePin" />
+                            <TextView android:id="@+id/widget_slot_11_title" style="@style/WidgetNoteTitle" />
+                            <TextView android:id="@+id/widget_slot_11_date" style="@style/WidgetNoteDate" />
+                        </LinearLayout>
+                        <LinearLayout style="@style/WidgetNotePreviewRow">
+                            <TextView android:id="@+id/widget_slot_11_content" style="@style/WidgetNotePreview" />
+                            <ImageView android:id="@+id/widget_slot_11_badges" style="@style/WidgetNoteDelivery" />
+                            <ImageView android:id="@+id/widget_slot_11_repeat" style="@style/WidgetNoteRepeat" />
+                            <TextView android:id="@+id/widget_slot_11_meta_badges" style="@style/WidgetNoteBadges" />
+                        </LinearLayout>
+                    </LinearLayout>
+                </LinearLayout>
+
+                <LinearLayout android:id="@+id/widget_grid_row_6" style="@style/WidgetNoteGridRow">
+                    <LinearLayout android:id="@+id/widget_slot_12" style="@style/WidgetNoteCard.Grid.Start">
+                        <LinearLayout style="@style/WidgetNoteTitleRow">
+                            <ImageView android:id="@+id/widget_slot_12_pin" style="@style/WidgetNotePin" />
+                            <TextView android:id="@+id/widget_slot_12_title" style="@style/WidgetNoteTitle" />
+                            <TextView android:id="@+id/widget_slot_12_date" style="@style/WidgetNoteDate" />
+                        </LinearLayout>
+                        <LinearLayout style="@style/WidgetNotePreviewRow">
+                            <TextView android:id="@+id/widget_slot_12_content" style="@style/WidgetNotePreview" />
+                            <ImageView android:id="@+id/widget_slot_12_badges" style="@style/WidgetNoteDelivery" />
+                            <ImageView android:id="@+id/widget_slot_12_repeat" style="@style/WidgetNoteRepeat" />
+                            <TextView android:id="@+id/widget_slot_12_meta_badges" style="@style/WidgetNoteBadges" />
+                        </LinearLayout>
+                    </LinearLayout>
+                    <LinearLayout android:id="@+id/widget_slot_13" style="@style/WidgetNoteCard.Grid">
+                        <LinearLayout style="@style/WidgetNoteTitleRow">
+                            <ImageView android:id="@+id/widget_slot_13_pin" style="@style/WidgetNotePin" />
+                            <TextView android:id="@+id/widget_slot_13_title" style="@style/WidgetNoteTitle" />
+                            <TextView android:id="@+id/widget_slot_13_date" style="@style/WidgetNoteDate" />
+                        </LinearLayout>
+                        <LinearLayout style="@style/WidgetNotePreviewRow">
+                            <TextView android:id="@+id/widget_slot_13_content" style="@style/WidgetNotePreview" />
+                            <ImageView android:id="@+id/widget_slot_13_badges" style="@style/WidgetNoteDelivery" />
+                            <ImageView android:id="@+id/widget_slot_13_repeat" style="@style/WidgetNoteRepeat" />
+                            <TextView android:id="@+id/widget_slot_13_meta_badges" style="@style/WidgetNoteBadges" />
+                        </LinearLayout>
+                    </LinearLayout>
+                </LinearLayout>
+
+                <LinearLayout android:id="@+id/widget_grid_row_7" style="@style/WidgetNoteGridRow">
+                    <LinearLayout android:id="@+id/widget_slot_14" style="@style/WidgetNoteCard.Grid.Start">
+                        <LinearLayout style="@style/WidgetNoteTitleRow">
+                            <ImageView android:id="@+id/widget_slot_14_pin" style="@style/WidgetNotePin" />
+                            <TextView android:id="@+id/widget_slot_14_title" style="@style/WidgetNoteTitle" />
+                            <TextView android:id="@+id/widget_slot_14_date" style="@style/WidgetNoteDate" />
+                        </LinearLayout>
+                        <LinearLayout style="@style/WidgetNotePreviewRow">
+                            <TextView android:id="@+id/widget_slot_14_content" style="@style/WidgetNotePreview" />
+                            <ImageView android:id="@+id/widget_slot_14_badges" style="@style/WidgetNoteDelivery" />
+                            <ImageView android:id="@+id/widget_slot_14_repeat" style="@style/WidgetNoteRepeat" />
+                            <TextView android:id="@+id/widget_slot_14_meta_badges" style="@style/WidgetNoteBadges" />
+                        </LinearLayout>
+                    </LinearLayout>
+                    <LinearLayout android:id="@+id/widget_slot_15" style="@style/WidgetNoteCard.Grid">
+                        <LinearLayout style="@style/WidgetNoteTitleRow">
+                            <ImageView android:id="@+id/widget_slot_15_pin" style="@style/WidgetNotePin" />
+                            <TextView android:id="@+id/widget_slot_15_title" style="@style/WidgetNoteTitle" />
+                            <TextView android:id="@+id/widget_slot_15_date" style="@style/WidgetNoteDate" />
+                        </LinearLayout>
+                        <LinearLayout style="@style/WidgetNotePreviewRow">
+                            <TextView android:id="@+id/widget_slot_15_content" style="@style/WidgetNotePreview" />
+                            <ImageView android:id="@+id/widget_slot_15_badges" style="@style/WidgetNoteDelivery" />
+                            <ImageView android:id="@+id/widget_slot_15_repeat" style="@style/WidgetNoteRepeat" />
+                            <TextView android:id="@+id/widget_slot_15_meta_badges" style="@style/WidgetNoteBadges" />
+                        </LinearLayout>
+                    </LinearLayout>
+                </LinearLayout>
+
+                <LinearLayout android:id="@+id/widget_grid_row_8" style="@style/WidgetNoteGridRow">
+                    <LinearLayout android:id="@+id/widget_slot_16" style="@style/WidgetNoteCard.Grid.Start">
+                        <LinearLayout style="@style/WidgetNoteTitleRow">
+                            <ImageView android:id="@+id/widget_slot_16_pin" style="@style/WidgetNotePin" />
+                            <TextView android:id="@+id/widget_slot_16_title" style="@style/WidgetNoteTitle" />
+                            <TextView android:id="@+id/widget_slot_16_date" style="@style/WidgetNoteDate" />
+                        </LinearLayout>
+                        <LinearLayout style="@style/WidgetNotePreviewRow">
+                            <TextView android:id="@+id/widget_slot_16_content" style="@style/WidgetNotePreview" />
+                            <ImageView android:id="@+id/widget_slot_16_badges" style="@style/WidgetNoteDelivery" />
+                            <ImageView android:id="@+id/widget_slot_16_repeat" style="@style/WidgetNoteRepeat" />
+                            <TextView android:id="@+id/widget_slot_16_meta_badges" style="@style/WidgetNoteBadges" />
+                        </LinearLayout>
+                    </LinearLayout>
+                    <LinearLayout android:id="@+id/widget_slot_17" style="@style/WidgetNoteCard.Grid">
+                        <LinearLayout style="@style/WidgetNoteTitleRow">
+                            <ImageView android:id="@+id/widget_slot_17_pin" style="@style/WidgetNotePin" />
+                            <TextView android:id="@+id/widget_slot_17_title" style="@style/WidgetNoteTitle" />
+                            <TextView android:id="@+id/widget_slot_17_date" style="@style/WidgetNoteDate" />
+                        </LinearLayout>
+                        <LinearLayout style="@style/WidgetNotePreviewRow">
+                            <TextView android:id="@+id/widget_slot_17_content" style="@style/WidgetNotePreview" />
+                            <ImageView android:id="@+id/widget_slot_17_badges" style="@style/WidgetNoteDelivery" />
+                            <ImageView android:id="@+id/widget_slot_17_repeat" style="@style/WidgetNoteRepeat" />
+                            <TextView android:id="@+id/widget_slot_17_meta_badges" style="@style/WidgetNoteBadges" />
+                        </LinearLayout>
+                    </LinearLayout>
+                </LinearLayout>
+
+                <LinearLayout android:id="@+id/widget_grid_row_9" style="@style/WidgetNoteGridRow">
+                    <LinearLayout android:id="@+id/widget_slot_18" style="@style/WidgetNoteCard.Grid.Start">
+                        <LinearLayout style="@style/WidgetNoteTitleRow">
+                            <ImageView android:id="@+id/widget_slot_18_pin" style="@style/WidgetNotePin" />
+                            <TextView android:id="@+id/widget_slot_18_title" style="@style/WidgetNoteTitle" />
+                            <TextView android:id="@+id/widget_slot_18_date" style="@style/WidgetNoteDate" />
+                        </LinearLayout>
+                        <LinearLayout style="@style/WidgetNotePreviewRow">
+                            <TextView android:id="@+id/widget_slot_18_content" style="@style/WidgetNotePreview" />
+                            <ImageView android:id="@+id/widget_slot_18_badges" style="@style/WidgetNoteDelivery" />
+                            <ImageView android:id="@+id/widget_slot_18_repeat" style="@style/WidgetNoteRepeat" />
+                            <TextView android:id="@+id/widget_slot_18_meta_badges" style="@style/WidgetNoteBadges" />
+                        </LinearLayout>
+                    </LinearLayout>
+                    <LinearLayout android:id="@+id/widget_slot_19" style="@style/WidgetNoteCard.Grid">
+                        <LinearLayout style="@style/WidgetNoteTitleRow">
+                            <ImageView android:id="@+id/widget_slot_19_pin" style="@style/WidgetNotePin" />
+                            <TextView android:id="@+id/widget_slot_19_title" style="@style/WidgetNoteTitle" />
+                            <TextView android:id="@+id/widget_slot_19_date" style="@style/WidgetNoteDate" />
+                        </LinearLayout>
+                        <LinearLayout style="@style/WidgetNotePreviewRow">
+                            <TextView android:id="@+id/widget_slot_19_content" style="@style/WidgetNotePreview" />
+                            <ImageView android:id="@+id/widget_slot_19_badges" style="@style/WidgetNoteDelivery" />
+                            <ImageView android:id="@+id/widget_slot_19_repeat" style="@style/WidgetNoteRepeat" />
+                            <TextView android:id="@+id/widget_slot_19_meta_badges" style="@style/WidgetNoteBadges" />
+                        </LinearLayout>
+                    </LinearLayout>
+                </LinearLayout>
+
+                <LinearLayout android:id="@+id/widget_grid_row_10" style="@style/WidgetNoteGridRow">
+                    <LinearLayout android:id="@+id/widget_slot_20" style="@style/WidgetNoteCard.Grid.Start">
+                        <LinearLayout style="@style/WidgetNoteTitleRow">
+                            <ImageView android:id="@+id/widget_slot_20_pin" style="@style/WidgetNotePin" />
+                            <TextView android:id="@+id/widget_slot_20_title" style="@style/WidgetNoteTitle" />
+                            <TextView android:id="@+id/widget_slot_20_date" style="@style/WidgetNoteDate" />
+                        </LinearLayout>
+                        <LinearLayout style="@style/WidgetNotePreviewRow">
+                            <TextView android:id="@+id/widget_slot_20_content" style="@style/WidgetNotePreview" />
+                            <ImageView android:id="@+id/widget_slot_20_badges" style="@style/WidgetNoteDelivery" />
+                            <ImageView android:id="@+id/widget_slot_20_repeat" style="@style/WidgetNoteRepeat" />
+                            <TextView android:id="@+id/widget_slot_20_meta_badges" style="@style/WidgetNoteBadges" />
+                        </LinearLayout>
+                    </LinearLayout>
+                    <LinearLayout android:id="@+id/widget_slot_21" style="@style/WidgetNoteCard.Grid">
+                        <LinearLayout style="@style/WidgetNoteTitleRow">
+                            <ImageView android:id="@+id/widget_slot_21_pin" style="@style/WidgetNotePin" />
+                            <TextView android:id="@+id/widget_slot_21_title" style="@style/WidgetNoteTitle" />
+                            <TextView android:id="@+id/widget_slot_21_date" style="@style/WidgetNoteDate" />
+                        </LinearLayout>
+                        <LinearLayout style="@style/WidgetNotePreviewRow">
+                            <TextView android:id="@+id/widget_slot_21_content" style="@style/WidgetNotePreview" />
+                            <ImageView android:id="@+id/widget_slot_21_badges" style="@style/WidgetNoteDelivery" />
+                            <ImageView android:id="@+id/widget_slot_21_repeat" style="@style/WidgetNoteRepeat" />
+                            <TextView android:id="@+id/widget_slot_21_meta_badges" style="@style/WidgetNoteBadges" />
+                        </LinearLayout>
+                    </LinearLayout>
+                </LinearLayout>
+
+                <LinearLayout android:id="@+id/widget_grid_row_11" style="@style/WidgetNoteGridRow">
+                    <LinearLayout android:id="@+id/widget_slot_22" style="@style/WidgetNoteCard.Grid.Start">
+                        <LinearLayout style="@style/WidgetNoteTitleRow">
+                            <ImageView android:id="@+id/widget_slot_22_pin" style="@style/WidgetNotePin" />
+                            <TextView android:id="@+id/widget_slot_22_title" style="@style/WidgetNoteTitle" />
+                            <TextView android:id="@+id/widget_slot_22_date" style="@style/WidgetNoteDate" />
+                        </LinearLayout>
+                        <LinearLayout style="@style/WidgetNotePreviewRow">
+                            <TextView android:id="@+id/widget_slot_22_content" style="@style/WidgetNotePreview" />
+                            <ImageView android:id="@+id/widget_slot_22_badges" style="@style/WidgetNoteDelivery" />
+                            <ImageView android:id="@+id/widget_slot_22_repeat" style="@style/WidgetNoteRepeat" />
+                            <TextView android:id="@+id/widget_slot_22_meta_badges" style="@style/WidgetNoteBadges" />
+                        </LinearLayout>
+                    </LinearLayout>
+                    <LinearLayout android:id="@+id/widget_slot_23" style="@style/WidgetNoteCard.Grid">
+                        <LinearLayout style="@style/WidgetNoteTitleRow">
+                            <ImageView android:id="@+id/widget_slot_23_pin" style="@style/WidgetNotePin" />
+                            <TextView android:id="@+id/widget_slot_23_title" style="@style/WidgetNoteTitle" />
+                            <TextView android:id="@+id/widget_slot_23_date" style="@style/WidgetNoteDate" />
+                        </LinearLayout>
+                        <LinearLayout style="@style/WidgetNotePreviewRow">
+                            <TextView android:id="@+id/widget_slot_23_content" style="@style/WidgetNotePreview" />
+                            <ImageView android:id="@+id/widget_slot_23_badges" style="@style/WidgetNoteDelivery" />
+                            <ImageView android:id="@+id/widget_slot_23_repeat" style="@style/WidgetNoteRepeat" />
+                            <TextView android:id="@+id/widget_slot_23_meta_badges" style="@style/WidgetNoteBadges" />
+                        </LinearLayout>
+                    </LinearLayout>
+                </LinearLayout>
+
+                <LinearLayout android:id="@+id/widget_grid_row_12" style="@style/WidgetNoteGridRow">
+                    <LinearLayout android:id="@+id/widget_slot_24" style="@style/WidgetNoteCard.Grid.Start">
+                        <LinearLayout style="@style/WidgetNoteTitleRow">
+                            <ImageView android:id="@+id/widget_slot_24_pin" style="@style/WidgetNotePin" />
+                            <TextView android:id="@+id/widget_slot_24_title" style="@style/WidgetNoteTitle" />
+                            <TextView android:id="@+id/widget_slot_24_date" style="@style/WidgetNoteDate" />
+                        </LinearLayout>
+                        <LinearLayout style="@style/WidgetNotePreviewRow">
+                            <TextView android:id="@+id/widget_slot_24_content" style="@style/WidgetNotePreview" />
+                            <ImageView android:id="@+id/widget_slot_24_badges" style="@style/WidgetNoteDelivery" />
+                            <ImageView android:id="@+id/widget_slot_24_repeat" style="@style/WidgetNoteRepeat" />
+                            <TextView android:id="@+id/widget_slot_24_meta_badges" style="@style/WidgetNoteBadges" />
+                        </LinearLayout>
+                    </LinearLayout>
+                    <!-- RemoteViews inflates hidden rows too and rejects Space. -->
+                    <FrameLayout
+                        android:layout_width="0dp"
+                        android:layout_height="1dp"
+                        android:layout_weight="1"
+                        android:visibility="invisible" />
+                </LinearLayout>
+            </LinearLayout>
+
+            <!-- Compact Pagination Bar (only shown when items exceed 1 page) -->
+            <LinearLayout
+                android:id="@+id/widget_pagination_bar"
+                android:layout_width="match_parent"
+                android:layout_height="28dp"
+                android:orientation="horizontal"
+                android:gravity="center"
+                android:layout_marginTop="2dp"
+                android:visibility="gone">
+
+                <TextView
+                    android:id="@+id/widget_page_prev"
+                    android:layout_width="42dp"
+                    android:layout_height="24dp"
+                    android:gravity="center"
+                    android:background="@drawable/neu_flat"
+                    android:text="◀"
+                    android:textColor="#F5A623"
+                    android:textSize="11.5sp"
+                    android:textStyle="bold"
+                    android:clickable="true"
+                    android:focusable="true" />
+
+                <TextView
+                    android:id="@+id/widget_page_indicator"
+                    android:layout_width="wrap_content"
+                    android:layout_height="24dp"
+                    android:gravity="center"
+                    android:paddingStart="12dp"
+                    android:paddingEnd="12dp"
+                    android:text="1 / 1"
+                    android:textColor="#5F6368"
+                    android:textSize="11sp"
+                    android:textStyle="bold"
+                    android:clickable="true"
+                    android:focusable="true" />
+
+                <TextView
+                    android:id="@+id/widget_page_next"
+                    android:layout_width="42dp"
+                    android:layout_height="24dp"
+                    android:gravity="center"
+                    android:background="@drawable/neu_flat"
+                    android:text="▶"
+                    android:textColor="#F5A623"
+                    android:textSize="11.5sp"
+                    android:textStyle="bold"
+                    android:clickable="true"
+                    android:focusable="true" />
+            </LinearLayout>
+        </LinearLayout>
+
+        <!-- Clickable Empty / Initial State -->
+        <LinearLayout
+            android:id="@+id/widget_empty_view"
+            android:layout_width="match_parent"
+            android:layout_height="match_parent"
+            android:gravity="center"
+            android:orientation="vertical"
+            android:padding="12dp"
+            android:clickable="true"
+            android:focusable="true"
+            android:visibility="visible">
+
+            <TextView
+                android:id="@+id/widget_text_empty"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:textAlignment="center"
+                android:textColor="#1A2530"
+                android:textSize="14sp"
+                android:textStyle="bold"
+                android:text="Not Asistanı" />
+
+            <TextView
+                android:id="@+id/widget_text_empty_sub"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="4dp"
+                android:textAlignment="center"
+                android:textColor="#607D8B"
+                android:textSize="11.5sp"
+                android:text="Notlarınızı görmek için dokunun" />
+        </LinearLayout>
     </FrameLayout>
-    <include layout="@layout/widget_actions" />
 </LinearLayout>

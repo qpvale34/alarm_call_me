@@ -18,7 +18,7 @@ import org.junit.Test
 /** Exercise the Android service and the actual receiver, not just RemoteViews.apply(). */
 class HomeNoteWidgetHostTest {
     @Test
-    fun firstBindAndLateLauncherResetShowCurrentSnapshot() {
+    fun directBindAndLauncherUpdatesShowCurrentSnapshot() {
         val instrumentation = InstrumentationRegistry.getInstrumentation()
         val context = instrumentation.targetContext
         val manager = AppWidgetManager.getInstance(context)
@@ -71,15 +71,8 @@ class HomeNoteWidgetHostTest {
                 } while (SystemClock.elapsedRealtime() < deadline)
                 error("Host expected $expected, got $actual, layout=${view.childCount}")
             }
-            val setup = checkNotNull(manager.getAppWidgetInfo(id)).configure
-            assertTrue("Missing first-placement activity",
-                setup == ComponentName(context, HomeWidgetSetupActivity::class.java))
-            val placement = Intent(AppWidgetManager.ACTION_APPWIDGET_CONFIGURE).apply {
-                component = setup
-                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-                putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, id)
-            }
-            context.startActivity(placement)
+            // The original notes widget binds directly, without a setup activity.
+            assertTrue(checkNotNull(manager.getAppWidgetInfo(id)).configure == null)
             awaitTitle("First")
             save("Updated")
             context.sendBroadcast(Intent("miui.appwidget.action.APPWIDGET_UPDATE").apply {
@@ -90,13 +83,19 @@ class HomeNoteWidgetHostTest {
             // Reproduce a host reverting to initialLayout after the first delivery.
             manager.updateAppWidget(id, RemoteViews(context.packageName, R.layout.widget_initial))
             save("Latest")
+            context.sendBroadcast(Intent(AppWidgetManager.ACTION_APPWIDGET_UPDATE).apply {
+                component = provider
+                putExtra(AppWidgetManager.EXTRA_APPWIDGET_IDS, intArrayOf(id))
+            })
             awaitTitle("Latest")
-            // The foreground placement hook also works without another update broadcast.
-            instrumentation.waitForIdleSync()
+            // Resizing must also re-read the latest notes.
             manager.updateAppWidget(id, RemoteViews(context.packageName, R.layout.widget_initial))
-            save("Placed")
-            context.startActivity(placement)
-            awaitTitle("Placed")
+            save("Resized")
+            val resized = Bundle(options).apply {
+                putInt(AppWidgetManager.OPTION_APPWIDGET_MIN_HEIGHT, 475)
+            }
+            manager.updateAppWidgetOptions(id, resized)
+            awaitTitle("Resized")
         } finally {
             host.stopListening()
             host.deleteHost()

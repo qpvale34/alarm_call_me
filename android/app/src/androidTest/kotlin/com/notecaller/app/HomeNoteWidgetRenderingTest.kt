@@ -20,29 +20,6 @@ import org.junit.Test
 
 class HomeNoteWidgetRenderingTest {
     @Test
-    fun refreshReadsRestoredTabAndPageAfterEarlierNavigation() {
-        val base = InstrumentationRegistry.getInstrumentation().targetContext
-        val prefs = base.getSharedPreferences("widget_navigation_test", Context.MODE_PRIVATE)
-        val context = object : ContextWrapper(base) {
-            override fun getSharedPreferences(name: String, mode: Int): SharedPreferences = prefs
-        }
-        try {
-            WidgetItemRenderer.setCurrentTab(context, "past")
-            WidgetItemRenderer.setCurrentPage(context, "active", 2)
-            assertEquals("past", WidgetItemRenderer.getCurrentTab(prefs))
-            assertEquals(2, WidgetItemRenderer.getCurrentPage(prefs, "active"))
-            assertTrue(prefs.edit()
-                .putString(WidgetItemRenderer.KEY_WIDGET_TAB, "active")
-                .putInt(WidgetItemRenderer.KEY_PAGE_ACTIVE, 1)
-                .commit())
-            assertEquals("active", WidgetItemRenderer.getCurrentTab(prefs))
-            assertEquals(1, WidgetItemRenderer.getCurrentPage(prefs, "active"))
-        } finally {
-            prefs.edit().clear().commit()
-        }
-    }
-
-    @Test
     fun declaredInitialLayoutInflatesAndGridCanRenderAtUnknownWidth() {
         val instrumentation = InstrumentationRegistry.getInstrumentation()
         val context = instrumentation.targetContext
@@ -53,7 +30,7 @@ class HomeNoteWidgetRenderingTest {
         try {
             val widgetId = 42
             val options = Bundle().apply {
-                putInt(AppWidgetManager.OPTION_APPWIDGET_MIN_HEIGHT, 245)
+                putInt(AppWidgetManager.OPTION_APPWIDGET_MIN_HEIGHT, 300)
             }
             assertFalse(HomeNoteWidgetProvider.usesGrid(options, prefs, widgetId))
             prefs.edit().putBoolean("widget_grid_$widgetId", true).commit()
@@ -90,30 +67,19 @@ class HomeNoteWidgetRenderingTest {
                 val root = views.apply(context, null)
                 val density = context.resources.displayMetrics.density
                 val width = View.MeasureSpec.makeMeasureSpec((180 * density).roundToInt(), View.MeasureSpec.EXACTLY)
-                val height = View.MeasureSpec.makeMeasureSpec((245 * density).roundToInt(), View.MeasureSpec.EXACTLY)
+                val height = View.MeasureSpec.makeMeasureSpec((300 * density).roundToInt(), View.MeasureSpec.EXACTLY)
                 root.measure(width, height)
                 root.layout(0, 0, root.measuredWidth, root.measuredHeight)
                 assertNotNull(root.background)
                 val items = root.findViewById<View>(R.id.widget_items_container)
-                assertNull("Off-page rows should not inflate", root.findViewById<View>(R.id.widget_slot_8))
                 val row = root.findViewById<View>(R.id.widget_grid_row_0)
                 assertTrue("First card row must fit above pagination", row.bottom <= items.height)
-                val content = root.findViewById<View>(R.id.widget_slot_0_content)
-                val date = root.findViewById<View>(R.id.widget_slot_0_date)
-                val badge = root.findViewById<View>(R.id.widget_slot_0_badges)
-                assertSame(date.parent, badge.parent)
-                assertTrue((date.parent as View).top >= content.bottom)
-                assertTrue(root.findViewById<View>(R.id.widget_actions).top >
-                    root.findViewById<View>(R.id.tab_container).bottom)
                 assertEquals("Note 1", root.findViewById<TextView>(R.id.widget_slot_0_title).text.toString())
                 assertEquals("Note 2", root.findViewById<TextView>(R.id.widget_slot_1_title).text.toString())
                 assertEquals(View.GONE, root.findViewById<View>(R.id.widget_grid_row_1).visibility)
                 assertEquals("1 / 2", root.findViewById<TextView>(R.id.widget_page_indicator).text.toString())
                 for (id in intArrayOf(R.id.widget_layout_toggle, R.id.widget_page_next,
-                    R.id.widget_tab_past, R.id.widget_tab_past_icon, R.id.widget_tab_active_text,
-                    R.id.widget_action_note, R.id.widget_action_note_icon, R.id.widget_action_voice_icon,
-                    R.id.widget_action_image_icon, R.id.widget_action_link_icon,
-                    R.id.widget_slot_1, R.id.widget_slot_1_title, R.id.widget_slot_1_content)) {
+                    R.id.widget_tab_past, R.id.widget_action_note, R.id.widget_slot_1)) {
                     assertTrue("Missing grid click listener: $id", root.findViewById<View>(id).hasOnClickListeners())
                 }
             }
@@ -134,8 +100,8 @@ class HomeNoteWidgetRenderingTest {
             putInt(AppWidgetManager.OPTION_APPWIDGET_MIN_HEIGHT, 660)
         }
         assertTrue(HomeNoteWidgetProvider.usesGrid(options, prefs, widgetId))
-        assertEquals(8, HomeNoteWidgetProvider.resolvePageSize(options, grid = false))
-        assertEquals(16, HomeNoteWidgetProvider.resolvePageSize(options, grid = true))
+        assertEquals(6, HomeNoteWidgetProvider.resolvePageSize(options, grid = false))
+        assertEquals(12, HomeNoteWidgetProvider.resolvePageSize(options, grid = true))
         val snapshot = WidgetItemRenderer.loadSnapshot(context).copy(
             appLocale = "en",
             currentTab = "active",
@@ -156,9 +122,6 @@ class HomeNoteWidgetRenderingTest {
             val list = provider.buildWidgetRemoteViews(
                 context, widgetId, intArrayOf(widgetId), snapshot, prefs, formatter, pageSize = 6,
             )
-            val compactGrid = provider.buildWidgetRemoteViews(
-                context, widgetId, intArrayOf(widgetId), snapshot, prefs, formatter, pageSize = 8, grid = true,
-            )
             prefs.edit().putInt(WidgetItemRenderer.KEY_PAGE_ACTIVE, 1).commit()
             val secondPage = provider.buildWidgetRemoteViews(
                 context, widgetId, intArrayOf(widgetId), snapshot, prefs, formatter, pageSize = 6,
@@ -173,12 +136,7 @@ class HomeNoteWidgetRenderingTest {
                 pageSize = HomeNoteWidgetProvider.resolvePageSize(options, grid = true), grid = true,
             )
             instrumentation.runOnMainSync {
-                val compactRoot = compactGrid.apply(context, null)
-                assertEquals("Note 8", compactRoot.findViewById<TextView>(R.id.widget_slot_7_title).text.toString())
-                assertTrue(compactRoot.findViewById<View>(R.id.widget_slot_7).hasOnClickListeners())
-                assertNull(compactRoot.findViewById<View>(R.id.widget_slot_8))
                 val listRoot = list.apply(context, null)
-                assertNull(listRoot.findViewById<View>(R.id.widget_slot_6))
                 assertEquals("Note 6", listRoot.findViewById<TextView>(R.id.widget_slot_5_title).text.toString())
                 assertTrue(listRoot.findViewById<View>(R.id.widget_slot_5).hasOnClickListeners())
                 val repeat = listRoot.findViewById<ImageView>(R.id.widget_slot_5_repeat)
@@ -267,10 +225,10 @@ class HomeNoteWidgetRenderingTest {
         val options = Bundle().apply {
             putInt(AppWidgetManager.OPTION_APPWIDGET_MIN_HEIGHT, 300)
         }
-        assertEquals(6, HomeNoteWidgetProvider.resolvePageSize(options, grid = true, itemCount = 6))
-        assertEquals(4, HomeNoteWidgetProvider.resolvePageSize(options, grid = true, itemCount = 7))
-        assertEquals(3, HomeNoteWidgetProvider.resolvePageSize(options, grid = false, itemCount = 3))
-        assertEquals(2, HomeNoteWidgetProvider.resolvePageSize(options, grid = false, itemCount = 4))
+        assertEquals(4, HomeNoteWidgetProvider.resolvePageSize(options, grid = true, itemCount = 4))
+        assertEquals(2, HomeNoteWidgetProvider.resolvePageSize(options, grid = true, itemCount = 5))
+        assertEquals(2, HomeNoteWidgetProvider.resolvePageSize(options, grid = false, itemCount = 2))
+        assertEquals(1, HomeNoteWidgetProvider.resolvePageSize(options, grid = false, itemCount = 3))
     }
 
     @Test
@@ -405,11 +363,10 @@ class HomeNoteWidgetRenderingTest {
             putInt(AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH, 360)
             putInt(AppWidgetManager.OPTION_APPWIDGET_MIN_HEIGHT, 660)
         }
-        assertEquals(16, HomeNoteWidgetProvider.resolvePageSize(capacityOptions, grid = true))
+        assertEquals(12, HomeNoteWidgetProvider.resolvePageSize(capacityOptions, grid = true))
         instrumentation.runOnMainSync {
             val density = context.resources.displayMetrics.density
             for (layout in intArrayOf(R.layout.widget_layout, R.layout.widget_layout_grid,
-                R.layout.widget_layout_small, R.layout.widget_layout_grid_small,
                 R.layout.widget_initial, R.layout.locked_widget_layout)) {
                 val root = RemoteViews(context.packageName, layout).apply(context, null)
                 for (widthDp in intArrayOf(110, 180, 360)) {
@@ -430,7 +387,11 @@ class HomeNoteWidgetRenderingTest {
                     } finally {
                         bitmap.recycle()
                     }
-                    val expectedPadding = if (layout == R.layout.locked_widget_layout) 3 else 8
+                    val expectedPadding = when (layout) {
+                        R.layout.widget_initial -> 8
+                        R.layout.locked_widget_layout -> 3
+                        else -> 10
+                    }
                     assertEquals((expectedPadding * density).roundToInt(), root.paddingTop)
                     assertEquals(root.paddingTop, root.paddingBottom)
                 }

@@ -19,7 +19,6 @@ import android.view.View
 import android.widget.RemoteViews
 import java.util.Date
 import java.util.concurrent.Executors
-import java.util.concurrent.TimeUnit
 
 /**
  * Bulletproof static-slot RemoteViews AppWidgetProvider.
@@ -64,24 +63,16 @@ class HomeNoteWidgetProvider : AppWidgetProvider() {
         private const val ACTION_TOGGLE_LAYOUT = "com.notecaller.app.ACTION_TOGGLE_WIDGET_LAYOUT"
         private const val ACTION_MIUI_APPWIDGET_UPDATE =
             "miui.appwidget.action.APPWIDGET_UPDATE"
-        // AppWidgetProvider dispatches this hidden system action to both
-        // onEnabled and onUpdate on a first bind or after boot.
-        private const val ACTION_ENABLE_AND_UPDATE =
-            "android.appwidget.action.APPWIDGET_ENABLE_AND_UPDATE"
 
         private const val DEFAULT_TITLE_COLOR = 0xFF1A2530.toInt()
         private const val DEFAULT_CONTENT_COLOR = 0xFF4A5568.toInt()
         private const val DEFAULT_ACTIVE_ACCENT = 0xFFF5A623.toInt()
         private const val DEFAULT_PAST_ACCENT = 0xFF718096.toInt()
-        // 16dp outer padding + 40dp tabs + 44dp actions + 30dp optional pager.
-        private const val CHROME_HEIGHT_DP = 130
+        // Outer padding, quick actions, tabs, body spacing, and pagination.
+        private const val CHROME_HEIGHT_DP = 141
         private const val PAGINATION_HEIGHT_DP = 30
-        private const val CARD_ROW_HEIGHT_DP = 65
-        private const val ALTERNATE_LAYOUT = "widget_alternate_layout"
-        // The compact 5x4 grid fits four rows. Avoid inflating all 25 slots
-        // when switching tabs on the usual eight-card home screen.
-        private const val SMALL_GRID_SLOTS = 8
-        private const val SMALL_LIST_SLOTS = 6
+        private const val CARD_ROW_HEIGHT_DP = 82
+        private const val ACTION_LABEL_HEIGHT_DP = 16
 
         private val SLOT_IDS = arrayOf(
             SlotViewIds(
@@ -229,8 +220,7 @@ class HomeNoteWidgetProvider : AppWidgetProvider() {
 
         private val refreshLock = Any()
         private val mainHandler = Handler(Looper.getMainLooper())
-        private const val HOST_SETTLE_MS = 1200L
-        private val syncExecutor = Executors.newSingleThreadScheduledExecutor { runnable ->
+        private val syncExecutor = Executors.newSingleThreadExecutor { runnable ->
             Thread(runnable, "NoteCallerWidgetSync").apply { isDaemon = false }
         }
 
@@ -256,11 +246,7 @@ class HomeNoteWidgetProvider : AppWidgetProvider() {
             }
             if (candidateIds != null) {
                 for (id in candidateIds) {
-                    if (id <= 0 || id in merged) continue
-                    // Some launchers send all widget IDs in one refresh. Do not
-                    // replace the separate quick shortcut with a notes layout.
-                    val owner = runCatching { appWidgetManager.getAppWidgetInfo(id)?.provider }.getOrNull()
-                    if (owner == null || owner == ComponentName(context, HomeNoteWidgetProvider::class.java)) {
+                    if (id != AppWidgetManager.INVALID_APPWIDGET_ID) {
                         merged.add(id)
                     }
                 }
@@ -370,13 +356,15 @@ class HomeNoteWidgetProvider : AppWidgetProvider() {
                 ?: (options.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH) >= 300)
 
         private fun showsActionLabels(options: Bundle): Boolean =
-            options.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH) >= 300
+            options.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_HEIGHT) >=
+                CHROME_HEIGHT_DP + CARD_ROW_HEIGHT_DP + ACTION_LABEL_HEIGHT_DP
 
         internal fun resolvePageSize(options: Bundle, grid: Boolean, itemCount: Int? = null): Int {
             val height = options.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_HEIGHT)
+            val labelHeight = if (showsActionLabels(options)) ACTION_LABEL_HEIGHT_DP else 0
             fun capacity(chrome: Int): Int {
                 val rows = if (height <= 0) 1 else
-                    (height - chrome).coerceAtLeast(0) / CARD_ROW_HEIGHT_DP
+                    (height - chrome - labelHeight).coerceAtLeast(0) / CARD_ROW_HEIGHT_DP
                 return if (grid) (rows.coerceAtMost(GRID_ROW_IDS.size) * 2)
                     .coerceAtMost(SLOT_IDS.size)
                     else rows.coerceAtMost(SLOT_IDS.size)
@@ -387,7 +375,7 @@ class HomeNoteWidgetProvider : AppWidgetProvider() {
             return capacity(CHROME_HEIGHT_DP)
         }
 
-        internal fun buildActivityPendingIntent(
+        private fun buildActivityPendingIntent(
             context: Context,
             requestCode: Int,
             uriString: String,
@@ -484,11 +472,6 @@ class HomeNoteWidgetProvider : AppWidgetProvider() {
     }
 
     override fun onEnabled(context: Context) {
-        initializeTab(context)
-        refreshAll(context)
-    }
-
-    private fun initializeTab(context: Context) {
         try {
             val appContext = context.applicationContext ?: context
             val prefs = appContext.getSharedPreferences(
@@ -498,6 +481,7 @@ class HomeNoteWidgetProvider : AppWidgetProvider() {
             if (!prefs.contains(WidgetItemRenderer.KEY_WIDGET_TAB)) {
                 WidgetItemRenderer.setCurrentTab(appContext, "active")
             }
+            refreshAll(appContext)
         } catch (e: Throwable) {
             Log.e(TAG, "Error in onEnabled: ${e.message}")
         }
@@ -521,31 +505,6 @@ class HomeNoteWidgetProvider : AppWidgetProvider() {
         refreshAll(context, newWidgetIds)
     }
 
-    // A launcher can recreate the host view after the first update. Re-read
-    // IDs, dimensions, access and notes once after placement. Never replay
-    // an old RemoteViews or a user's tab/page command.
-    private fun publishOnBind(context: Context, ids: IntArray?, initialize: Boolean = false) {
-        fun publish() {
-            if (initialize) initializeTab(context)
-            refreshAll(context, ids)
-        }
-        val pending = goAsync()
-        if (pending == null) {
-            publish()
-            return
-        }
-        syncExecutor.execute {
-            try {
-                publish()
-            } finally {
-                // Don't hold the broadcast queue through the settle delay:
-                // Android can serialize the user's first tap behind it.
-                syncExecutor.schedule({ refreshAll(context) }, HOST_SETTLE_MS, TimeUnit.MILLISECONDS)
-                pending.finish()
-            }
-        }
-    }
-
     // NOTE: Intentionally do NOT call super.onReceive(context, intent) to avoid
     // R8 MemberRebindingAnalysis abstract BroadcastReceiver.onReceive issues in release APKs.
     override fun onReceive(context: Context, intent: Intent) {
@@ -561,19 +520,13 @@ class HomeNoteWidgetProvider : AppWidgetProvider() {
             } else {
                 arrayIds
             }
-            val command = intent.action in arrayOf(
+            if (!WidgetPremiumGate.isUnlocked(appContext) && intent.action in arrayOf(
                     ACTION_TAB_ACTIVE, ACTION_TAB_PAST, ACTION_TOGGLE_LAYOUT,
-                    ACTION_PAGE_PREV, ACTION_PAGE_NEXT, ACTION_REFRESH,
+                    ACTION_PAGE_PREV, ACTION_PAGE_NEXT,
                 )
-            if (command && !WidgetPremiumGate.isUnlocked(appContext)) {
+            ) {
                 refreshAll(appContext, extraIds)
                 return
-            }
-            if (command) {
-                // Some launchers keep the old tree on a same-layout reapply.
-                // Alternate only on user actions. Normal sync keeps that choice.
-                val prefs = appContext.getSharedPreferences(WidgetItemRenderer.PREFS_NAME, Context.MODE_PRIVATE)
-                prefs.edit().putBoolean(ALTERNATE_LAYOUT, prefs.all[ALTERNATE_LAYOUT] != true).apply()
             }
             when (intent.action) {
                 ACTION_TAB_ACTIVE, ACTION_TAB_PAST -> {
@@ -605,11 +558,10 @@ class HomeNoteWidgetProvider : AppWidgetProvider() {
                     }
                     refreshAll(appContext, extraIds)
                 }
-                ACTION_REFRESH -> refreshAll(appContext, extraIds)
-                ACTION_ENABLE_AND_UPDATE -> publishOnBind(appContext, extraIds, initialize = true)
+                ACTION_REFRESH,
                 AppWidgetManager.ACTION_APPWIDGET_UPDATE,
                 ACTION_MIUI_APPWIDGET_UPDATE -> {
-                    publishOnBind(appContext, extraIds)
+                    refreshAll(appContext, extraIds)
                 }
                 AppWidgetManager.ACTION_APPWIDGET_ENABLED -> {
                     onEnabled(appContext)
@@ -645,11 +597,13 @@ class HomeNoteWidgetProvider : AppWidgetProvider() {
                     onDisabled(appContext)
                 }
                 AppWidgetManager.ACTION_APPWIDGET_RESTORED -> {
-                    publishOnBind(appContext, extraIds)
+                    val oldIds = intent.getIntArrayExtra(AppWidgetManager.EXTRA_APPWIDGET_OLD_IDS)
+                    val newIds = intent.getIntArrayExtra(AppWidgetManager.EXTRA_APPWIDGET_IDS)
+                    onRestored(appContext, oldIds, newIds)
                 }
                 Intent.ACTION_BOOT_COMPLETED,
                 Intent.ACTION_USER_UNLOCKED,
-                Intent.ACTION_MY_PACKAGE_REPLACED -> publishOnBind(appContext, extraIds)
+                Intent.ACTION_MY_PACKAGE_REPLACED,
                 Intent.ACTION_LOCALE_CHANGED,
                 Intent.ACTION_TIME_CHANGED,
                 Intent.ACTION_TIMEZONE_CHANGED,
@@ -811,17 +765,11 @@ class HomeNoteWidgetProvider : AppWidgetProvider() {
             Triple(R.id.widget_action_image, 4, "notecaller://create_note/camera"),
             Triple(R.id.widget_action_link, 7, "notecaller://create_note/link"),
         )
-        val icons = intArrayOf(R.id.widget_action_note_icon, R.id.widget_action_voice_icon,
-            R.id.widget_action_image_icon, R.id.widget_action_link_icon)
-        val labels = intArrayOf(R.id.widget_action_note_label, R.id.widget_action_voice_label,
-            R.id.widget_action_image_label, R.id.widget_action_link_label)
-        shortcuts.forEachIndexed { index, (viewId, requestCode, uri) ->
-            val open = buildActivityPendingIntent(context, requestCode, uri)
-            views.setOnClickPendingIntent(viewId, open)
-            if (views.layoutId != R.layout.widget_initial) {
-                views.setOnClickPendingIntent(icons[index], open)
-                views.setOnClickPendingIntent(labels[index], open)
-            }
+        shortcuts.forEach { (viewId, requestCode, uri) ->
+            views.setOnClickPendingIntent(
+                viewId,
+                buildActivityPendingIntent(context, requestCode, uri),
+            )
         }
     }
 
@@ -897,22 +845,7 @@ class HomeNoteWidgetProvider : AppWidgetProvider() {
         val titleOnly = snapshot.privacyMode == PrivacyWidgetRedactor.TITLE_ONLY
         val hidden = snapshot.privacyMode == PrivacyWidgetRedactor.HIDDEN
 
-        val compactSlots = if (grid) SMALL_GRID_SLOTS else SMALL_LIST_SLOTS
-        val small = minOf(pageSize, items.size) <= compactSlots
-        val alternate = widgetData.all[ALTERNATE_LAYOUT] == true
-        val layout = when {
-            alternate && small && grid -> R.layout.widget_rebind_grid_small
-            alternate && small -> R.layout.widget_rebind_small
-            alternate && grid -> R.layout.widget_rebind_grid
-            alternate -> R.layout.widget_rebind
-            small && grid -> R.layout.widget_layout_grid_small
-            small -> R.layout.widget_layout_small
-            grid -> R.layout.widget_layout_grid
-            else -> R.layout.widget_layout
-        }
-        val slotCount = if (small) compactSlots else SLOT_IDS.size
-        val rowCount = (slotCount + 1) / 2
-        return RemoteViews(context.packageName, layout).apply {
+        return RemoteViews(context.packageName, if (grid) R.layout.widget_layout_grid else R.layout.widget_layout).apply {
             // 1. Localized quick action labels & tab labels with live counts
             val activeBase = when (appLocale) {
                 "en" -> "Active"
@@ -958,6 +891,12 @@ class HomeNoteWidgetProvider : AppWidgetProvider() {
 
             // 2. Populate static pre-declared slots (zero addView / ListView / RemoteViewsService)
             if (isEmpty) {
+                for (slot in SLOT_IDS) {
+                    setViewVisibility(slot.root, View.GONE)
+                }
+                if (grid) {
+                    GRID_ROW_IDS.forEach { setViewVisibility(it, View.GONE) }
+                }
                 setViewVisibility(R.id.widget_items_wrapper, View.GONE)
                 setViewVisibility(R.id.widget_empty_view, View.VISIBLE)
 
@@ -1011,12 +950,12 @@ class HomeNoteWidgetProvider : AppWidgetProvider() {
                 val endIndex = minOf(startIndex + safePageSize, items.size)
                 val visibleCount = endIndex - startIndex
                 if (grid) {
-                    for (index in 0 until rowCount) {
-                        setViewVisibility(GRID_ROW_IDS[index], if (index * 2 < visibleCount) View.VISIBLE else View.GONE)
+                    GRID_ROW_IDS.forEachIndexed { index, row ->
+                        setViewVisibility(row, if (index * 2 < visibleCount) View.VISIBLE else View.GONE)
                     }
                 }
 
-                for (slotIndex in 0 until slotCount) {
+                for (slotIndex in SLOT_IDS.indices) {
                     val slot = SLOT_IDS[slotIndex]
                     if (slotIndex < visibleCount) {
                         val item = items[startIndex + slotIndex]
@@ -1103,8 +1042,6 @@ class HomeNoteWidgetProvider : AppWidgetProvider() {
                             extraNoteId = item.id,
                         )
                         setOnClickPendingIntent(slot.root, cardPendingIntent)
-                        setOnClickPendingIntent(slot.title, cardPendingIntent)
-                        setOnClickPendingIntent(slot.content, cardPendingIntent)
                     } else {
                         val gridPlaceholder = grid && slotIndex == visibleCount && visibleCount % 2 != 0
                         setViewVisibility(slot.root, if (gridPlaceholder) View.INVISIBLE else View.GONE)
@@ -1163,17 +1100,17 @@ class HomeNoteWidgetProvider : AppWidgetProvider() {
 
             // Tab visual state
             if (currentTab == "active") {
-                setImageViewResource(R.id.widget_tab_active_background, R.drawable.widget_key_inset)
+                setImageViewResource(R.id.widget_tab_active_background, R.drawable.neu_pressed)
                 setImageViewResource(R.id.widget_tab_active_icon, R.drawable.ic_tab_active_orange)
                 setTextColor(R.id.widget_tab_active_text, 0xFFF5A623.toInt())
-                setImageViewResource(R.id.widget_tab_past_background, R.drawable.widget_action_key)
+                setImageViewResource(R.id.widget_tab_past_background, R.drawable.neu_flat)
                 setImageViewResource(R.id.widget_tab_past_icon, R.drawable.ic_tab_past_grey)
                 setTextColor(R.id.widget_tab_past_text, 0xFF9E9E9E.toInt())
             } else {
-                setImageViewResource(R.id.widget_tab_active_background, R.drawable.widget_action_key)
+                setImageViewResource(R.id.widget_tab_active_background, R.drawable.neu_flat)
                 setImageViewResource(R.id.widget_tab_active_icon, R.drawable.ic_tab_active_grey)
                 setTextColor(R.id.widget_tab_active_text, 0xFF9E9E9E.toInt())
-                setImageViewResource(R.id.widget_tab_past_background, R.drawable.widget_key_inset)
+                setImageViewResource(R.id.widget_tab_past_background, R.drawable.neu_pressed)
                 setImageViewResource(R.id.widget_tab_past_icon, R.drawable.ic_tab_past_orange)
                 setTextColor(R.id.widget_tab_past_text, 0xFFF5A623.toInt())
             }
@@ -1209,15 +1146,25 @@ class HomeNoteWidgetProvider : AppWidgetProvider() {
     }
 
     private fun bindTabs(context: Context, views: RemoteViews, widgetId: Int, resolvedIds: IntArray) {
-        val active = buildCommandPendingIntent(context, 2000 + widgetId, ACTION_TAB_ACTIVE, widgetId, resolvedIds)
-        val past = buildCommandPendingIntent(context, 3000 + widgetId, ACTION_TAB_PAST, widgetId, resolvedIds)
-        views.setOnClickPendingIntent(R.id.widget_tab_active, active)
-        views.setOnClickPendingIntent(R.id.widget_tab_past, past)
-        if (views.layoutId != R.layout.widget_initial) {
-            views.setOnClickPendingIntent(R.id.widget_tab_active_icon, active)
-            views.setOnClickPendingIntent(R.id.widget_tab_active_text, active)
-            views.setOnClickPendingIntent(R.id.widget_tab_past_icon, past)
-            views.setOnClickPendingIntent(R.id.widget_tab_past_text, past)
-        }
+        views.setOnClickPendingIntent(
+            R.id.widget_tab_active,
+            buildCommandPendingIntent(
+                context = context,
+                requestCode = 2000 + widgetId,
+                actionName = ACTION_TAB_ACTIVE,
+                widgetId = widgetId,
+                widgetIds = resolvedIds,
+            ),
+        )
+        views.setOnClickPendingIntent(
+            R.id.widget_tab_past,
+            buildCommandPendingIntent(
+                context = context,
+                requestCode = 3000 + widgetId,
+                actionName = ACTION_TAB_PAST,
+                widgetId = widgetId,
+                widgetIds = resolvedIds,
+            ),
+        )
     }
 }

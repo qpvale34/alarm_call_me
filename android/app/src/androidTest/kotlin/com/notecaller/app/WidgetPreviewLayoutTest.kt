@@ -4,13 +4,11 @@ import android.appwidget.AppWidgetManager
 import android.content.res.Configuration
 import android.graphics.Bitmap
 import android.graphics.Canvas
-import android.graphics.drawable.NinePatchDrawable
 import android.os.Build
 import android.os.ParcelFileDescriptor
 import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
-import android.widget.ImageView
 import android.widget.ProgressBar
 import android.widget.RemoteViews
 import android.widget.TextView
@@ -20,44 +18,10 @@ import kotlin.math.roundToInt
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
-import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class WidgetPreviewLayoutTest {
-    @Test
-    fun deliveryIconsAreFlatAndMatchThePinAcrossLayouts() {
-        val context = InstrumentationRegistry.getInstrumentation().targetContext
-        val layouts = listOf(
-            R.layout.widget_layout to R.id.widget_slot_0_badges,
-            R.layout.widget_layout_grid to R.id.widget_slot_0_badges,
-            R.layout.widget_layout_small to R.id.widget_slot_0_badges,
-            R.layout.widget_layout_grid_small to R.id.widget_slot_0_badges,
-            R.layout.widget_list_item to R.id.widget_icon_delivery,
-        )
-        for ((layout, badgeId) in layouts) {
-            val root = RemoteViews(context.packageName, layout).apply(context, null)
-            val badge = root.findViewById<ImageView>(badgeId)
-            assertNull(badge.background)
-            assertNull(badge.imageTintList)
-            if (layout != R.layout.widget_list_item) {
-                assertTrue(root.findViewById<View>(R.id.widget_slot_0).background is NinePatchDrawable)
-            }
-        }
-        val pink = context.getColor(R.color.widget_indicator_pin)
-        for (icon in listOf(R.drawable.widget_indicator_pin, R.drawable.widget_ic_call,
-            R.drawable.widget_ic_notification)) {
-            val bitmap = Bitmap.createBitmap(48, 48, Bitmap.Config.ARGB_8888)
-            val drawable = requireNotNull(context.getDrawable(icon))
-            drawable.setBounds(0, 0, 48, 48)
-            drawable.draw(Canvas(bitmap))
-            val pixels = IntArray(48 * 48)
-            bitmap.getPixels(pixels, 0, 48, 0, 0, 48, 48)
-            bitmap.recycle()
-            assertTrue("Icon $icon must use the pin color", pixels.contains(pink))
-        }
-    }
-
     // Opt-in CI rendering uses the actual XML with sample strings only.
     @Test
     fun renderPickerImages() {
@@ -72,8 +36,6 @@ class WidgetPreviewLayoutTest {
                 densityDpi = 480
             }
             val bitmap = Bitmap.createBitmap(1050, 840, Bitmap.Config.ARGB_8888)
-            // Nine-patch corners scale with the target canvas density.
-            bitmap.density = config.densityDpi
             instrumentation.runOnMainSync {
                 val localized = context.createConfigurationContext(config)
                 val root = LayoutInflater.from(localized).inflate(R.layout.widget_preview, null)
