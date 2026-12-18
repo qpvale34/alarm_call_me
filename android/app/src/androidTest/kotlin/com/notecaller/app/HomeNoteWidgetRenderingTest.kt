@@ -530,7 +530,7 @@ class HomeNoteWidgetRenderingTest {
     }
 
     @Test
-    fun adaptiveHeightBucketsPreventBottomClippingAndHonorExplicitPageSize() {
+    fun legacyLayoutsFitAndObsoletePageActionsDoNotFilterTheGrid() {
         val instrumentation = InstrumentationRegistry.getInstrumentation()
         val base = instrumentation.targetContext
         val prefs = base.getSharedPreferences("widget_adaptive_test", Context.MODE_PRIVATE)
@@ -644,14 +644,15 @@ class HomeNoteWidgetRenderingTest {
                 )
             }
 
-            // Stepping with EXTRA_PAGE_SIZE = 4 advances page even when widget options default to 6 slots.
+            // A stale page action from a pre-upgrade launcher must keep all six cards visible.
             val nextIntent = Intent(context, HomeNoteWidgetProvider::class.java).apply {
                 action = HomeNoteWidgetProvider.ACTION_PAGE_NEXT
                 putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, 42)
                 putExtra(HomeNoteWidgetProvider.EXTRA_PAGE_SIZE, 4)
             }
             provider.handleWidgetIntent(context, nextIntent)
-            assertEquals(1, WidgetItemRenderer.getCurrentPage(prefs, "active"))
+            assertEquals(0, WidgetItemRenderer.getCurrentPage(prefs, "active"))
+            assertEquals(6, WidgetItemRenderer.loadSnapshot(context, combined = true).items.size)
         } finally {
             prefs.edit().clear().commit()
         }

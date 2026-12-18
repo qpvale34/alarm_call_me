@@ -60,6 +60,15 @@ class HomeNoteWidgetHostTest {
                 host.startListening()
                 view = host.createView(context, id, manager.getAppWidgetInfo(id))
             }
+            fun firstTitle(root: View): String? {
+                if (root.id == R.id.widget_item_title && root is TextView) return root.text.toString()
+                if (root is android.view.ViewGroup) {
+                    for (i in 0 until root.childCount) {
+                        firstTitle(root.getChildAt(i))?.let { return it }
+                    }
+                }
+                return null
+            }
             fun awaitTitle(expected: String) {
                 val deadline = SystemClock.elapsedRealtime() + 8000
                 var actual: String? = null
@@ -71,7 +80,7 @@ class HomeNoteWidgetHostTest {
                         val spec = View.MeasureSpec.makeMeasureSpec(size, View.MeasureSpec.EXACTLY)
                         view.measure(spec, spec)
                         view.layout(0, 0, size, size)
-                        actual = view.findViewById<TextView>(R.id.widget_item_title)?.text?.toString()
+                        actual = firstTitle(view)
                     }
                     if (actual == expected) return
                     SystemClock.sleep(50)

@@ -24,7 +24,16 @@ public class LauncherTest extends Instrumentation {
 
     // This instrumentation runs separately, before any widget is bound.
     public static class Seed extends Instrumentation {
+        private boolean inspectOnly;
         @Override public void onCreate(Bundle args) {
+            inspectOnly = "inspect".equals(args.getString("mode"));
+            start();
+        }
+        @Override public void onStart() {
+            if (inspectOnly) {
+                finish(-1, new Bundle());
+                return;
+            }
             StringBuilder active = new StringBuilder(), past = new StringBuilder();
             long now = System.currentTimeMillis();
             for (int i = 1; i <= 25; i++) {
@@ -69,7 +78,21 @@ public class LauncherTest extends Instrumentation {
     private Activity home;
     private android.content.res.Resources resources;
     private View find(String name) {
-        return view.findViewById(resources.getIdentifier(name, "id", APP));
+        return descendant(view, resources.getIdentifier(name, "id", APP));
+    }
+
+    // Adapter cells are RemoteViews namespaces. Look through each visible root.
+    private View descendant(View root, int id) {
+        if (root == null || id == 0) return null;
+        if (root.getId() == id) return root;
+        if (root instanceof ViewGroup) {
+            ViewGroup group = (ViewGroup) root;
+            for (int i = 0; i < group.getChildCount(); ++i) {
+                View match = descendant(group.getChildAt(i), id);
+                if (match != null) return match;
+            }
+        }
+        return null;
     }
 
     private void await(java.util.function.BooleanSupplier condition, String expected) {
@@ -120,12 +143,14 @@ public class LauncherTest extends Instrumentation {
 
     private void checkTaps(AppWidgetHost host, AppWidgetManager manager) throws Exception {
         await(() -> find("widget_notes_grid") instanceof android.widget.GridView, "scrollable grid");
-        android.widget.GridView grid = (android.widget.GridView) find("widget_notes_grid");
-        await(() -> grid != null && grid.getAdapter() != null
+        await(() -> {
+            android.widget.GridView grid = (android.widget.GridView) find("widget_notes_grid");
+            return grid != null && grid.getAdapter() != null
                 && grid.getNumColumns() == 2 && grid.getAdapter().getCount() == 50
                 && find("widget_item_title") != null
-                && ((TextView) find("widget_item_title")).getText().toString().equals(TITLE + "1"),
-                "two-column notes grid starts at Sample note 1");
+                && ((TextView) find("widget_item_title")).getText().toString().equals(TITLE + "1");
+        }, "two-column notes grid starts at Sample note 1");
+        android.widget.GridView grid = (android.widget.GridView) find("widget_notes_grid");
         if (find("widget_tab_active") != null || find("widget_tab_past") != null
                 || find("widget_page_next") != null || find("widget_page_prev") != null
                 || find("widget_layout_toggle") != null) {
@@ -135,7 +160,7 @@ public class LauncherTest extends Instrumentation {
         await(() -> {
             if (grid.getLastVisiblePosition() != 49) return false;
             View cell = grid.getChildAt(49 - grid.getFirstVisiblePosition());
-            TextView title = cell == null ? null : cell.findViewById(
+            TextView title = (TextView) descendant(cell,
                     resources.getIdentifier("widget_item_title", "id", APP));
             return title != null && title.getText().toString().equals("History 25");
         }, "scroll to final past note History 25 at index 49");
@@ -148,8 +173,7 @@ public class LauncherTest extends Instrumentation {
         if (add == null || !add.isClickable() || !add.hasOnClickListeners()) {
             throw new AssertionError("widget_add_note is missing clickable listener");
         }
-        runOnMainSync(add::performClick);
-        SystemClock.sleep(300);
+        AppWidgetHostView notesView = view;
         int quick = host.allocateAppWidgetId();
         ComponentName provider = new ComponentName(APP, APP + ".NaturalNoteWidgetProvider");
         if (!manager.bindAppWidgetIdIfAllowed(quick, provider, new Bundle())) {
@@ -180,6 +204,24 @@ public class LauncherTest extends Instrumentation {
         configure(manager, quickVoiceId);
         tap("quick_voice_widget_button", "quick_voice_widget_icon");
         awaitQuickVoiceDialog();
+        getUiAutomation().performGlobalAction(
+                android.accessibilityservice.AccessibilityService.GLOBAL_ACTION_BACK);
+        SystemClock.sleep(750);
+        returnToHost();
+        runOnMainSync(() -> {
+            view = notesView;
+            place(345, 400);
+        });
+        tap("widget_add_note");
+        long deadline = SystemClock.elapsedRealtime() + 15000;
+        StringBuilder screen = new StringBuilder();
+        do {
+            SystemClock.sleep(300);
+            screen.setLength(0);
+            describe(getUiAutomation().getRootInActiveWindow(), screen);
+            if (screen.indexOf(APP + "|") == 0 && screen.indexOf("New Note") >= 0) return;
+        } while (SystemClock.elapsedRealtime() < deadline);
+        throw new AssertionError("Floating plus did not open the note editor: " + screen);
     }
 
     private void returnToHost() throws Exception {
@@ -303,7 +345,7 @@ public class LauncherTest extends Instrumentation {
             result.putString("host", "setup=" + config + " views=" + count + " text=" + labels);
             if (shown && !locked) {
                 checkTaps(host, manager);
-                result.putString("clicks", "25+25 notes GridView scroll, plus listener, cold/warm Natural Note and Quick Voice dialog OK");
+                result.putString("clicks", "25+25 notes GridView scroll, plus opens editor, cold/warm Natural Note and Quick Voice dialog OK");
             }
         } catch (Throwable e) {
             shown = false;
