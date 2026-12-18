@@ -375,7 +375,7 @@ class HomeNoteWidgetProvider : AppWidgetProvider() {
             return capacity(CHROME_HEIGHT_DP)
         }
 
-        private fun buildActivityPendingIntent(
+        internal fun buildActivityPendingIntent(
             context: Context,
             requestCode: Int,
             uriString: String,
