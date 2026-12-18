@@ -1,4 +1,3 @@
-import 'dart:async';
 import 'dart:io';
 
 import 'package:clock_analog/core/logger.dart';
@@ -11,6 +10,8 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:sqflite_sqlcipher/sqflite.dart';
 import 'package:uuid/uuid.dart';
 
+import 'recoverable_cipher_options.dart';
+
 /// Database helper for notes
 class NoteDbHelper {
   static const schemaVersion = 17;
@@ -19,8 +20,7 @@ class NoteDbHelper {
   NoteDbHelper._internal();
   NoteDbHelper.forTesting();
 
-  Database? _db;
-  Completer<Database>? _initCompleter;
+  Future<Database>? _opening;
 
   static String? _cachedPassword;
   final _secureStorage = const FlutterSecureStorage();
@@ -99,22 +99,14 @@ class NoteDbHelper {
     }
   }
 
-  Future<Database> get db async {
-    if (_db != null) return _db!;
+  // All callers observe the same result, including the first open failure.
+  Future<Database> get db => _opening ??= _openOnce();
 
-    if (_initCompleter != null) {
-      AppLogger.log('⏳ [NoteDbHelper] Waiting for existing initialization...');
-      return _initCompleter!.future;
-    }
-
-    _initCompleter = Completer<Database>();
+  Future<Database> _openOnce() async {
     try {
-      _db = await _initDb();
-      _initCompleter!.complete(_db);
-      return _db!;
-    } catch (e, stack) {
-      _initCompleter!.completeError(e, stack);
-      _initCompleter = null;
+      return await _initDb();
+    } catch (_) {
+      _opening = null;
       rethrow;
     }
   }
@@ -134,8 +126,7 @@ class NoteDbHelper {
       AppLogger.log('🚀 [NoteDbHelper] Opening database with password...');
       var migrationStarted = false;
       try {
-        final database = await openDatabase(
-          path,
+        final options = RecoverableCipherOptions(
           password: password,
           version: schemaVersion,
           onCreate: (db, version) async {
@@ -290,6 +281,8 @@ class NoteDbHelper {
             }
           },
         );
+        final database =
+            await databaseFactory.openDatabase(path, options: options);
         _isRecovering = false;
         AppLogger.log('🏁 [NoteDbHelper] Database initialization complete.');
         return database;
