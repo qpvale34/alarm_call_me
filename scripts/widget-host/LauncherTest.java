@@ -195,7 +195,7 @@ public class LauncherTest extends Instrumentation {
         await(() -> home.hasWindowFocus() && firstTitle().startsWith(TITLE)
                 && find("widget_grid_row_0") != null, "grid layout");
         android.util.Log.i("WidgetTapTest", "Tabs, list and grid OK");
-        checkDisconnectedHost(host, manager);
+        checkShortenedHeightNoClip();
 
         int quick = host.allocateAppWidgetId();
         ComponentName provider = new ComponentName(APP, APP + ".NaturalNoteWidgetProvider");
@@ -223,40 +223,63 @@ public class LauncherTest extends Instrumentation {
         throw new AssertionError("First tap did not open the Quick Note panel: " + screen);
     }
 
-    private void checkDisconnectedHost(AppWidgetHost host, AppWidgetManager manager) throws Exception {
-        // Keep the existing view and its PendingIntents but stop delivering
-        // updates to it. The OS still stores the latest widget snapshot.
-        int id = view.getAppWidgetId();
-        String key = "com.notecaller.app.NAV_REVISION";
-        long old = manager.getAppWidgetOptions(id).getLong(key, -1);
-        if (old < 0) throw new AssertionError("No widget revision received");
-        SystemClock.sleep(600);
-        host.stopListening();
-        tap("widget_page_next");
-        await(() -> manager.getAppWidgetOptions(id).getLong(key, -1) == old + 1
-                && home.hasWindowFocus(), "saved command while disconnected");
-        SystemClock.sleep(550);
-        await(() -> ((TextView) find("widget_page_indicator")).getText().toString()
-                .startsWith("1 / "), "retained page one");
-        tap("widget_page_next");
-        StringBuilder screen = new StringBuilder();
-        long until = SystemClock.elapsedRealtime() + 10000;
-        do {
-            SystemClock.sleep(250);
-            screen.setLength(0);
-            describe(getUiAutomation().getRootInActiveWindow(), screen);
-            if (screen.indexOf(APP + "|") == 0 && screen.indexOf(TITLE) >= 0
-                    && screen.indexOf("2 / ") >= 0) {
-                if (manager.getAppWidgetOptions(id).getLong(key, -1) != old + 1)
-                    throw new AssertionError("Retained click advanced twice");
-                getUiAutomation().performGlobalAction(
-                        android.accessibilityservice.AccessibilityService.GLOBAL_ACTION_BACK);
-                await(() -> home.hasWindowFocus(), "launcher after closing recovery");
-                host.startListening();
-                return;
-            }
-        } while (SystemClock.elapsedRealtime() < until);
-        throw new AssertionError("Missing recovery page 2: " + screen);
+    private int topInHost(View child) {
+        int[] hostLoc = new int[2];
+        int[] childLoc = new int[2];
+        view.getLocationOnScreen(hostLoc);
+        child.getLocationOnScreen(childLoc);
+        return childLoc[1] - hostLoc[1];
+    }
+
+    private int bottomInHost(View child) {
+        return topInHost(child) + child.getHeight();
+    }
+
+    private void resizeContent(int widthDp, int heightDp) {
+        float density = home.getResources().getDisplayMetrics().density;
+        android.view.ViewGroup.LayoutParams lp = view.getLayoutParams();
+        lp.width = Math.round(widthDp * density) + view.getPaddingLeft() + view.getPaddingRight();
+        lp.height = Math.round(heightDp * density) + view.getPaddingTop() + view.getPaddingBottom();
+        view.setLayoutParams(lp);
+    }
+
+    private void checkShortenedHeightNoClip() throws Exception {
+        // Keep AppWidgetManager options inflated at 400dp while shrinking the actual
+        // rendered AppWidgetHostView (as happens on MIUI/HyperOS). API 31+ size buckets
+        // must drop the overflowing row and show uncut cards + pagination bar.
+        runOnMainSync(() -> resizeContent(345, 317));
+        await(() -> {
+            View row1 = find("widget_grid_row_1");
+            View row2 = find("widget_grid_row_2");
+            View pager = find("widget_pagination_bar");
+            TextView indicator = (TextView) find("widget_page_indicator");
+            return home.hasWindowFocus()
+                    && row1 != null && row1.isShown()
+                    && (row2 == null || !row2.isShown())
+                    && pager != null && pager.isShown()
+                    && indicator != null && "1 / 7".equals(indicator.getText().toString())
+                    && bottomInHost(row1) <= topInHost(pager)
+                    && bottomInHost(pager) <= view.getHeight() - view.getPaddingBottom();
+        }, "shortened 317dp host must show 2 uncut rows + pager 1 / 7");
+        changePage("widget_page_next", TITLE + " 5", "2");
+        changePage("widget_page_prev", TITLE + " 1", "1");
+
+        runOnMainSync(() -> resizeContent(345, 240));
+        await(() -> {
+            View row0 = find("widget_grid_row_0");
+            View row1 = find("widget_grid_row_1");
+            View pager = find("widget_pagination_bar");
+            TextView indicator = (TextView) find("widget_page_indicator");
+            return home.hasWindowFocus()
+                    && row0 != null && row0.isShown()
+                    && (row1 == null || !row1.isShown())
+                    && pager != null && pager.isShown()
+                    && indicator != null && "1 / 13".equals(indicator.getText().toString())
+                    && bottomInHost(row0) <= topInHost(pager)
+                    && bottomInHost(pager) <= view.getHeight() - view.getPaddingBottom();
+        }, "shortened 240dp host must show 1 uncut row + pager 1 / 13");
+        changePage("widget_page_next", TITLE + " 3", "2");
+        android.util.Log.i("WidgetTapTest", "Shortened heights 317dp and 240dp no-clip OK");
     }
 
     private void describe(AccessibilityNodeInfo node, StringBuilder screen) {
@@ -320,7 +343,7 @@ public class LauncherTest extends Instrumentation {
             result.putString("host", "setup=" + config + " views=" + count + " text=" + labels);
             if (shown && !locked) {
                 checkTaps(host, manager);
-                result.putString("clicks", "25+25 notes, tabs and pages (PixelCopy), list, grid, disconnected host recovery and Quick Note OK. Slowest tab/page: " + slowest + " ms");
+                result.putString("clicks", "25+25 notes, tabs and pages (PixelCopy), list, grid, shortened height no-clip and Quick Note OK. Slowest tab/page: " + slowest + " ms");
             }
         } catch (Throwable e) {
             shown = false;

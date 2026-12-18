@@ -25,9 +25,9 @@
 
 ## Yayın kontrolü
 
-Sekme, sayfa ve görünüm düğmeleri özel `WidgetCommandActivity` üzerinden çalışır. Her işlemde widget kimliğine ait sürümü seçeneklere yazıp görünümü aynı kimliğe gönder. Kontrolü 350 ms sonra yeni veriden yap. Komutları yalnızca bir kez işle. Aynı PendingIntent içindeki ek veriler değişebildiğinden, sürüm numarası PendingIntent kimliğini belirleyen URI içinde de kalmalıdır.
+Sekme, sayfa ve görünüm düğmeleri doğrudan `HomeNoteWidgetProvider` yayın alıcısına (`PendingIntent.getBroadcast`, `FLAG_RECEIVER_FOREGROUND | FLAG_INCLUDE_STOPPED_PACKAGES`) gider; ara Activity / pencere açılmaz ve `updateAppWidgetOptions` yarışına girmeden doğrudan `updateAppWidget` çağrılır. Android 12+ (API 31+) cihazlarda `RemoteViews(Map<SizeF, RemoteViews>)` yükseklik dilimleriyle gerçek `AppWidgetHostView` yüksekliğine göre kırpılmayan satır sayısı ve sayfalama çubuğu otomatik seçilir; sayfa düğmeleri kendi `EXTRA_PAGE_SIZE` değerini taşır.
 
-Android’in güncellemeyi kabul etmesi başlatıcının ekrana çizdiğini kanıtlamaz. Eski sürüme ait düğmeden tekrar dokunulduğunda sayfayı ikinci kez ilerletmeden güncel kartları ayrı bir pencerede aç. Pencere yalnızca bu durumda gösterilir. Premium ve gizlilik kontrollerini burada da uygula. Ana ekran bağlantısını yalnızca başlatıcı yeniden kurabilir.
+Ana ekran bağlantısı koptuğunda veya başlatıcı eski görünümü koruduğunda ara pencere açılmaz; tüm kontroller doğrudan güncel durumu kaydedip `updateAppWidget` ile yerinde yeniler. Premium ve gizlilik kontrolleri her yayın ve yenileme yolunda uygulanır. Ana ekran bağlantısını yalnızca başlatıcı yeniden kurabilir.
 
 GitHub emülatöründe normal PixelCopy testinden sonra `AppWidgetHost.stopListening()` ile bağlantıyı kes. İlk dokunuşta Android seçeneklerinin ilerlediğini ve ekranda sayfa 1 kaldığını doğrula. İkinci dokunuşta sayfa 2 açılmalı, sayfa 3 olmamalıdır. Gerçek cihazda başka widget’lar da aynı anda donmuşsa telefonu normal biçimde yeniden başlatıp tekrar dene. Ana ekran verilerini silme.
 

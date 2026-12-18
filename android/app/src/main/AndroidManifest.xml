@@ -163,12 +163,6 @@
             android:name="flutterEmbedding"
             android:value="2" />
         <!-- Home Widget Provider -->
-        <activity android:name=".WidgetCommandActivity"
-            android:exported="false"
-            android:excludeFromRecents="true"
-            android:noHistory="true"
-            android:taskAffinity=""
-            android:theme="@android:style/Theme.Material.Light.Dialog.NoActionBar" />
         <activity android:name=".HomeWidgetSetupActivity"
             android:exported="true"
             android:excludeFromRecents="true"

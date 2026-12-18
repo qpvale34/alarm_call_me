@@ -15,6 +15,7 @@ import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
 import android.util.Log
+import android.util.SizeF
 import android.view.View
 import android.widget.RemoteViews
 import java.util.Date
@@ -35,8 +36,9 @@ import java.util.concurrent.TimeUnit
  *    returns empty on MIUI/HyperOS so newly added or cached widgets are never skipped.
  * 3. Handles standard AppWidget actions, MIUI custom actions (`miui.appwidget.action.APPWIDGET_UPDATE`),
  *    reboot/unlock/upgrade intents, and unknown refresh intents safely.
- * 4. A private activity publishes user commands and handles detached hosts. Keep processing
- *    legacy broadcasts for widgets that have not yet received the new layout.
+ * 4. Interactive widget controls dispatch direct foreground broadcasts to this provider (zero popup
+ *    Activity transitions, zero `updateAppWidgetOptions` rebind races) and publish API 31+ size-mapped
+ *    `RemoteViews` height buckets so rows and pagination never clip when launchers report inflated bounds.
  * 5. Try a minimal clickable RemoteViews if an update fails.
  * 6. Never calls super.onReceive (R8 MemberRebindingAnalysis release safety).
  */
@@ -76,6 +78,9 @@ class HomeNoteWidgetProvider : AppWidgetProvider() {
         private const val CHROME_HEIGHT_DP = 141
         private const val PAGINATION_HEIGHT_DP = 30
         private const val CARD_ROW_HEIGHT_DP = 82
+        private const val BUCKET_HEIGHT_SAFETY_DP = 2
+        private const val MAX_RESPONSIVE_ROWS = 6
+        internal const val EXTRA_PAGE_SIZE = "com.notecaller.app.EXTRA_PAGE_SIZE"
 
         // The small layouts omit the extra 19 cards. Hidden views also cost
         // inflation time in the launcher, even when only one note is visible.
@@ -238,6 +243,12 @@ class HomeNoteWidgetProvider : AppWidgetProvider() {
         private var pendingRecheck: java.util.concurrent.ScheduledFuture<*>? = null
 
         @Synchronized
+        private fun cancelPendingRecheck() {
+            pendingRecheck?.cancel(false)
+            pendingRecheck = null
+        }
+
+        @Synchronized
         private fun recheckHost(context: Context, delayMs: Long) {
             val app = context.applicationContext ?: context
             pendingRecheck?.cancel(false)
@@ -249,12 +260,6 @@ class HomeNoteWidgetProvider : AppWidgetProvider() {
         internal fun publishPlacement(context: Context, id: Int) {
             refreshAll(context, intArrayOf(id))
             recheckHost(context, HOST_SETTLE_MS)
-        }
-
-        private fun publishCommand(context: Context, ids: IntArray?) {
-            // Address individual widgets even when only one instance is known.
-            refreshAll(context, ids, command = true)
-            recheckHost(context, 350L)
         }
 
         fun resolveAllWidgetIds(
@@ -355,7 +360,6 @@ class HomeNoteWidgetProvider : AppWidgetProvider() {
         fun refreshAll(
             context: Context,
             candidateIds: IntArray? = null,
-            command: Boolean = false,
         ): Boolean {
             return try {
                 val appContext = context.applicationContext ?: context
@@ -370,7 +374,6 @@ class HomeNoteWidgetProvider : AppWidgetProvider() {
                     appWidgetManager = appWidgetManager,
                     appWidgetIds = widgetIds,
                     widgetData = prefs,
-                    command = command,
                 )
             } catch (e: Throwable) {
                 Log.e(TAG, "Error in refreshAll: ${e.message}")
@@ -393,6 +396,52 @@ class HomeNoteWidgetProvider : AppWidgetProvider() {
         internal fun usesGrid(options: Bundle, prefs: SharedPreferences, widgetId: Int): Boolean =
             (prefs.all["widget_grid_$widgetId"] as? Boolean)
                 ?: (options.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH) >= 300)
+
+        internal fun requiredHeightDp(rows: Int, needsPager: Boolean): Int =
+            (if (needsPager) CHROME_HEIGHT_DP else CHROME_HEIGHT_DP - PAGINATION_HEIGHT_DP) +
+                rows.coerceAtLeast(1) * CARD_ROW_HEIGHT_DP
+
+        internal fun responsivePageSizes(
+            options: Bundle,
+            grid: Boolean,
+            itemCount: Int,
+        ): LinkedHashMap<Float, Int> {
+            val cols = if (grid) 2 else 1
+            val maxSlots = if (grid) {
+                (GRID_ROW_IDS.size * 2).coerceAtMost(SLOT_IDS.size)
+            } else {
+                SLOT_IDS.size
+            }
+            val optionsPageSize = resolvePageSize(options, grid, itemCount)
+            val result = LinkedHashMap<Float, Int>()
+            if (itemCount <= 0) {
+                result[1f] = optionsPageSize.coerceAtLeast(cols)
+                return result
+            }
+            val optionsRows = ((optionsPageSize + cols - 1) / cols).coerceAtLeast(1)
+            val maxRows = minOf(MAX_RESPONSIVE_ROWS, maxOf(optionsRows + 1, 3))
+            var previousPageSize = -1
+            for (rows in 1..maxRows) {
+                val pageSize = (rows * cols).coerceAtMost(maxSlots)
+                if (pageSize == previousPageSize) break
+                val needsPager = itemCount > pageSize
+                val threshold = if (result.isEmpty()) {
+                    1f
+                } else {
+                    (requiredHeightDp(rows, needsPager) + BUCKET_HEIGHT_SAFETY_DP).toFloat()
+                }
+                result[threshold] = pageSize
+                previousPageSize = pageSize
+                if (!needsPager) break
+            }
+            if (optionsPageSize > previousPageSize && previousPageSize < itemCount) {
+                val extraRows = (optionsPageSize + cols - 1) / cols
+                val needsPager = itemCount > optionsPageSize
+                val threshold = (requiredHeightDp(extraRows, needsPager) + BUCKET_HEIGHT_SAFETY_DP).toFloat()
+                result[threshold] = optionsPageSize
+            }
+            return result
+        }
 
         internal fun resolvePageSize(options: Bundle, grid: Boolean, itemCount: Int? = null): Int {
             val height = options.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_HEIGHT)
@@ -453,32 +502,29 @@ class HomeNoteWidgetProvider : AppWidgetProvider() {
             return PendingIntent.getActivity(context, requestCode, intent, flags)
         }
 
-        // Extras alone do not distinguish PendingIntents. A click from a retained
-        // launcher view must keep the revision it actually displayed.
-        internal fun revisionKey(id: Int) = "widget_revision_$id"
-
-        internal fun commandKey(id: Int) = "widget_command_$id"
-
-        private fun buildCommandPendingIntent(
+        internal fun buildCommandPendingIntent(
             context: Context,
             requestCode: Int,
             actionName: String,
             widgetId: Int,
             widgetIds: IntArray,
+            pageSize: Int = 0,
         ): PendingIntent {
-            // Like placement, handle the tap in a short-lived, windowless activity.
-            // Some hosts persist a background broadcast but never show its redraw.
-            val intent = Intent(context, WidgetCommandActivity::class.java).apply {
+            val intent = Intent(context, HomeNoteWidgetProvider::class.java).apply {
                 action = actionName
-                val revision = context.getSharedPreferences(WidgetItemRenderer.PREFS_NAME, Context.MODE_PRIVATE)
-                    .getLong(revisionKey(widgetId), 0L)
-                data = Uri.parse("notecaller-widget://command/$widgetId/$revision")
-                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_NO_ANIMATION or
-                    Intent.FLAG_ACTIVITY_EXCLUDE_FROM_RECENTS)
+                addFlags(Intent.FLAG_RECEIVER_FOREGROUND or Intent.FLAG_INCLUDE_STOPPED_PACKAGES)
                 putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, widgetId)
                 putExtra(AppWidgetManager.EXTRA_APPWIDGET_IDS, widgetIds)
+                if (pageSize > 0) {
+                    putExtra(EXTRA_PAGE_SIZE, pageSize)
+                }
             }
-            return activityPendingIntent(context, requestCode, intent)
+            return PendingIntent.getBroadcast(
+                context,
+                requestCode,
+                intent,
+                PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
+            )
         }
 
         private fun buildItemBadges(item: WidgetItemRenderer.WidgetNoteItem): String {
@@ -606,33 +652,49 @@ class HomeNoteWidgetProvider : AppWidgetProvider() {
                 ACTION_TAB_ACTIVE, ACTION_TAB_PAST -> {
                     val nextTab = if (intent.action == ACTION_TAB_ACTIVE) "active" else "past"
                     WidgetItemRenderer.setCurrentTab(appContext, nextTab)
-                    publishCommand(appContext, extraIds)
+                    cancelPendingRecheck()
+                    refreshAll(appContext, extraIds)
                 }
                 ACTION_TOGGLE_LAYOUT -> {
                     val manager = AppWidgetManager.getInstance(appContext)
+                    val targetId = if (widgetId > 0) {
+                        widgetId
+                    } else {
+                        resolveAllWidgetIds(appContext, manager, extraIds).firstOrNull() ?: 0
+                    }
                     val prefs = appContext.getSharedPreferences(WidgetItemRenderer.PREFS_NAME, Context.MODE_PRIVATE)
-                    val options = widgetOptions(manager, widgetId)
-                    prefs.edit().putBoolean("widget_grid_$widgetId", !usesGrid(options, prefs, widgetId)).apply()
-                    publishCommand(appContext, extraIds)
+                    val options = widgetOptions(manager, targetId)
+                    prefs.edit().putBoolean("widget_grid_$targetId", !usesGrid(options, prefs, targetId)).commit()
+                    cancelPendingRecheck()
+                    refreshAll(appContext, extraIds)
                 }
                 ACTION_PAGE_PREV, ACTION_PAGE_NEXT -> {
                     val delta = if (intent.action == ACTION_PAGE_NEXT) 1 else -1
-                    val appWidgetManager = AppWidgetManager.getInstance(appContext)
-                    val targetId = if (widgetId != AppWidgetManager.INVALID_APPWIDGET_ID) {
-                        widgetId
+                    val explicitPageSize = intent.getIntExtra(EXTRA_PAGE_SIZE, 0)
+                    val pageSize = if (explicitPageSize > 0) {
+                        explicitPageSize
                     } else {
-                        resolveAllWidgetIds(appContext, appWidgetManager, extraIds).firstOrNull() ?: 0
+                        val appWidgetManager = AppWidgetManager.getInstance(appContext)
+                        val targetId = if (widgetId != AppWidgetManager.INVALID_APPWIDGET_ID) {
+                            widgetId
+                        } else {
+                            resolveAllWidgetIds(appContext, appWidgetManager, extraIds).firstOrNull() ?: 0
+                        }
+                        val prefs = appContext.getSharedPreferences(WidgetItemRenderer.PREFS_NAME, Context.MODE_PRIVATE)
+                        val options = widgetOptions(appWidgetManager, targetId)
+                        resolvePageSize(options, usesGrid(options, prefs, targetId),
+                            WidgetItemRenderer.loadSnapshot(appContext).items.size)
                     }
-                    val prefs = appContext.getSharedPreferences(WidgetItemRenderer.PREFS_NAME, Context.MODE_PRIVATE)
-                    val options = widgetOptions(appWidgetManager, targetId)
-                    val pageSize = resolvePageSize(options, usesGrid(options, prefs, targetId),
-                        WidgetItemRenderer.loadSnapshot(appContext).items.size)
                     if (pageSize > 0) {
                         WidgetItemRenderer.stepPage(appContext, delta, pageSize)
                     }
-                    publishCommand(appContext, extraIds)
+                    cancelPendingRecheck()
+                    refreshAll(appContext, extraIds)
                 }
-                ACTION_REFRESH -> publishCommand(appContext, extraIds)
+                ACTION_REFRESH -> {
+                    cancelPendingRecheck()
+                    refreshAll(appContext, extraIds)
+                }
                 ACTION_ENABLE_AND_UPDATE -> publishOnBind(appContext, extraIds, initialize = true)
                 AppWidgetManager.ACTION_APPWIDGET_UPDATE,
                 ACTION_MIUI_APPWIDGET_UPDATE -> {
@@ -665,7 +727,7 @@ class HomeNoteWidgetProvider : AppWidgetProvider() {
                     if (id != AppWidgetManager.INVALID_APPWIDGET_ID) {
                         appContext.getSharedPreferences(WidgetItemRenderer.PREFS_NAME, Context.MODE_PRIVATE)
                             .edit().remove("widget_grid_$id")
-                            .remove(revisionKey(id)).remove(commandKey(id)).apply()
+                            .remove("widget_revision_$id").remove("widget_command_$id").apply()
                         onDeleted(appContext, intArrayOf(id))
                     }
                 }
@@ -722,7 +784,6 @@ class HomeNoteWidgetProvider : AppWidgetProvider() {
         appWidgetIds: IntArray,
         widgetData: SharedPreferences,
         resizedWidget: Pair<Int, Bundle>? = null,
-        command: Boolean = false,
     ): Boolean {
         return synchronized(refreshLock) {
             val unlocked = WidgetPremiumGate.isUnlocked(context)
@@ -749,14 +810,14 @@ class HomeNoteWidgetProvider : AppWidgetProvider() {
                     try {
                         val component = ComponentName(context, HomeNoteWidgetProvider::class.java)
                         val grid = usesGrid(Bundle.EMPTY, widgetData, 0)
-                        val views = buildWidgetRemoteViews(
+                        val views = buildAdaptiveWidgetRemoteViews(
                             context = context,
                             widgetId = 0,
                             resolvedIds = IntArray(0),
                             snapshot = snapshot,
                             widgetData = widgetData,
                             displayFormatter = displayFormatter,
-                            pageSize = resolvePageSize(Bundle.EMPTY, grid, snapshot.items.size),
+                            options = Bundle.EMPTY,
                             grid = grid,
                         )
                         appWidgetManager.updateAppWidget(component, views)
@@ -776,31 +837,17 @@ class HomeNoteWidgetProvider : AppWidgetProvider() {
                         val options = resizedWidget?.takeIf { it.first == widgetId }?.second
                             ?: widgetOptions(appWidgetManager, widgetId)
                         val grid = usesGrid(options, widgetData, widgetId)
-                        val views = buildWidgetRemoteViews(
+                        val views = buildAdaptiveWidgetRemoteViews(
                             context = context,
                             widgetId = widgetId,
                             resolvedIds = resolvedIds,
                             snapshot = snapshot,
                             widgetData = widgetData,
                             displayFormatter = displayFormatter,
-                            pageSize = resolvePageSize(options, grid, snapshot.items.size),
+                            options = options,
                             grid = grid,
-
                             narrow = options.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH) in 1..169,
                         )
-                        if (command && widgetId > 0) {
-                            // Publish the new navigation revision to this instance before
-                            // sending its views. Options broadcasts do not enter this branch.
-                            val key = "com.notecaller.app.NAV_REVISION"
-                            val revision = widgetData.getLong(revisionKey(widgetId), 0L)
-                            if (options.getLong(key, -1L) != revision) {
-                                runCatching {
-                                    appWidgetManager.updateAppWidgetOptions(widgetId, Bundle(options).apply {
-                                        putLong(key, revision)
-                                    })
-                                }.onFailure { Log.w(TAG, "Widget options update failed", it) }
-                            }
-                        }
                         appWidgetManager.updateAppWidget(widgetId, views)
                     } catch (e: Throwable) {
                         Log.e(TAG, "Error updating widget $widgetId", e)
@@ -915,6 +962,63 @@ class HomeNoteWidgetProvider : AppWidgetProvider() {
                 ),
             )
         }
+    }
+
+    internal fun buildAdaptiveWidgetRemoteViews(
+        context: Context,
+        widgetId: Int,
+        resolvedIds: IntArray,
+        snapshot: WidgetItemRenderer.Snapshot,
+        widgetData: SharedPreferences,
+        displayFormatter: java.text.SimpleDateFormat,
+        options: Bundle,
+        grid: Boolean,
+        narrow: Boolean = false,
+    ): RemoteViews {
+        val defaultPageSize = resolvePageSize(options, grid, snapshot.items.size)
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S) {
+            return buildWidgetRemoteViews(
+                context = context,
+                widgetId = widgetId,
+                resolvedIds = resolvedIds,
+                snapshot = snapshot,
+                widgetData = widgetData,
+                displayFormatter = displayFormatter,
+                pageSize = defaultPageSize,
+                grid = grid,
+                narrow = narrow,
+            )
+        }
+        val buckets = responsivePageSizes(options, grid, snapshot.items.size)
+        if (buckets.size <= 1) {
+            val singlePageSize = buckets.values.firstOrNull() ?: defaultPageSize
+            return buildWidgetRemoteViews(
+                context = context,
+                widgetId = widgetId,
+                resolvedIds = resolvedIds,
+                snapshot = snapshot,
+                widgetData = widgetData,
+                displayFormatter = displayFormatter,
+                pageSize = singlePageSize,
+                grid = grid,
+                narrow = narrow,
+            )
+        }
+        val sized = LinkedHashMap<SizeF, RemoteViews>(buckets.size)
+        buckets.forEach { (minHeightDp, pageSize) ->
+            sized[SizeF(1f, minHeightDp)] = buildWidgetRemoteViews(
+                context = context,
+                widgetId = widgetId,
+                resolvedIds = resolvedIds,
+                snapshot = snapshot,
+                widgetData = widgetData,
+                displayFormatter = displayFormatter,
+                pageSize = pageSize,
+                grid = grid,
+                narrow = narrow,
+            )
+        }
+        return RemoteViews(sized)
     }
 
     internal fun buildWidgetRemoteViews(
@@ -1142,6 +1246,7 @@ class HomeNoteWidgetProvider : AppWidgetProvider() {
                 setViewVisibility(R.id.widget_empty_view, View.GONE)
 
                 if (totalPages > 1) {
+                    val pageSlotCode = (widgetId and 0xFF) * 32 + (safePageSize and 0x1F)
                     setViewVisibility(R.id.widget_pagination_bar, View.VISIBLE)
                     setTextViewText(
                         R.id.widget_page_indicator,
@@ -1151,20 +1256,22 @@ class HomeNoteWidgetProvider : AppWidgetProvider() {
                         R.id.widget_page_prev,
                         buildCommandPendingIntent(
                             context = context,
-                            requestCode = 4000 + widgetId,
+                            requestCode = 40_000 + pageSlotCode,
                             actionName = ACTION_PAGE_PREV,
                             widgetId = widgetId,
                             widgetIds = resolvedIds,
+                            pageSize = safePageSize,
                         ),
                     )
                     setOnClickPendingIntent(
                         R.id.widget_page_next,
                         buildCommandPendingIntent(
                             context = context,
-                            requestCode = 5000 + widgetId,
+                            requestCode = 50_000 + pageSlotCode,
                             actionName = ACTION_PAGE_NEXT,
                             widgetId = widgetId,
                             widgetIds = resolvedIds,
+                            pageSize = safePageSize,
                         ),
                     )
                     setOnClickPendingIntent(
