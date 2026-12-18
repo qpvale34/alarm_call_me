@@ -168,7 +168,7 @@
             android:excludeFromRecents="true"
             android:noHistory="true"
             android:taskAffinity=""
-            android:theme="@android:style/Theme.NoDisplay" />
+            android:theme="@android:style/Theme.Material.Light.Dialog.NoActionBar" />
         <activity android:name=".HomeWidgetSetupActivity"
             android:exported="true"
             android:excludeFromRecents="true"

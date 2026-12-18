@@ -35,7 +35,7 @@ import java.util.concurrent.TimeUnit
  *    returns empty on MIUI/HyperOS so newly added or cached widgets are never skipped.
  * 3. Handles standard AppWidget actions, MIUI custom actions (`miui.appwidget.action.APPWIDGET_UPDATE`),
  *    reboot/unlock/upgrade intents, and unknown refresh intents safely.
- * 4. A private, windowless activity publishes user commands. Keep processing
+ * 4. A private activity publishes user commands and handles detached hosts. Keep processing
  *    legacy broadcasts for widgets that have not yet received the new layout.
  * 5. Try a minimal clickable RemoteViews if an update fails.
  * 6. Never calls super.onReceive (R8 MemberRebindingAnalysis release safety).
@@ -60,7 +60,7 @@ class HomeNoteWidgetProvider : AppWidgetProvider() {
         const val ACTION_PAGE_PREV = "com.notecaller.app.ACTION_PAGE_PREV"
         const val ACTION_PAGE_NEXT = "com.notecaller.app.ACTION_PAGE_NEXT"
         const val ACTION_REFRESH = "com.notecaller.app.ACTION_REFRESH"
-        private const val ACTION_TOGGLE_LAYOUT = "com.notecaller.app.ACTION_TOGGLE_WIDGET_LAYOUT"
+        internal const val ACTION_TOGGLE_LAYOUT = "com.notecaller.app.ACTION_TOGGLE_WIDGET_LAYOUT"
         private const val ACTION_MIUI_APPWIDGET_UPDATE =
             "miui.appwidget.action.APPWIDGET_UPDATE"
         // AppWidgetProvider dispatches this hidden system action to both
@@ -252,8 +252,7 @@ class HomeNoteWidgetProvider : AppWidgetProvider() {
         }
 
         private fun publishCommand(context: Context, ids: IntArray?) {
-            // For a single instance send a full provider update first, then
-            // recheck by widget ID. Never mix sizes/layouts across instances.
+            // Address individual widgets even when only one instance is known.
             refreshAll(context, ids, command = true)
             recheckHost(context, 350L)
         }
@@ -454,6 +453,12 @@ class HomeNoteWidgetProvider : AppWidgetProvider() {
             return PendingIntent.getActivity(context, requestCode, intent, flags)
         }
 
+        // Extras alone do not distinguish PendingIntents. A click from a retained
+        // launcher view must keep the revision it actually displayed.
+        internal fun revisionKey(id: Int) = "widget_revision_$id"
+
+        internal fun commandKey(id: Int) = "widget_command_$id"
+
         private fun buildCommandPendingIntent(
             context: Context,
             requestCode: Int,
@@ -465,6 +470,9 @@ class HomeNoteWidgetProvider : AppWidgetProvider() {
             // Some hosts persist a background broadcast but never show its redraw.
             val intent = Intent(context, WidgetCommandActivity::class.java).apply {
                 action = actionName
+                val revision = context.getSharedPreferences(WidgetItemRenderer.PREFS_NAME, Context.MODE_PRIVATE)
+                    .getLong(revisionKey(widgetId), 0L)
+                data = Uri.parse("notecaller-widget://command/$widgetId/$revision")
                 addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_NO_ANIMATION or
                     Intent.FLAG_ACTIVITY_EXCLUDE_FROM_RECENTS)
                 putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, widgetId)
@@ -656,7 +664,8 @@ class HomeNoteWidgetProvider : AppWidgetProvider() {
                     )
                     if (id != AppWidgetManager.INVALID_APPWIDGET_ID) {
                         appContext.getSharedPreferences(WidgetItemRenderer.PREFS_NAME, Context.MODE_PRIVATE)
-                            .edit().remove("widget_grid_$id").apply()
+                            .edit().remove("widget_grid_$id")
+                            .remove(revisionKey(id)).remove(commandKey(id)).apply()
                         onDeleted(appContext, intArrayOf(id))
                     }
                 }
@@ -779,13 +788,20 @@ class HomeNoteWidgetProvider : AppWidgetProvider() {
 
                             narrow = options.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH) in 1..169,
                         )
-                        if (command && resolvedIds.size == 1) {
-                            appWidgetManager.updateAppWidget(
-                                ComponentName(context, HomeNoteWidgetProvider::class.java), views,
-                            )
-                        } else {
-                            appWidgetManager.updateAppWidget(widgetId, views)
+                        if (command && widgetId > 0) {
+                            // Publish the new navigation revision to this instance before
+                            // sending its views. Options broadcasts do not enter this branch.
+                            val key = "com.notecaller.app.NAV_REVISION"
+                            val revision = widgetData.getLong(revisionKey(widgetId), 0L)
+                            if (options.getLong(key, -1L) != revision) {
+                                runCatching {
+                                    appWidgetManager.updateAppWidgetOptions(widgetId, Bundle(options).apply {
+                                        putLong(key, revision)
+                                    })
+                                }.onFailure { Log.w(TAG, "Widget options update failed", it) }
+                            }
                         }
+                        appWidgetManager.updateAppWidget(widgetId, views)
                     } catch (e: Throwable) {
                         Log.e(TAG, "Error updating widget $widgetId", e)
                         try {
@@ -910,7 +926,6 @@ class HomeNoteWidgetProvider : AppWidgetProvider() {
         displayFormatter: java.text.SimpleDateFormat,
         pageSize: Int,
         grid: Boolean = false,
-
         narrow: Boolean = false,
     ): RemoteViews {
         if (pageSize == 0) return buildFallbackRemoteViews(context, widgetId, snapshot)

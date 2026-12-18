@@ -25,7 +25,18 @@
 
 ## Yayın kontrolü
 
-Sekme, sayfa ve görünüm düğmeleri artık özel, penceresiz `WidgetCommandActivity` üzerinden çalışır. Tek widget varsa ilk yayında sağlayıcı bileşenini, birden fazlaysa her birinin kendi kimliğini ve ölçülerini kullan. 350 ms sonraki kontrolde güncel kimlikleri tekrar oku. Eski sürümden kalan yayınları almaya devam et. Başlatıcıyı ana uygulama ekranına yönlendirme.
+Sekme, sayfa ve görünüm düğmeleri özel `WidgetCommandActivity` üzerinden çalışır. Her işlemde widget kimliğine ait sürümü seçeneklere yazıp görünümü aynı kimliğe gönder. Kontrolü 350 ms sonra yeni veriden yap. Komutları yalnızca bir kez işle. Aynı PendingIntent içindeki ek veriler değişebildiğinden, sürüm numarası PendingIntent kimliğini belirleyen URI içinde de kalmalıdır.
+
+Android’in güncellemeyi kabul etmesi başlatıcının ekrana çizdiğini kanıtlamaz. Eski sürüme ait düğmeden tekrar dokunulduğunda sayfayı ikinci kez ilerletmeden güncel kartları ayrı bir pencerede aç. Pencere yalnızca bu durumda gösterilir. Premium ve gizlilik kontrollerini burada da uygula. Ana ekran bağlantısını yalnızca başlatıcı yeniden kurabilir.
+
+GitHub emülatöründe normal PixelCopy testinden sonra `AppWidgetHost.stopListening()` ile bağlantıyı kes. İlk dokunuşta Android seçeneklerinin ilerlediğini ve ekranda sayfa 1 kaldığını doğrula. İkinci dokunuşta sayfa 2 açılmalı, sayfa 3 olmamalıdır. Gerçek cihazda başka widget’lar da aynı anda donmuşsa telefonu normal biçimde yeniden başlatıp tekrar dene. Ana ekran verilerini silme.
+
+Dış çizgi, başlatıcının yuvarlak maskesine çarpmaması için 5 dp içeride başlar. Çizgi 3 dp, köşe yarıçapı 3 dp kalır. İç boşluğu iki kez ekleme.
+
+### Kaynaklar
+- [Android AppWidgetManager](https://developer.android.com/reference/android/appwidget/AppWidgetManager) güncelleme ve önbellek davranışını açıklar.
+- [Xiaomi geliştirici belgesi](https://dev.mi.com/xiaomihyperos/documentation/detail?pId=1584) uygulamadan doğrudan güncellemeyi ve Xiaomi widget’larına özgü kuralları anlatır. Bu uygulama standart Android widget’ı kullanır.
+- [HyperOS kullanıcı raporu](https://en.xiaomi-miui.gr/hyperos-widgets-pagonoun-xiaomi-launcher-digital-wellbeing/) bağlantı kopması için bir örnektir. Her MIUI cihazında aynı nedeni doğrulamaz.
 
 Üst sıra beş simgeden oluşur. Yazılı etiketleri kaldırırken erişilebilirlik açıklamalarını koru. Kart, sekme ve dış çerçeve çizimleri `widget_card_frame`, `widget_tab_raised`, `widget_tab_pressed` ve `widget_outer_frame` kaynaklarındadır. Android başlatıcısı dış köşeleri kendi ayarına göre kesebilir.
 

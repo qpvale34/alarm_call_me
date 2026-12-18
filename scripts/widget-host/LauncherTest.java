@@ -195,6 +195,7 @@ public class LauncherTest extends Instrumentation {
         await(() -> home.hasWindowFocus() && firstTitle().startsWith(TITLE)
                 && find("widget_grid_row_0") != null, "grid layout");
         android.util.Log.i("WidgetTapTest", "Tabs, list and grid OK");
+        checkDisconnectedHost(host, manager);
 
         int quick = host.allocateAppWidgetId();
         ComponentName provider = new ComponentName(APP, APP + ".NaturalNoteWidgetProvider");
@@ -220,6 +221,42 @@ public class LauncherTest extends Instrumentation {
                     && screen.indexOf("Show reminder info") >= 0) return;
         }
         throw new AssertionError("First tap did not open the Quick Note panel: " + screen);
+    }
+
+    private void checkDisconnectedHost(AppWidgetHost host, AppWidgetManager manager) throws Exception {
+        // Keep the existing view and its PendingIntents but stop delivering
+        // updates to it. The OS still stores the latest widget snapshot.
+        int id = view.getAppWidgetId();
+        String key = "com.notecaller.app.NAV_REVISION";
+        long old = manager.getAppWidgetOptions(id).getLong(key, -1);
+        if (old < 0) throw new AssertionError("No widget revision received");
+        SystemClock.sleep(600);
+        host.stopListening();
+        tap("widget_page_next");
+        await(() -> manager.getAppWidgetOptions(id).getLong(key, -1) == old + 1
+                && home.hasWindowFocus(), "saved command while disconnected");
+        SystemClock.sleep(550);
+        await(() -> ((TextView) find("widget_page_indicator")).getText().toString()
+                .startsWith("1 / "), "retained page one");
+        tap("widget_page_next");
+        StringBuilder screen = new StringBuilder();
+        long until = SystemClock.elapsedRealtime() + 10000;
+        do {
+            SystemClock.sleep(250);
+            screen.setLength(0);
+            describe(getUiAutomation().getRootInActiveWindow(), screen);
+            if (screen.indexOf(APP + "|") == 0 && screen.indexOf(TITLE) >= 0
+                    && screen.indexOf("2 / ") >= 0) {
+                if (manager.getAppWidgetOptions(id).getLong(key, -1) != old + 1)
+                    throw new AssertionError("Retained click advanced twice");
+                getUiAutomation().performGlobalAction(
+                        android.accessibilityservice.AccessibilityService.GLOBAL_ACTION_BACK);
+                await(() -> home.hasWindowFocus(), "launcher after closing recovery");
+                host.startListening();
+                return;
+            }
+        } while (SystemClock.elapsedRealtime() < until);
+        throw new AssertionError("Missing recovery page 2: " + screen);
     }
 
     private void describe(AccessibilityNodeInfo node, StringBuilder screen) {
@@ -283,7 +320,7 @@ public class LauncherTest extends Instrumentation {
             result.putString("host", "setup=" + config + " views=" + count + " text=" + labels);
             if (shown && !locked) {
                 checkTaps(host, manager);
-                result.putString("clicks", "25+25 notes, tabs and pages (PixelCopy), list, grid and Quick Note OK. Slowest tab/page: " + slowest + " ms");
+                result.putString("clicks", "25+25 notes, tabs and pages (PixelCopy), list, grid, disconnected host recovery and Quick Note OK. Slowest tab/page: " + slowest + " ms");
             }
         } catch (Throwable e) {
             shown = false;
