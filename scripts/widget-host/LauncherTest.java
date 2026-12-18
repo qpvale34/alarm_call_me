@@ -4,6 +4,11 @@ import android.app.Instrumentation;
 import android.app.Activity;
 import android.view.accessibility.AccessibilityNodeInfo;
 import android.view.MotionEvent;
+import android.graphics.Bitmap;
+import android.graphics.Rect;
+import android.view.PixelCopy;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.TimeUnit;
 import android.appwidget.AppWidgetHost;
 import android.appwidget.AppWidgetHostView;
 import android.appwidget.AppWidgetManager;
@@ -20,7 +25,7 @@ import android.widget.TextView;
 public class LauncherTest extends Instrumentation {
     public static class Home extends Activity {}
     private static final String APP = "com.notecaller.app";
-    private static final String TITLE = "Launcher test note";
+    private static final String TITLE = "Sample note ";
 
     // This instrumentation runs separately, before any widget is bound.
     public static class Seed extends Instrumentation {
@@ -124,32 +129,71 @@ public class LauncherTest extends Instrumentation {
     }
 
     private long slowest = 0;
-    private void changePage(String control, String prefix, String page) {
+    // Read the actual host window, not just the RemoteViews text model. Only
+    // the synthetic first title is sampled and no screenshot leaves memory.
+    private int titlePixels() throws Exception {
+        Bitmap sample = Bitmap.createBitmap(160, 24, Bitmap.Config.ARGB_8888);
+        CountDownLatch done = new CountDownLatch(1);
+        int[] status = {-1};
+        runOnMainSync(() -> {
+            View title = find("widget_slot_0_title");
+            int[] xy = new int[2];
+            title.getLocationInWindow(xy);
+            Rect bounds = new Rect(xy[0], xy[1], xy[0] + title.getWidth(), xy[1] + title.getHeight());
+            PixelCopy.request(home.getWindow(), bounds, sample, result -> {
+                status[0] = result;
+                done.countDown();
+            }, home.getWindow().getDecorView().getHandler());
+        });
+        if (!done.await(3, TimeUnit.SECONDS) || status[0] != PixelCopy.SUCCESS) {
+            throw new AssertionError("Host title capture failed: " + status[0]);
+        }
+        int[] pixels = new int[sample.getWidth() * sample.getHeight()];
+        sample.getPixels(pixels, 0, sample.getWidth(), 0, 0, sample.getWidth(), sample.getHeight());
+        sample.recycle();
+        return java.util.Arrays.hashCode(pixels);
+    }
+
+    private void changePage(String control, String prefix, String page) throws Exception {
+        await(() -> home.hasWindowFocus() && find("widget_slot_0_title") != null
+                && find("widget_slot_0_title").getHeight() > 0, "rendered title");
+        int before = titlePixels();
         String[] old = {""};
         runOnMainSync(() -> old[0] = firstTitle());
         long start = SystemClock.elapsedRealtime();
         tap(control);
         await(() -> {
             TextView indicator = (TextView) find("widget_page_indicator");
-            return !old[0].equals(firstTitle()) && firstTitle().startsWith(prefix)
+            return home.hasWindowFocus() && !old[0].equals(firstTitle()) && firstTitle().startsWith(prefix)
                     && indicator != null && indicator.isShown()
                     && indicator.getText().toString().startsWith(page + " / ");
         }, control + " did not repaint the same widget on page " + page);
+        while (titlePixels() == before) {
+            if (SystemClock.elapsedRealtime() - start > 2500) {
+                throw new AssertionError("Saved selection did not reach the window: " + control);
+            }
+            SystemClock.sleep(40);
+        }
         slowest = Math.max(slowest, SystemClock.elapsedRealtime() - start);
         if (slowest > 2500) throw new AssertionError("Delayed widget update: " + slowest + " ms");
     }
 
     private void checkTaps(AppWidgetHost host, AppWidgetManager manager) throws Exception {
         changePage("widget_tab_past", "History ", "1");
+        // Allow the deferred host refresh to run. It must not reset the tab.
+        SystemClock.sleep(550);
+        await(() -> firstTitle().startsWith("History "), "persistent Past selection");
         changePage("widget_page_next", "History ", "2");
         changePage("widget_page_prev", "History ", "1");
         changePage("widget_tab_active", TITLE, "1");
         changePage("widget_page_next", TITLE, "2");
         changePage("widget_page_prev", TITLE, "1");
         tap("widget_layout_toggle");
-        await(() -> find("widget_grid_row_0") == null, "list layout");
+        await(() -> home.hasWindowFocus() && firstTitle().startsWith(TITLE)
+                && find("widget_grid_row_0") == null, "list layout");
         tap("widget_layout_toggle");
-        await(() -> find("widget_grid_row_0") != null, "grid layout");
+        await(() -> home.hasWindowFocus() && firstTitle().startsWith(TITLE)
+                && find("widget_grid_row_0") != null, "grid layout");
         android.util.Log.i("WidgetTapTest", "Tabs, list and grid OK");
 
         int quick = host.allocateAppWidgetId();
@@ -239,7 +283,7 @@ public class LauncherTest extends Instrumentation {
             result.putString("host", "setup=" + config + " views=" + count + " text=" + labels);
             if (shown && !locked) {
                 checkTaps(host, manager);
-                result.putString("clicks", "25+25 notes, tabs, pages, list, grid and Quick Note OK. Slowest tab/page: " + slowest + " ms");
+                result.putString("clicks", "25+25 notes, tabs and pages (PixelCopy), list, grid and Quick Note OK. Slowest tab/page: " + slowest + " ms");
             }
         } catch (Throwable e) {
             shown = false;

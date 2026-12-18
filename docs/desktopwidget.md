@@ -25,6 +25,12 @@
 
 ## Yayın kontrolü
 
+Sekme, sayfa ve görünüm düğmeleri artık özel, penceresiz `WidgetCommandActivity` üzerinden çalışır. Tek widget varsa ilk yayında sağlayıcı bileşenini, birden fazlaysa her birinin kendi kimliğini ve ölçülerini kullan. 350 ms sonraki kontrolde güncel kimlikleri tekrar oku. Eski sürümden kalan yayınları almaya devam et. Başlatıcıyı ana uygulama ekranına yönlendirme.
+
+Üst sıra beş simgeden oluşur. Yazılı etiketleri kaldırırken erişilebilirlik açıklamalarını koru. Kart, sekme ve dış çerçeve çizimleri `widget_card_frame`, `widget_tab_raised`, `widget_tab_pressed` ve `widget_outer_frame` kaynaklarındadır. Android başlatıcısı dış köşeleri kendi ayarına göre kesebilir.
+
+Sekme ve sayfa testi, aynı ana ekran penceresindeki ilk kart başlığının piksellerini PixelCopy ile dokunuştan önce ve sonra karşılaştırır. Görseli kaydetmez. Yalnızca kayıtlı seçimin değişmesi testi geçirmez.
+
 GitHub Actions üzerinden Flutter analiz ve testlerini, ardından `build-android-apk.yml` iş akışını `verify_android=true` ile çalıştır. `HomeNoteWidgetHostTest` ilk yerleşim, MIUI bildirimi, başlangıç görünümüne zorla dönüş ve boyut değişimini sınar. `HomeNoteWidgetRenderingTest` kartlar ve tıklama hedeflerini denetler. `scripts/widget-host` ayrı bir Android ana ekran uygulamasında kilitli kurulum ile 25 aktif ve 25 geçmiş örnek notu dener.
 
 Gerçek MIUI veya HyperOS cihazında mevcut widget’ı kaldırmadan APK yükseltmesini, ilk eklemeyi, uygulama kapalıyken sekme ve sayfa geçişlerini, not ekleme, düzenleme, silme ve yeniden başlatmayı kontrol et. Seçimin yalnızca kaydedilmesi yeterli değildir. Görünen başlık ve sayfa numarası da değişmelidir. Android emülatörü üreticiye özgü ana ekran davranışını doğrulamaz.

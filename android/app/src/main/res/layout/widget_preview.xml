@@ -1,142 +1,101 @@
 <?xml version="1.0" encoding="utf-8"?>
-<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
-    android:id="@+id/widget_preview_root"
-    android:layout_width="match_parent"
-    android:layout_height="match_parent"
-    android:background="@drawable/widget_neumorphic_border"
-    android:orientation="vertical"
-    android:padding="10dp">
-
-    <!-- Quick Actions Row (4 Items: Note, Voice, Image, Link) -->
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android" android:id="@+id/widget_preview_root" android:layout_width="match_parent" android:layout_height="match_parent" android:background="@drawable/widget_outer_frame" android:orientation="vertical" android:padding="10dp">
     <LinearLayout
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:layout_marginBottom="6dp"
         android:gravity="center"
         android:orientation="horizontal">
-
         <LinearLayout
             android:layout_width="0dp"
             android:layout_height="wrap_content"
             android:layout_weight="1"
             android:gravity="center"
-            android:orientation="vertical">
-
+            android:orientation="vertical"
+            android:contentDescription="@string/widget_preview_action_note">
             <FrameLayout
                 android:layout_width="42dp"
                 android:layout_height="42dp"
                 android:background="@drawable/btn_quick_action_circle">
-
                 <ImageView
                     android:layout_width="24dp"
                     android:layout_height="24dp"
                     android:layout_gravity="center"
-                    android:src="@drawable/ic_ref_note" />
+                    android:src="@drawable/ic_ref_note"
+                    android:adjustViewBounds="true" />
             </FrameLayout>
-
-            <TextView
-                android:id="@+id/widget_preview_action_note_label"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="2dp"
-                android:text="@string/widget_preview_action_note"
-                android:textColor="#5F6368"
-                android:textSize="10sp"
-                android:textStyle="bold" />
         </LinearLayout>
-
         <LinearLayout
             android:layout_width="0dp"
             android:layout_height="wrap_content"
             android:layout_weight="1"
             android:gravity="center"
-            android:orientation="vertical">
-
+            android:orientation="vertical"
+            android:contentDescription="@string/widget_preview_action_voice">
             <FrameLayout
                 android:layout_width="42dp"
                 android:layout_height="42dp"
                 android:background="@drawable/btn_quick_action_circle">
-
                 <ImageView
                     android:layout_width="24dp"
                     android:layout_height="24dp"
                     android:layout_gravity="center"
-                    android:src="@drawable/ic_ref_voice" />
+                    android:src="@drawable/ic_ref_voice"
+                    android:adjustViewBounds="true" />
             </FrameLayout>
-
-            <TextView
-                android:id="@+id/widget_preview_action_voice_label"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="2dp"
-                android:text="@string/widget_preview_action_voice"
-                android:textColor="#5F6368"
-                android:textSize="10sp"
-                android:textStyle="bold" />
         </LinearLayout>
-
         <LinearLayout
             android:layout_width="0dp"
             android:layout_height="wrap_content"
             android:layout_weight="1"
             android:gravity="center"
-            android:orientation="vertical">
-
+            android:orientation="vertical"
+            android:contentDescription="@string/widget_preview_action_image">
             <FrameLayout
                 android:layout_width="42dp"
                 android:layout_height="42dp"
                 android:background="@drawable/btn_quick_action_circle">
-
                 <ImageView
                     android:layout_width="24dp"
                     android:layout_height="24dp"
                     android:layout_gravity="center"
-                    android:src="@drawable/ic_ref_image" />
+                    android:src="@drawable/ic_ref_image"
+                    android:adjustViewBounds="true" />
             </FrameLayout>
-
-            <TextView
-                android:id="@+id/widget_preview_action_image_label"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="2dp"
-                android:text="@string/widget_preview_action_image"
-                android:textColor="#5F6368"
-                android:textSize="10sp"
-                android:textStyle="bold" />
         </LinearLayout>
-
         <LinearLayout
             android:layout_width="0dp"
             android:layout_height="wrap_content"
             android:layout_weight="1"
             android:gravity="center"
-            android:orientation="vertical">
-
+            android:orientation="vertical"
+            android:contentDescription="@string/widget_preview_action_link">
             <FrameLayout
                 android:layout_width="42dp"
                 android:layout_height="42dp"
                 android:background="@drawable/btn_quick_action_circle">
-
                 <ImageView
                     android:layout_width="24dp"
                     android:layout_height="24dp"
                     android:layout_gravity="center"
-                    android:src="@drawable/ic_ref_link" />
+                    android:src="@drawable/ic_ref_link"
+                    android:adjustViewBounds="true" />
             </FrameLayout>
-
-            <TextView
-                android:id="@+id/widget_preview_action_link_label"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="2dp"
-                android:text="@string/widget_preview_action_link"
-                android:textColor="#5F6368"
-                android:textSize="10sp"
-                android:textStyle="bold" />
+        </LinearLayout>
+        <LinearLayout
+            android:layout_width="0dp"
+            android:layout_height="42dp"
+            android:layout_weight="1"
+            android:gravity="center">
+            <ImageView
+                android:layout_width="42dp"
+                android:layout_height="42dp"
+                android:background="@drawable/btn_quick_action_circle"
+                android:padding="9dp"
+                android:scaleType="fitCenter"
+                android:src="@drawable/widget_ic_grid" />
         </LinearLayout>
     </LinearLayout>
-
-    <!-- Tabs Row -->
     <LinearLayout
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
@@ -144,31 +103,26 @@
         android:orientation="horizontal"
         android:paddingTop="1dp"
         android:paddingBottom="6dp">
-
         <FrameLayout
             android:layout_width="0dp"
             android:layout_height="34dp"
             android:layout_marginEnd="5dp"
             android:layout_weight="1">
-
             <ImageView
                 android:layout_width="match_parent"
                 android:layout_height="match_parent"
                 android:scaleType="fitXY"
-                android:src="@drawable/neu_pressed" />
-
+                android:src="@drawable/widget_tab_pressed" />
             <LinearLayout
                 android:layout_width="match_parent"
                 android:layout_height="match_parent"
                 android:gravity="center"
                 android:orientation="horizontal">
-
                 <ImageView
                     android:layout_width="15dp"
                     android:layout_height="15dp"
                     android:scaleType="fitCenter"
                     android:src="@drawable/ic_tab_active_orange" />
-
                 <TextView
                     android:id="@+id/widget_preview_tab_active_text"
                     android:layout_width="wrap_content"
@@ -182,31 +136,26 @@
                     android:textStyle="bold" />
             </LinearLayout>
         </FrameLayout>
-
         <FrameLayout
             android:layout_width="0dp"
             android:layout_height="34dp"
             android:layout_marginStart="5dp"
             android:layout_weight="1">
-
             <ImageView
                 android:layout_width="match_parent"
                 android:layout_height="match_parent"
                 android:scaleType="fitXY"
-                android:src="@drawable/neu_flat" />
-
+                android:src="@drawable/widget_tab_raised" />
             <LinearLayout
                 android:layout_width="match_parent"
                 android:layout_height="match_parent"
                 android:gravity="center"
                 android:orientation="horizontal">
-
                 <ImageView
                     android:layout_width="15dp"
                     android:layout_height="15dp"
                     android:scaleType="fitCenter"
                     android:src="@drawable/ic_tab_past_grey" />
-
                 <TextView
                     android:id="@+id/widget_preview_tab_past_text"
                     android:layout_width="wrap_content"
@@ -220,49 +169,45 @@
                     android:textStyle="bold" />
             </LinearLayout>
         </FrameLayout>
-
-        <ImageView
-            android:layout_width="40dp"
-            android:layout_height="34dp"
-            android:layout_marginStart="5dp"
-            android:background="@drawable/neu_flat"
-            android:padding="7dp"
-            android:scaleType="centerInside"
-            android:src="@drawable/widget_ic_grid" />
     </LinearLayout>
-
-    <!-- The picker uses the same styles as the launcher with sample text only. -->
     <LinearLayout
-        android:id="@+id/widget_preview_card_1"
-        style="@style/WidgetNoteCard"
+        android:id="@+id/widget_preview_card_1" style="@style/WidgetNoteCard"
         android:layout_height="77dp"
         android:gravity="center_vertical"
         android:clickable="false"
         android:focusable="false"
         android:visibility="visible">
-
-        <TextView android:id="@+id/widget_preview_item_1_title" style="@style/WidgetNoteTitle" android:text="@string/widget_preview_item_1_title" />
-        <TextView android:id="@+id/widget_preview_item_1_content" style="@style/WidgetNotePreview" android:text="@string/widget_preview_item_1_content" />
+        <TextView
+            android:id="@+id/widget_preview_item_1_title" style="@style/WidgetNoteTitle"
+            android:text="@string/widget_preview_item_1_title" />
+        <TextView
+            android:id="@+id/widget_preview_item_1_content" style="@style/WidgetNotePreview"
+            android:text="@string/widget_preview_item_1_content" />
         <LinearLayout style="@style/WidgetNoteFooter">
             <ImageView style="@style/WidgetNotePin" android:visibility="visible" />
-            <TextView android:id="@+id/widget_preview_item_1_date" style="@style/WidgetNoteDate" android:text="@string/widget_preview_item_1_date" />
+            <TextView
+                android:id="@+id/widget_preview_item_1_date" style="@style/WidgetNoteDate"
+                android:text="@string/widget_preview_item_1_date" />
             <ImageView style="@style/WidgetNoteDelivery" android:src="@drawable/widget_ic_call" android:visibility="visible" />
         </LinearLayout>
     </LinearLayout>
-
     <LinearLayout
-        android:id="@+id/widget_preview_card_2"
-        style="@style/WidgetNoteCard"
+        android:id="@+id/widget_preview_card_2" style="@style/WidgetNoteCard"
         android:layout_height="77dp"
         android:gravity="center_vertical"
         android:clickable="false"
         android:focusable="false"
         android:visibility="visible">
-
-        <TextView android:id="@+id/widget_preview_item_2_title" style="@style/WidgetNoteTitle" android:text="@string/widget_preview_item_2_title" />
-        <TextView android:id="@+id/widget_preview_item_2_content" style="@style/WidgetNotePreview" android:text="@string/widget_preview_item_2_content" />
+        <TextView
+            android:id="@+id/widget_preview_item_2_title" style="@style/WidgetNoteTitle"
+            android:text="@string/widget_preview_item_2_title" />
+        <TextView
+            android:id="@+id/widget_preview_item_2_content" style="@style/WidgetNotePreview"
+            android:text="@string/widget_preview_item_2_content" />
         <LinearLayout style="@style/WidgetNoteFooter">
-            <TextView android:id="@+id/widget_preview_item_2_date" style="@style/WidgetNoteDate" android:text="@string/widget_preview_item_2_date" />
+            <TextView
+                android:id="@+id/widget_preview_item_2_date" style="@style/WidgetNoteDate"
+                android:text="@string/widget_preview_item_2_date" />
             <ImageView style="@style/WidgetNoteDelivery" android:src="@drawable/widget_ic_notification" android:visibility="visible" />
         </LinearLayout>
     </LinearLayout>

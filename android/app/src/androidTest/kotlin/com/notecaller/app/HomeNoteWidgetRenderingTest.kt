@@ -106,6 +106,16 @@ class HomeNoteWidgetRenderingTest {
                 }
                 assertTrue(footer.top >= content.bottom)
                 assertTrue(footer.bottom <= root.findViewById<View>(R.id.widget_slot_0).height)
+                val toggle = root.findViewById<View>(R.id.widget_layout_toggle)
+                val actions = root.findViewById<View>(R.id.widget_action_note).parent as android.view.ViewGroup
+                assertEquals(5, actions.childCount)
+                assertSame(actions.getChildAt(4), toggle.parent)
+                assertTrue(actions.bottom <= root.findViewById<View>(R.id.tab_container).top)
+                for (i in 0..3) {
+                    val shortcut = actions.getChildAt(i) as android.view.ViewGroup
+                    assertEquals(1, shortcut.childCount)
+                    assertTrue(!shortcut.contentDescription.isNullOrBlank())
+                }
                 assertEquals("Note 1", root.findViewById<TextView>(R.id.widget_slot_0_title).text.toString())
                 assertEquals("Note 2", root.findViewById<TextView>(R.id.widget_slot_1_title).text.toString())
                 assertEquals(View.GONE, root.findViewById<View>(R.id.widget_grid_row_1).visibility)

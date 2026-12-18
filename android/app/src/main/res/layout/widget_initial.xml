@@ -2,7 +2,7 @@
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
-    android:background="@drawable/widget_neumorphic_border"
+    android:background="@drawable/widget_outer_frame"
     android:orientation="vertical"
     android:padding="8dp">
 

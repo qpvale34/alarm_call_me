@@ -84,10 +84,6 @@ internal object AppLanguageController {
         val strings = NotificationLocale.localizedContext(context, language)
         return RemoteViews(context.packageName, R.layout.widget_preview).apply {
             fun label(view: Int, text: Int) = setTextViewText(view, strings.getString(text))
-            label(R.id.widget_preview_action_note_label, R.string.widget_preview_action_note)
-            label(R.id.widget_preview_action_voice_label, R.string.widget_preview_action_voice)
-            label(R.id.widget_preview_action_image_label, R.string.widget_preview_action_image)
-            label(R.id.widget_preview_action_link_label, R.string.widget_preview_action_link)
             label(R.id.widget_preview_tab_active_text, R.string.widget_preview_tab_active)
             label(R.id.widget_preview_tab_past_text, R.string.widget_preview_tab_past)
             label(R.id.widget_preview_item_1_title, R.string.widget_preview_item_1_title)
