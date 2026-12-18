@@ -261,8 +261,8 @@ public class LauncherTest extends Instrumentation {
                     && bottomInHost(row1) <= topInHost(pager)
                     && bottomInHost(pager) <= view.getHeight() - view.getPaddingBottom();
         }, "shortened 317dp host must show 2 uncut rows + pager 1 / 7");
-        changePage("widget_page_next", TITLE + " 5", "2");
-        changePage("widget_page_prev", TITLE + " 1", "1");
+        changePage("widget_page_next", TITLE + "5", "2");
+        changePage("widget_page_prev", TITLE + "1", "1");
 
         runOnMainSync(() -> resizeContent(345, 240));
         await(() -> {
@@ -278,7 +278,7 @@ public class LauncherTest extends Instrumentation {
                     && bottomInHost(row0) <= topInHost(pager)
                     && bottomInHost(pager) <= view.getHeight() - view.getPaddingBottom();
         }, "shortened 240dp host must show 1 uncut row + pager 1 / 13");
-        changePage("widget_page_next", TITLE + " 3", "2");
+        changePage("widget_page_next", TITLE + "3", "2");
         android.util.Log.i("WidgetTapTest", "Shortened heights 317dp and 240dp no-clip OK");
     }
 
