@@ -360,6 +360,7 @@ class HomeNoteWidgetProvider : AppWidgetProvider() {
         fun refreshAll(
             context: Context,
             candidateIds: IntArray? = null,
+            interactive: Boolean = false,
         ): Boolean {
             return try {
                 val appContext = context.applicationContext ?: context
@@ -374,6 +375,7 @@ class HomeNoteWidgetProvider : AppWidgetProvider() {
                     appWidgetManager = appWidgetManager,
                     appWidgetIds = widgetIds,
                     widgetData = prefs,
+                    interactive = interactive,
                 )
             } catch (e: Throwable) {
                 Log.e(TAG, "Error in refreshAll: ${e.message}")
@@ -675,7 +677,7 @@ class HomeNoteWidgetProvider : AppWidgetProvider() {
                     val nextTab = if (intent.action == ACTION_TAB_ACTIVE) "active" else "past"
                     WidgetItemRenderer.setCurrentTab(appContext, nextTab)
                     cancelPendingRecheck()
-                    refreshAll(appContext, extraIds)
+                    refreshAll(appContext, extraIds, interactive = true)
                 }
                 ACTION_TOGGLE_LAYOUT -> {
                     val manager = AppWidgetManager.getInstance(appContext)
@@ -688,7 +690,7 @@ class HomeNoteWidgetProvider : AppWidgetProvider() {
                     val options = widgetOptions(manager, targetId)
                     prefs.edit().putBoolean("widget_grid_$targetId", !usesGrid(options, prefs, targetId)).commit()
                     cancelPendingRecheck()
-                    refreshAll(appContext, extraIds)
+                    refreshAll(appContext, extraIds, interactive = true)
                 }
                 ACTION_PAGE_PREV, ACTION_PAGE_NEXT -> {
                     val delta = if (intent.action == ACTION_PAGE_NEXT) 1 else -1
@@ -711,7 +713,7 @@ class HomeNoteWidgetProvider : AppWidgetProvider() {
                         WidgetItemRenderer.stepPage(appContext, delta, pageSize)
                     }
                     cancelPendingRecheck()
-                    refreshAll(appContext, extraIds)
+                    refreshAll(appContext, extraIds, interactive = true)
                 }
                 ACTION_REFRESH -> {
                     cancelPendingRecheck()
@@ -748,7 +750,7 @@ class HomeNoteWidgetProvider : AppWidgetProvider() {
                     )
                     if (id != AppWidgetManager.INVALID_APPWIDGET_ID) {
                         appContext.getSharedPreferences(WidgetItemRenderer.PREFS_NAME, Context.MODE_PRIVATE)
-                            .edit().remove("widget_grid_$id")
+                            .edit().remove("widget_grid_$id").remove("widget_base_$id")
                             .remove("widget_revision_$id").remove("widget_command_$id").apply()
                         onDeleted(appContext, intArrayOf(id))
                     }
@@ -806,6 +808,7 @@ class HomeNoteWidgetProvider : AppWidgetProvider() {
         appWidgetIds: IntArray,
         widgetData: SharedPreferences,
         resizedWidget: Pair<Int, Bundle>? = null,
+        interactive: Boolean = false,
     ): Boolean {
         return synchronized(refreshLock) {
             val unlocked = WidgetPremiumGate.isUnlocked(context)
@@ -818,7 +821,10 @@ class HomeNoteWidgetProvider : AppWidgetProvider() {
                             ComponentName(context, HomeNoteWidgetProvider::class.java), locked,
                         )
                     } else {
-                        lockedIds.forEach { appWidgetManager.updateAppWidget(it, locked) }
+                        lockedIds.forEach {
+                            widgetData.edit().remove("widget_base_$it").apply()
+                            appWidgetManager.updateAppWidget(it, locked)
+                        }
                     }
                     return@synchronized true
                 }
@@ -870,8 +876,23 @@ class HomeNoteWidgetProvider : AppWidgetProvider() {
                             grid = grid,
                             narrow = options.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH) in 1..169,
                         )
-                        appWidgetManager.updateAppWidget(widgetId, views)
+                        // Partial updates require a full base for this precise widget.
+                        // The host keeps the same control tree across all three commands.
+                        val key = "widget_base_$widgetId"
+                        val stable = !useSizeMap(options) && views.layoutId in
+                            listOf(R.layout.widget_layout_grid_small, R.layout.widget_layout_grid) &&
+                            snapshot.privacyMode == PrivacyWidgetRedactor.FULL
+                        val previous = widgetData.getInt(key, 0)
+                        val next = if (stable) views.layoutId else 0
+                        val patched = interactive && stable && previous == next && runCatching {
+                            appWidgetManager.partiallyUpdateAppWidget(intArrayOf(widgetId), views)
+                        }.onFailure { Log.w(TAG, "Partial update rejected for $widgetId", it) }.isSuccess
+                        if (!patched) {
+                            appWidgetManager.updateAppWidget(widgetId, views)
+                            if (previous != next) widgetData.edit().putInt(key, next).apply()
+                        }
                     } catch (e: Throwable) {
+                        widgetData.edit().remove("widget_base_$widgetId").apply()
                         Log.e(TAG, "Error updating widget $widgetId", e)
                         try {
                             val fallback = buildFallbackRemoteViews(context, widgetId)
@@ -900,6 +921,7 @@ class HomeNoteWidgetProvider : AppWidgetProvider() {
                     }
                 }
                 recoveryIds.forEach { widgetId ->
+                    widgetData.edit().remove("widget_base_$widgetId").apply()
                     try {
                         appWidgetManager.updateAppWidget(
                             widgetId,
@@ -1004,6 +1026,8 @@ class HomeNoteWidgetProvider : AppWidgetProvider() {
                 displayFormatter = displayFormatter,
                 pageSize = defaultPageSize,
                 useHostPageSize = true,
+                // Size the common hierarchy for either tab, even on an empty last page.
+                sharedRows = resolvePageSize(options, grid = false, itemCount = 0),
                 grid = grid,
                 narrow = narrow,
             )
@@ -1051,6 +1075,7 @@ class HomeNoteWidgetProvider : AppWidgetProvider() {
         grid: Boolean = false,
         narrow: Boolean = false,
         useHostPageSize: Boolean = false,
+        sharedRows: Int = 0,
     ): RemoteViews {
         if (pageSize == 0) return buildFallbackRemoteViews(context, widgetId, snapshot)
         val currentTab = snapshot.currentTab
@@ -1060,19 +1085,17 @@ class HomeNoteWidgetProvider : AppWidgetProvider() {
         val titleOnly = snapshot.privacyMode == PrivacyWidgetRedactor.TITLE_ONLY
         val hidden = snapshot.privacyMode == PrivacyWidgetRedactor.HIDDEN
 
-        val small = minOf(pageSize, items.size) <= SMALL_SLOT_COUNT
-        // Changing the resource ID forces a fresh inflate even when the
-        // launcher would otherwise reapply a stale same-layout hierarchy.
-        // Both IDs reference the exact same XML, never two copies of the UI.
-        val alternate = useHostPageSize && WidgetItemRenderer.alternateLayout(widgetData)
+        // A single-size host can keep the same weighted row in both modes.
+        // With the second cell GONE the first cell takes the full row.
+        // Very tall list hosts still have the original 25 independent slots.
+        val shared = sharedRows in 1 until GRID_ROW_IDS.size
+        val twoCellRows = shared || grid
+        val small = if (shared) sharedRows <= SMALL_SLOT_COUNT / 2
+            else minOf(pageSize, items.size) <= SMALL_SLOT_COUNT
         val layout = when {
-            alternate && small && grid -> R.layout.widget_layout_grid_small_alt
-            alternate && small -> R.layout.widget_layout_small_alt
-            alternate && grid -> R.layout.widget_layout_grid_alt
-            alternate -> R.layout.widget_layout_alt
-            small && grid -> R.layout.widget_layout_grid_small
+            small && twoCellRows -> R.layout.widget_layout_grid_small
             small -> R.layout.widget_layout_small
-            grid -> R.layout.widget_layout_grid
+            twoCellRows -> R.layout.widget_layout_grid
             else -> R.layout.widget_layout
         }
         val slotCount = if (small) SMALL_SLOT_COUNT else SLOT_IDS.size
@@ -1169,16 +1192,23 @@ class HomeNoteWidgetProvider : AppWidgetProvider() {
                 val startIndex = clampedPage * safePageSize
                 val endIndex = minOf(startIndex + safePageSize, items.size)
                 val visibleCount = endIndex - startIndex
-                if (grid) {
+                if (twoCellRows) {
+                    val columns = if (grid) 2 else 1
                     for (index in 0 until rowCount) {
-                        setViewVisibility(GRID_ROW_IDS[index], if (index * 2 < visibleCount) View.VISIBLE else View.GONE)
+                        setViewVisibility(GRID_ROW_IDS[index],
+                            if (index * columns < visibleCount) View.VISIBLE else View.GONE)
                     }
                 }
 
                 for (slotIndex in 0 until slotCount) {
                     val slot = SLOT_IDS[slotIndex]
-                    if (slotIndex < visibleCount) {
-                        val item = items[startIndex + slotIndex]
+                    if (shared && !grid && slotIndex % 2 != 0) {
+                        setViewVisibility(slot.root, View.GONE)
+                        continue
+                    }
+                    val itemIndex = if (shared && !grid) slotIndex / 2 else slotIndex
+                    if (itemIndex < visibleCount) {
+                        val item = items[startIndex + itemIndex]
                         setViewVisibility(slot.root, View.VISIBLE)
 
                         val displayTitle = when {

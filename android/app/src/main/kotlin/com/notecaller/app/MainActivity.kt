@@ -296,18 +296,9 @@ class MainActivity : FlutterActivity() {
         consumedUri?.let { pendingNavigationUris.addLast(it) }
         super.onCreate(savedInstanceState)
         configureLockScreenFlags()
-        HomeNoteWidgetProvider.refreshAllAsync(applicationContext)
+        // Flutter publishes a fresh snapshot on startup, resume and pause.
+        // Do not race it with three extra publications of the old snapshot.
         Log.d(TAG, "onCreate deepLinkPresent=${consumedUri != null}")
-    }
-
-    override fun onResume() {
-        super.onResume()
-        HomeNoteWidgetProvider.refreshAllAsync(applicationContext)
-    }
-
-    override fun onPause() {
-        super.onPause()
-        HomeNoteWidgetProvider.refreshAllAsync(applicationContext)
     }
 
     override fun dispatchKeyEvent(event: KeyEvent): Boolean {

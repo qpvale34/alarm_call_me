@@ -175,7 +175,7 @@ public class LauncherTest extends Instrumentation {
         await(() -> {
             TextView indicator = (TextView) find("widget_page_indicator");
             return home.hasWindowFocus()
-                    && (!singleSize || find("widget_slot_0_title") != previousTitle[0])
+                    && (!singleSize || find("widget_slot_0_title") == previousTitle[0])
                     && !old[0].equals(firstTitle()) && firstTitle().startsWith(prefix)
                     && indicator != null && indicator.isShown()
                     && indicator.getText().toString().startsWith(page + " / ");
@@ -202,10 +202,24 @@ public class LauncherTest extends Instrumentation {
         changePage("widget_page_prev", TITLE, "1");
         tap("widget_layout_toggle");
         await(() -> home.hasWindowFocus() && firstTitle().startsWith(TITLE)
-                && find("widget_grid_row_0") == null, "list layout");
+                && !find("widget_slot_1").isShown()
+                && find("widget_slot_0").getWidth() > view.getWidth() * 0.75
+                && ((TextView) find("widget_slot_2_title")).getText().toString().equals(TITLE + "2"),
+                "full-width list with consecutive notes");
+        changePage("widget_page_next", TITLE + "4", "2");
+        changePage("widget_page_prev", TITLE + "1", "1");
+        changePage("widget_tab_past", "History ", "1");
+        changePage("widget_tab_active", TITLE, "1");
         tap("widget_layout_toggle");
         await(() -> home.hasWindowFocus() && firstTitle().startsWith(TITLE)
-                && find("widget_grid_row_0") != null, "grid layout");
+                && find("widget_slot_1").isShown()
+                && find("widget_slot_0").getWidth() < view.getWidth() / 2
+                && ((TextView) find("widget_slot_1_title")).getText().toString().equals(TITLE + "2"),
+                "two-column grid with consecutive notes");
+        changePage("widget_page_prev", TITLE + "25", "5");
+        await(() -> !find("widget_slot_1").isShown() && !find("widget_grid_row_1").isShown(),
+                "last page must hide previous notes");
+        changePage("widget_page_next", TITLE + "1", "1");
         android.util.Log.i("WidgetTapTest", "Tabs, list and grid OK");
         checkShortenedHeightNoClip(manager);
 
