@@ -7,3 +7,11 @@ Ana widget iki sütunlu GridView kullanır. WidgetRemoteViewsService hücreleri 
 - Premium ve gizlilik denetimini hem sağlayıcıda hem hücre üretiminde koru. Örnek önizlemelerde kullanıcı verisi kullanma.
 - Hızlı Not ve Hızlı Ses Notu bağımsız kısayollardır. Dil ve Premium güncellendiğinde üç widget’ı birlikte yenile.
 - GitHub emülatöründe 50 notla en sona ve başa kaydırmayı, iki sütunu, artı düğmesini ve iki kısayolu denetle. Xiaomi ana ekranı için gerçek cihaz kontrolü ayrıca gerekir.
+
+## Kaldırmadan yenileme
+
+- Ana ekran aynı servis Intent’ini yeniden uygularken eski GridView bağdaştırıcısını koruyabilir. Android 15 testinde ayrı liste bildirimi olmadan tam güncelleme gönderilince yeni kart yerine önceki kart kaldı.
+- İçerik değiştiğinde widget_grid_slot değerini veriyle birlikte kaydet. Dört bağlantı kimliğini sırayla kullan. Kimliğe widget numarası, dil, gizlilik ve yuva girer. Not başlığı ve metni girmez. Yalnızca Intent eklerini değiştirmek yeni bağlantı kurdurmaz.
+- updateAppWidget sonrasında notifyAppWidgetViewDataChanged çağrısını R.id.widget_notes_grid ile koru. onDataSetChanged veriyi yeniden okumalı. Yeniden kullanılan okuyucu da widget_revision değişimini kontrol etmeli.
+- GitHub emülatöründe WidgetFlow etiketiyle W2 veri alımını, W3 kaydı, W4 widget yayınını, W5 liste bildirimini, W6 veri okumasını, W7 ilk hücreyi izler. Aynı sürümü takip et. W5 sonrasında W6 yoksa kimlik, bağlı okuyucu ve ana ekranın bildirim teslimini ayrı ayrı kontrol et.
+- HomeNoteWidgetHostTest ile ayrı liste bildirimi olmadan ardışık düzenlemeleri, son notun silinmesini ve boş durumdan çıkışı dene. LauncherTest içinde Hızlı Not kaydının ilk bağlanan widget üzerinde göründüğünü doğrula.
