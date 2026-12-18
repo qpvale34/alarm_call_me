@@ -22,26 +22,8 @@ import java.util.Date
 import java.util.concurrent.Executors
 import java.util.concurrent.TimeUnit
 
-/**
- * Bulletproof static-slot RemoteViews AppWidgetProvider.
- *
- * Key reliability guarantees across Android 8-16 and OEM launchers (Xiaomi MIUI/HyperOS,
- * Samsung One UI, Oppo ColorOS, Huawei EMUI, Pixel Launcher):
- * 1. Renders visible note cards into pre-declared static slots in the widget layouts using
- *    only primitive API-1 RemoteViews operations (setTextViewText, setViewVisibility,
- *    setTextColor, setOnClickPendingIntent) — ZERO ListView, ZERO RemoteCollectionItems,
- *    ZERO RemoteViewsService, ZERO removeAllViews/addView nested RemoteViews bugs.
- * 2. Unions AppWidgetManager.getAppWidgetIds(...) with candidate EXTRA_APPWIDGET_IDS AND falls
- *    back to AppWidgetManager.updateAppWidget(ComponentName, RemoteViews) when getAppWidgetIds
- *    returns empty on MIUI/HyperOS so newly added or cached widgets are never skipped.
- * 3. Handles standard AppWidget actions, MIUI custom actions (`miui.appwidget.action.APPWIDGET_UPDATE`),
- *    reboot/unlock/upgrade intents, and unknown refresh intents safely.
- * 4. Interactive widget controls dispatch direct foreground broadcasts to this provider (zero popup
- *    Activity transitions, zero `updateAppWidgetOptions` rebind races) and publish API 31+ size-mapped
- *    `RemoteViews` height buckets so rows and pagination never clip when launchers report inflated bounds.
- * 5. Try a minimal clickable RemoteViews if an update fails.
- * 6. Never calls super.onReceive (R8 MemberRebindingAnalysis release safety).
- */
+/** The launcher scrolls a two-column collection. Older installed widgets
+ * may still send legacy tab/page broadcasts until the next full refresh. */
 class HomeNoteWidgetProvider : AppWidgetProvider() {
 
     private data class SlotViewIds(
@@ -360,7 +342,6 @@ class HomeNoteWidgetProvider : AppWidgetProvider() {
         fun refreshAll(
             context: Context,
             candidateIds: IntArray? = null,
-            interactive: Boolean = false,
         ): Boolean {
             return try {
                 val appContext = context.applicationContext ?: context
@@ -375,7 +356,6 @@ class HomeNoteWidgetProvider : AppWidgetProvider() {
                     appWidgetManager = appWidgetManager,
                     appWidgetIds = widgetIds,
                     widgetData = prefs,
-                    interactive = interactive,
                 )
             } catch (e: Throwable) {
                 Log.e(TAG, "Error in refreshAll: ${e.message}")
@@ -677,49 +657,8 @@ class HomeNoteWidgetProvider : AppWidgetProvider() {
                 return
             }
             when (intent.action) {
-                ACTION_TAB_ACTIVE, ACTION_TAB_PAST -> {
-                    val nextTab = if (intent.action == ACTION_TAB_ACTIVE) "active" else "past"
-                    WidgetItemRenderer.setCurrentTab(appContext, nextTab)
-                    cancelPendingRecheck()
-                    refreshAll(appContext, extraIds, interactive = true)
-                }
-                ACTION_TOGGLE_LAYOUT -> {
-                    val manager = AppWidgetManager.getInstance(appContext)
-                    val targetId = if (widgetId > 0) {
-                        widgetId
-                    } else {
-                        resolveAllWidgetIds(appContext, manager, extraIds).firstOrNull() ?: 0
-                    }
-                    val prefs = appContext.getSharedPreferences(WidgetItemRenderer.PREFS_NAME, Context.MODE_PRIVATE)
-                    val options = widgetOptions(manager, targetId)
-                    prefs.edit().putBoolean("widget_grid_$targetId", !usesGrid(options, prefs, targetId)).commit()
-                    cancelPendingRecheck()
-                    refreshAll(appContext, extraIds, interactive = true)
-                }
-                ACTION_PAGE_PREV, ACTION_PAGE_NEXT -> {
-                    val delta = if (intent.action == ACTION_PAGE_NEXT) 1 else -1
-                    val explicitPageSize = intent.getIntExtra(EXTRA_PAGE_SIZE, 0)
-                    val pageSize = if (explicitPageSize > 0) {
-                        explicitPageSize
-                    } else {
-                        val appWidgetManager = AppWidgetManager.getInstance(appContext)
-                        val targetId = if (widgetId != AppWidgetManager.INVALID_APPWIDGET_ID) {
-                            widgetId
-                        } else {
-                            resolveAllWidgetIds(appContext, appWidgetManager, extraIds).firstOrNull() ?: 0
-                        }
-                        val prefs = appContext.getSharedPreferences(WidgetItemRenderer.PREFS_NAME, Context.MODE_PRIVATE)
-                        val options = widgetOptions(appWidgetManager, targetId)
-                        resolvePageSize(options, usesGrid(options, prefs, targetId),
-                            WidgetItemRenderer.loadSnapshot(appContext).items.size)
-                    }
-                    if (pageSize > 0) {
-                        WidgetItemRenderer.stepPage(appContext, delta, pageSize)
-                    }
-                    cancelPendingRecheck()
-                    refreshAll(appContext, extraIds, interactive = true)
-                }
-                ACTION_REFRESH -> {
+                ACTION_TAB_ACTIVE, ACTION_TAB_PAST, ACTION_TOGGLE_LAYOUT,
+                ACTION_PAGE_PREV, ACTION_PAGE_NEXT, ACTION_REFRESH -> {
                     cancelPendingRecheck()
                     refreshAll(appContext, extraIds)
                 }
@@ -815,7 +754,6 @@ class HomeNoteWidgetProvider : AppWidgetProvider() {
         appWidgetIds: IntArray,
         widgetData: SharedPreferences,
         resizedWidget: Pair<Int, Bundle>? = null,
-        interactive: Boolean = false,
     ): Boolean = synchronized(refreshLock) {
         val ids = resolveAllWidgetIds(context, appWidgetManager, appWidgetIds)
         val unlocked = WidgetPremiumGate.isUnlocked(context)

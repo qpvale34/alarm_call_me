@@ -9,6 +9,7 @@ import android.content.Intent
 import android.os.Bundle
 import android.os.ParcelFileDescriptor
 import android.os.SystemClock
+import android.view.View
 import android.widget.RemoteViews
 import android.widget.TextView
 import androidx.test.platform.app.InstrumentationRegistry
@@ -64,7 +65,13 @@ class HomeNoteWidgetHostTest {
                 var actual: String? = null
                 do {
                     instrumentation.runOnMainSync {
-                        actual = view.findViewById<TextView>(R.id.widget_slot_0_title)?.text?.toString()
+                        // A collection only requests visible children after a layout
+                        // pass. This host is constructed outside an Activity.
+                        val size = (340 * context.resources.displayMetrics.density).toInt()
+                        val spec = View.MeasureSpec.makeMeasureSpec(size, View.MeasureSpec.EXACTLY)
+                        view.measure(spec, spec)
+                        view.layout(0, 0, size, size)
+                        actual = view.findViewById<TextView>(R.id.widget_item_title)?.text?.toString()
                     }
                     if (actual == expected) return
                     SystemClock.sleep(50)
@@ -106,6 +113,35 @@ class HomeNoteWidgetHostTest {
                 putInt(AppWidgetManager.OPTION_APPWIDGET_MIN_HEIGHT, 475)
             })
             awaitTitle("Resized")
+
+            // Stale tabs and previous page limits must not hide notes.
+            val active = org.json.JSONArray()
+            for (index in 1..30) {
+                active.put(org.json.JSONObject().put("id", "n$index").put("title", "Note $index")
+                    .put("alarmEpochMs", System.currentTimeMillis() + 86400000L * index))
+            }
+            val past = org.json.JSONArray()
+                .put(org.json.JSONObject().put("id", "recent").put("title", "Recent").put("alarmEpochMs", 2000L))
+                .put(org.json.JSONObject().put("id", "pin").put("title", "Pinned").put("alarmEpochMs", 1000L).put("isPinned", 1))
+            val raw = org.json.JSONObject().put("active", active).put("past", past)
+            check(prefs.edit().putString(WidgetItemRenderer.KEY_SNAPSHOT_V2, raw.toString())
+                .putString(WidgetItemRenderer.KEY_WIDGET_TAB, "past").commit())
+            val factory = WidgetRemoteViewsFactory(context)
+            factory.onCreate()
+            try {
+                check(factory.getCount() == 32)
+                instrumentation.runOnMainSync {
+                    fun titleAt(index: Int): TextView = factory.getViewAt(index)
+                        .apply(context, null).findViewById(R.id.widget_item_title)
+                    check(titleAt(0).text.toString() == "Note 1")
+                    check(titleAt(29).text.toString() == "Note 30")
+                    check(titleAt(30).text.toString() == "Pinned")
+                    check(titleAt(31).text.toString() == "Recent")
+                    check(titleAt(30).currentTextColor != titleAt(0).currentTextColor)
+                }
+            } finally {
+                factory.onDestroy()
+            }
         } finally {
             host.stopListening()
             host.deleteHost()
