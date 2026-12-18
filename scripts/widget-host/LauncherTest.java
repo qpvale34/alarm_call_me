@@ -134,6 +134,7 @@ public class LauncherTest extends Instrumentation {
     }
 
     private long slowest = 0;
+    private boolean singleSize = true;
     // Read the actual host window, not just the RemoteViews text model. Only
     // the synthetic first title is sampled and no screenshot leaves memory.
     private int titlePixels() throws Exception {
@@ -164,12 +165,18 @@ public class LauncherTest extends Instrumentation {
                 && find("widget_slot_0_title").getHeight() > 0, "rendered title");
         int before = titlePixels();
         String[] old = {""};
-        runOnMainSync(() -> old[0] = firstTitle());
+        View[] previousTitle = new View[1];
+        runOnMainSync(() -> {
+            old[0] = firstTitle();
+            previousTitle[0] = find("widget_slot_0_title");
+        });
         long start = SystemClock.elapsedRealtime();
         tap(control);
         await(() -> {
             TextView indicator = (TextView) find("widget_page_indicator");
-            return home.hasWindowFocus() && !old[0].equals(firstTitle()) && firstTitle().startsWith(prefix)
+            return home.hasWindowFocus()
+                    && (!singleSize || find("widget_slot_0_title") != previousTitle[0])
+                    && !old[0].equals(firstTitle()) && firstTitle().startsWith(prefix)
                     && indicator != null && indicator.isShown()
                     && indicator.getText().toString().startsWith(page + " / ");
         }, control + " did not repaint the same widget on page " + page);
@@ -288,6 +295,7 @@ public class LauncherTest extends Instrumentation {
         changePage("widget_page_prev", TITLE + "1", "1");
 
         // Switch this same widget to a host that advertises multiple sizes.
+        singleSize = false;
         sizes.putInt(AppWidgetManager.OPTION_APPWIDGET_MIN_HEIGHT, 400);
         sizes.putInt(AppWidgetManager.OPTION_APPWIDGET_MAX_HEIGHT, 400);
         sizes.putParcelableArrayList(AppWidgetManager.OPTION_APPWIDGET_SIZES,

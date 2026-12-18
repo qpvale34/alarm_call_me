@@ -93,10 +93,20 @@ object WidgetItemRenderer {
 
     fun normalizeTab(raw: String?): String = if (raw == "past") "past" else "active"
 
+    // Keep this bit in the same transaction as the selection. A snapshot
+    // refresh or app restart must not replay a tap or flip the layout again.
+    private const val KEY_ALTERNATE_LAYOUT = "widget_alternate_layout"
+
+    fun alternateLayout(prefs: SharedPreferences): Boolean =
+        prefs.getBoolean(KEY_ALTERNATE_LAYOUT, false)
+
+    private fun editSelection(prefs: SharedPreferences): SharedPreferences.Editor =
+        prefs.edit().putBoolean(KEY_ALTERNATE_LAYOUT, !alternateLayout(prefs))
+
     fun setCurrentTab(context: Context, tab: String) {
         val normalized = normalizeTab(tab)
         val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
-        prefs.edit()
+        editSelection(prefs)
             .putString(KEY_WIDGET_TAB, normalized)
             .putInt(if (normalized == "past") KEY_PAGE_PAST else KEY_PAGE_ACTIVE, 0)
             .commit()
@@ -118,7 +128,7 @@ object WidgetItemRenderer {
         val clamped = page.coerceAtLeast(0)
         val key = if (normalized == "past") KEY_PAGE_PAST else KEY_PAGE_ACTIVE
         val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
-        prefs.edit().putInt(key, clamped).commit()
+        editSelection(prefs).putInt(key, clamped).commit()
     }
 
     fun stepPage(context: Context, delta: Int, pageSize: Int) {

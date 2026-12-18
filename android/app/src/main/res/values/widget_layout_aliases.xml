@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Distinct RemoteViews layout IDs for the same single-size widget. -->
+    <item type="layout" name="widget_layout_alt">@layout/widget_layout</item>
+    <item type="layout" name="widget_layout_small_alt">@layout/widget_layout_small</item>
+    <item type="layout" name="widget_layout_grid_alt">@layout/widget_layout_grid</item>
+    <item type="layout" name="widget_layout_grid_small_alt">@layout/widget_layout_grid_small</item>
+</resources>

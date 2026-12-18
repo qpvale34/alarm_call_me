@@ -1061,7 +1061,15 @@ class HomeNoteWidgetProvider : AppWidgetProvider() {
         val hidden = snapshot.privacyMode == PrivacyWidgetRedactor.HIDDEN
 
         val small = minOf(pageSize, items.size) <= SMALL_SLOT_COUNT
+        // Changing the resource ID forces a fresh inflate even when the
+        // launcher would otherwise reapply a stale same-layout hierarchy.
+        // Both IDs reference the exact same XML, never two copies of the UI.
+        val alternate = useHostPageSize && WidgetItemRenderer.alternateLayout(widgetData)
         val layout = when {
+            alternate && small && grid -> R.layout.widget_layout_grid_small_alt
+            alternate && small -> R.layout.widget_layout_small_alt
+            alternate && grid -> R.layout.widget_layout_grid_alt
+            alternate -> R.layout.widget_layout_alt
             small && grid -> R.layout.widget_layout_grid_small
             small -> R.layout.widget_layout_small
             grid -> R.layout.widget_layout_grid
