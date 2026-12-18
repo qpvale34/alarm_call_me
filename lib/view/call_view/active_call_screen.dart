@@ -45,6 +45,8 @@ class _ActiveCallScreenState extends State<ActiveCallScreen>
 
   Timer? _callTimer;
   int _callDuration = 0;
+  int _voiceIndex = 0;
+  bool _voicePaused = false;
   bool _isPlayingVoiceNote = false;
   bool _isPlayingAudioFile = false;
   bool _isReadingText = false;
@@ -71,6 +73,20 @@ class _ActiveCallScreenState extends State<ActiveCallScreen>
   String _mediaViewerType = 'all';
   late String _liveTextContent;
 
+  Future<void> _playRecording(int index) async {
+    if (!mounted) return;
+    setState(() {
+      _voiceIndex = index;
+      _isPlayingVoiceNote = true;
+      _isPlayingAudioFile = false;
+      _voicePaused = false;
+    });
+    await _audioService.play(widget.note.allVoiceNotePaths[index]);
+    if (mounted && !_audioService.isPlaying) {
+      setState(() => _isPlayingVoiceNote = false);
+    }
+  }
+
   @override
   void initState() {
     super.initState();
@@ -81,7 +97,13 @@ class _ActiveCallScreenState extends State<ActiveCallScreen>
     _ringtoneStopped = _stopRingtone();
     _audioService.setCompletionHandler(() {
       if (!mounted) return;
+      final recordings = widget.note.allVoiceNotePaths;
+      if (_isPlayingVoiceNote && _voiceIndex + 1 < recordings.length) {
+        unawaited(_playRecording(_voiceIndex + 1));
+        return;
+      }
       setState(() {
+        _voicePaused = false;
         _isPlayingVoiceNote = false;
         _isPlayingAudioFile = false;
       });
@@ -1005,16 +1027,22 @@ class _ActiveCallScreenState extends State<ActiveCallScreen>
                       onTap: () async {
                         if (_isPlayingVoiceNote) {
                           await _audioService.pause();
-                          setState(() => _isPlayingVoiceNote = false);
-                        } else {
-                          for (final path in voicePaths) {
-                            await _audioService.play(path);
-                            while (_audioService.isPlaying) {
-                              await Future<void>.delayed(
-                                  const Duration(milliseconds: 100));
-                            }
+                          if (mounted) {
+                            setState(() {
+                              _voicePaused = true;
+                              _isPlayingVoiceNote = false;
+                            });
                           }
-                          setState(() => _isPlayingVoiceNote = true);
+                        } else if (_voicePaused) {
+                          await _audioService.resume();
+                          if (mounted) {
+                            setState(() {
+                              _voicePaused = false;
+                              _isPlayingVoiceNote = true;
+                            });
+                          }
+                        } else {
+                          await _playRecording(0);
                         }
                       },
                       child: Container(
@@ -1038,12 +1066,17 @@ class _ActiveCallScreenState extends State<ActiveCallScreen>
                         ),
                       ),
                     ),
-                    if (_isPlayingVoiceNote) ...[
+                    if (_isPlayingVoiceNote || _voicePaused) ...[
                       const SizedBox(width: 8),
                       GestureDetector(
                         onTap: () async {
                           await _audioService.stop();
-                          setState(() => _isPlayingVoiceNote = false);
+                          if (mounted) {
+                            setState(() {
+                              _voicePaused = false;
+                              _isPlayingVoiceNote = false;
+                            });
+                          }
                         },
                         child: Container(
                           width: 36,
@@ -1115,6 +1148,8 @@ class _ActiveCallScreenState extends State<ActiveCallScreen>
                   children: [
                     GestureDetector(
                       onTap: () async {
+                        _voicePaused = false;
+                        _isPlayingVoiceNote = false;
                         if (_isPlayingAudioFile) {
                           await _audioService.pause();
                           setState(() => _isPlayingAudioFile = false);

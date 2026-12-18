@@ -79,6 +79,7 @@ class _Notes extends NoteCubit {
     required String title,
     String? textContent,
     String? voiceNotePath,
+    List<String>? voiceNotePaths,
     String? audioFilePath,
     List<String>? imagePaths,
     List<String>? videoPaths,

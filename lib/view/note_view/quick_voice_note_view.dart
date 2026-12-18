@@ -35,21 +35,23 @@ class _QuickVoiceNoteViewState extends State<QuickVoiceNoteView>
     super.initState();
     WidgetsBinding.instance.addObserver(this);
     QuickVoicePreferences.load().then((value) {
-      if (mounted)
+      if (mounted) {
         setState(() {
           _time = value;
           _loaded = true;
         });
+      }
     });
     _complete = _player.onPlayerComplete.listen((_) => _resetPlayer());
   }
 
   void _resetPlayer() {
-    if (mounted)
+    if (mounted) {
       setState(() {
         _playing = null;
         _paused = false;
       });
+    }
   }
 
   @override
@@ -146,9 +148,10 @@ class _QuickVoiceNoteViewState extends State<QuickVoiceNoteView>
       final now = DateTime.now();
       var time =
           DateTime(now.year, now.month, now.day, _time.hour, _time.minute);
-      if (!time.isAfter(now))
+      if (!time.isAfter(now)) {
         time = DateTime(
             now.year, now.month, now.day + 1, _time.hour, _time.minute);
+      }
       final note = await context.read<NoteCubit>().createNote(
             title: 'quickVoice.title'.tr(),
             contactId: 'assistant',
@@ -168,9 +171,9 @@ class _QuickVoiceNoteViewState extends State<QuickVoiceNoteView>
     } catch (_) {
       _message('quickVoice.saveError');
     } finally {
-      if (mounted)
+      if (mounted) {
         setState(() => _saving = false);
-      else {
+      } else {
         for (final path in _paths) {
           unawaited(_discard(path));
         }
@@ -179,9 +182,10 @@ class _QuickVoiceNoteViewState extends State<QuickVoiceNoteView>
   }
 
   void _message(String key) {
-    if (mounted)
+    if (mounted) {
       ScaffoldMessenger.of(context)
           .showSnackBar(SnackBar(content: Text(key.tr())));
+    }
   }
 
   @override

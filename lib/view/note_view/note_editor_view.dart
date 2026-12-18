@@ -1061,11 +1061,12 @@ class _NoteEditorViewState extends State<NoteEditorView> {
 
   Future<void> _stopVoiceNote() async {
     await _audioService.stop();
-    if (mounted)
+    if (mounted) {
       setState(() {
         _isPlayingVoice = false;
         _playingVoiceIndex = null;
       });
+    }
   }
 
   Future<void> _playAudioFile() async {
@@ -1796,7 +1797,9 @@ class _NoteEditorViewState extends State<NoteEditorView> {
                     onPressed: () async {
                       if (!await ensurePremiumAccess(Navigator.of(context),
                               service: widget.premiumService) ||
-                          !mounted) return;
+                          !mounted) {
+                        return;
+                      }
                       setState(() => _noteColorPalette = null);
                     },
                   ),
@@ -1812,7 +1815,9 @@ class _NoteEditorViewState extends State<NoteEditorView> {
                       onTap: () async {
                         if (!await ensurePremiumAccess(Navigator.of(context),
                                 service: widget.premiumService) ||
-                            !mounted) return;
+                            !mounted) {
+                          return;
+                        }
                         setState(
                             () => _noteColorPalette = colorOption.storageValue);
                       },
@@ -1824,12 +1829,12 @@ class _NoteEditorViewState extends State<NoteEditorView> {
             ),
             const SizedBox(height: 10),
             // Formatting tools sit centered above the writing area.
-            SingleChildScrollView(
-              scrollDirection: Axis.horizontal,
-              padding: const EdgeInsets.symmetric(vertical: 2),
-              child: SizedBox(
-                width: MediaQuery.sizeOf(context).width - 40,
+            Center(
+              child: SingleChildScrollView(
+                scrollDirection: Axis.horizontal,
+                padding: const EdgeInsets.symmetric(vertical: 2),
                 child: Row(
+                  mainAxisSize: MainAxisSize.min,
                   mainAxisAlignment: MainAxisAlignment.center,
                   crossAxisAlignment: CrossAxisAlignment.center,
                   children: [

@@ -70,7 +70,9 @@ class _NaturalQuickNoteViewState extends State<_NaturalQuickNoteContent> {
       if (!mounted ||
           words == null ||
           words.trim().isEmpty ||
-          previous.text != _textController.text) return;
+          previous.text != _textController.text) {
+        return;
+      }
       final selection = previous.selection;
       final start = selection.isValid ? selection.start : previous.text.length;
       final end = selection.isValid ? selection.end : start;
@@ -88,9 +90,10 @@ class _NaturalQuickNoteViewState extends State<_NaturalQuickNoteContent> {
       _parseDebounce?.cancel();
       setState(() => _setParsed(value));
     } catch (_) {
-      if (mounted)
+      if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
             SnackBar(content: Text('quickNote.speechUnavailable'.tr())));
+      }
     } finally {
       if (mounted) setState(() => _dictating = false);
     }

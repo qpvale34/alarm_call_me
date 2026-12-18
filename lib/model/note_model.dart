@@ -214,8 +214,9 @@ class NoteModel {
 
   static List<String> _decodeVoicePaths(String? raw) {
     if (raw == null) return const [];
-    if (!raw.startsWith('notecaller:voices:'))
+    if (!raw.startsWith('notecaller:voices:')) {
       return raw.isEmpty ? const [] : [raw];
+    }
     try {
       final value = jsonDecode(raw.substring('notecaller:voices:'.length));
       return value is List
