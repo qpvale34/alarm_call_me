@@ -19,6 +19,7 @@ import android.view.View
 import android.widget.RemoteViews
 import java.util.Date
 import java.util.concurrent.Executors
+import java.util.concurrent.TimeUnit
 
 /**
  * Bulletproof static-slot RemoteViews AppWidgetProvider.
@@ -63,6 +64,10 @@ class HomeNoteWidgetProvider : AppWidgetProvider() {
         private const val ACTION_TOGGLE_LAYOUT = "com.notecaller.app.ACTION_TOGGLE_WIDGET_LAYOUT"
         private const val ACTION_MIUI_APPWIDGET_UPDATE =
             "miui.appwidget.action.APPWIDGET_UPDATE"
+        // AppWidgetProvider dispatches this hidden system action to both
+        // onEnabled and onUpdate on a first bind or after boot.
+        private const val ACTION_ENABLE_AND_UPDATE =
+            "android.appwidget.action.APPWIDGET_ENABLE_AND_UPDATE"
 
         private const val DEFAULT_TITLE_COLOR = 0xFF1A2530.toInt()
         private const val DEFAULT_CONTENT_COLOR = 0xFF4A5568.toInt()
@@ -73,6 +78,9 @@ class HomeNoteWidgetProvider : AppWidgetProvider() {
         private const val PAGINATION_HEIGHT_DP = 30
         private const val CARD_ROW_HEIGHT_DP = 82
         private const val ACTION_LABEL_HEIGHT_DP = 16
+        // The small layouts omit the extra 19 cards. Hidden views also cost
+        // inflation time in the launcher, even when only one note is visible.
+        private const val SMALL_SLOT_COUNT = 6
 
         private val SLOT_IDS = arrayOf(
             SlotViewIds(
@@ -220,8 +228,33 @@ class HomeNoteWidgetProvider : AppWidgetProvider() {
 
         private val refreshLock = Any()
         private val mainHandler = Handler(Looper.getMainLooper())
-        private val syncExecutor = Executors.newSingleThreadExecutor { runnable ->
+        private const val HOST_SETTLE_MS = 1200L
+        private val syncExecutor = Executors.newSingleThreadScheduledExecutor { runnable ->
             Thread(runnable, "NoteCallerWidgetSync").apply { isDaemon = false }
+        }
+
+        // Placement can finish after the last Android update broadcast. A host
+        // can also replace its view while handling a click. Re-read the latest
+        // data and permissions once, never replay an intent or an old view.
+        private var pendingRecheck: java.util.concurrent.ScheduledFuture<*>? = null
+
+        @Synchronized
+        private fun recheckHost(context: Context, delayMs: Long) {
+            val app = context.applicationContext ?: context
+            pendingRecheck?.cancel(false)
+            pendingRecheck = syncExecutor.schedule(
+                Runnable { refreshAll(app) }, delayMs, TimeUnit.MILLISECONDS,
+            )
+        }
+
+        internal fun publishPlacement(context: Context, id: Int) {
+            refreshAll(context, intArrayOf(id))
+            recheckHost(context, HOST_SETTLE_MS)
+        }
+
+        private fun publishCommand(context: Context, ids: IntArray?) {
+            refreshAll(context, ids)
+            recheckHost(context, 350L)
         }
 
         fun resolveAllWidgetIds(
@@ -246,7 +279,11 @@ class HomeNoteWidgetProvider : AppWidgetProvider() {
             }
             if (candidateIds != null) {
                 for (id in candidateIds) {
-                    if (id != AppWidgetManager.INVALID_APPWIDGET_ID) {
+                    if (id <= 0 || id in merged) continue
+                    // Some launchers send all widget IDs in one refresh. Do not
+                    // replace the separate quick shortcut with a notes layout.
+                    val owner = runCatching { appWidgetManager.getAppWidgetInfo(id)?.provider }.getOrNull()
+                    if (owner == null || owner == ComponentName(context, HomeNoteWidgetProvider::class.java)) {
                         merged.add(id)
                     }
                 }
@@ -472,6 +509,11 @@ class HomeNoteWidgetProvider : AppWidgetProvider() {
     }
 
     override fun onEnabled(context: Context) {
+        initializeTab(context)
+        refreshAll(context)
+    }
+
+    private fun initializeTab(context: Context) {
         try {
             val appContext = context.applicationContext ?: context
             val prefs = appContext.getSharedPreferences(
@@ -481,7 +523,6 @@ class HomeNoteWidgetProvider : AppWidgetProvider() {
             if (!prefs.contains(WidgetItemRenderer.KEY_WIDGET_TAB)) {
                 WidgetItemRenderer.setCurrentTab(appContext, "active")
             }
-            refreshAll(appContext)
         } catch (e: Throwable) {
             Log.e(TAG, "Error in onEnabled: ${e.message}")
         }
@@ -505,6 +546,30 @@ class HomeNoteWidgetProvider : AppWidgetProvider() {
         refreshAll(context, newWidgetIds)
     }
 
+    // A launcher can recreate the host view after the first update. Re-read
+    // IDs, dimensions, access and notes once after placement. Never replay
+    // an old RemoteViews or a user's tab/page command.
+    private fun publishOnBind(context: Context, ids: IntArray?, initialize: Boolean = false) {
+        fun publish() {
+            if (initialize) initializeTab(context)
+            refreshAll(context, ids)
+        }
+        val pending = goAsync()
+        if (pending == null) {
+            publish()
+            return
+        }
+        syncExecutor.execute {
+            try {
+                publish()
+                recheckHost(context, HOST_SETTLE_MS)
+            } finally {
+                // Let queued button presses through without waiting 1.2 seconds.
+                pending.finish()
+            }
+        }
+    }
+
     // NOTE: Intentionally do NOT call super.onReceive(context, intent) to avoid
     // R8 MemberRebindingAnalysis abstract BroadcastReceiver.onReceive issues in release APKs.
     override fun onReceive(context: Context, intent: Intent) {
@@ -520,10 +585,10 @@ class HomeNoteWidgetProvider : AppWidgetProvider() {
             } else {
                 arrayIds
             }
-            if (!WidgetPremiumGate.isUnlocked(appContext) && intent.action in arrayOf(
+            if (intent.action in arrayOf(
                     ACTION_TAB_ACTIVE, ACTION_TAB_PAST, ACTION_TOGGLE_LAYOUT,
                     ACTION_PAGE_PREV, ACTION_PAGE_NEXT,
-                )
+                ) && !WidgetPremiumGate.isUnlocked(appContext)
             ) {
                 refreshAll(appContext, extraIds)
                 return
@@ -532,14 +597,14 @@ class HomeNoteWidgetProvider : AppWidgetProvider() {
                 ACTION_TAB_ACTIVE, ACTION_TAB_PAST -> {
                     val nextTab = if (intent.action == ACTION_TAB_ACTIVE) "active" else "past"
                     WidgetItemRenderer.setCurrentTab(appContext, nextTab)
-                    refreshAll(appContext, extraIds)
+                    publishCommand(appContext, extraIds)
                 }
                 ACTION_TOGGLE_LAYOUT -> {
                     val manager = AppWidgetManager.getInstance(appContext)
                     val prefs = appContext.getSharedPreferences(WidgetItemRenderer.PREFS_NAME, Context.MODE_PRIVATE)
                     val options = widgetOptions(manager, widgetId)
                     prefs.edit().putBoolean("widget_grid_$widgetId", !usesGrid(options, prefs, widgetId)).apply()
-                    refreshAll(appContext, extraIds)
+                    publishCommand(appContext, extraIds)
                 }
                 ACTION_PAGE_PREV, ACTION_PAGE_NEXT -> {
                     val delta = if (intent.action == ACTION_PAGE_NEXT) 1 else -1
@@ -556,12 +621,13 @@ class HomeNoteWidgetProvider : AppWidgetProvider() {
                     if (pageSize > 0) {
                         WidgetItemRenderer.stepPage(appContext, delta, pageSize)
                     }
-                    refreshAll(appContext, extraIds)
+                    publishCommand(appContext, extraIds)
                 }
-                ACTION_REFRESH,
+                ACTION_REFRESH -> refreshAll(appContext, extraIds)
+                ACTION_ENABLE_AND_UPDATE -> publishOnBind(appContext, extraIds, initialize = true)
                 AppWidgetManager.ACTION_APPWIDGET_UPDATE,
                 ACTION_MIUI_APPWIDGET_UPDATE -> {
-                    refreshAll(appContext, extraIds)
+                    publishOnBind(appContext, extraIds)
                 }
                 AppWidgetManager.ACTION_APPWIDGET_ENABLED -> {
                     onEnabled(appContext)
@@ -597,13 +663,11 @@ class HomeNoteWidgetProvider : AppWidgetProvider() {
                     onDisabled(appContext)
                 }
                 AppWidgetManager.ACTION_APPWIDGET_RESTORED -> {
-                    val oldIds = intent.getIntArrayExtra(AppWidgetManager.EXTRA_APPWIDGET_OLD_IDS)
-                    val newIds = intent.getIntArrayExtra(AppWidgetManager.EXTRA_APPWIDGET_IDS)
-                    onRestored(appContext, oldIds, newIds)
+                    publishOnBind(appContext, extraIds)
                 }
                 Intent.ACTION_BOOT_COMPLETED,
                 Intent.ACTION_USER_UNLOCKED,
-                Intent.ACTION_MY_PACKAGE_REPLACED,
+                Intent.ACTION_MY_PACKAGE_REPLACED -> publishOnBind(appContext, extraIds)
                 Intent.ACTION_LOCALE_CHANGED,
                 Intent.ACTION_TIME_CHANGED,
                 Intent.ACTION_TIMEZONE_CHANGED,
@@ -765,11 +829,17 @@ class HomeNoteWidgetProvider : AppWidgetProvider() {
             Triple(R.id.widget_action_image, 4, "notecaller://create_note/camera"),
             Triple(R.id.widget_action_link, 7, "notecaller://create_note/link"),
         )
-        shortcuts.forEach { (viewId, requestCode, uri) ->
-            views.setOnClickPendingIntent(
-                viewId,
-                buildActivityPendingIntent(context, requestCode, uri),
-            )
+        val icons = intArrayOf(R.id.widget_action_note_icon, R.id.widget_action_voice_icon,
+            R.id.widget_action_image_icon, R.id.widget_action_link_icon)
+        val labels = intArrayOf(R.id.widget_action_note_label, R.id.widget_action_voice_label,
+            R.id.widget_action_image_label, R.id.widget_action_link_label)
+        shortcuts.forEachIndexed { index, (viewId, requestCode, uri) ->
+            val open = buildActivityPendingIntent(context, requestCode, uri)
+            views.setOnClickPendingIntent(viewId, open)
+            if (views.layoutId != R.layout.widget_initial) {
+                views.setOnClickPendingIntent(icons[index], open)
+                views.setOnClickPendingIntent(labels[index], open)
+            }
         }
     }
 
@@ -845,7 +915,16 @@ class HomeNoteWidgetProvider : AppWidgetProvider() {
         val titleOnly = snapshot.privacyMode == PrivacyWidgetRedactor.TITLE_ONLY
         val hidden = snapshot.privacyMode == PrivacyWidgetRedactor.HIDDEN
 
-        return RemoteViews(context.packageName, if (grid) R.layout.widget_layout_grid else R.layout.widget_layout).apply {
+        val small = minOf(pageSize, items.size) <= SMALL_SLOT_COUNT
+        val layout = when {
+            small && grid -> R.layout.widget_layout_grid_small
+            small -> R.layout.widget_layout_small
+            grid -> R.layout.widget_layout_grid
+            else -> R.layout.widget_layout
+        }
+        val slotCount = if (small) SMALL_SLOT_COUNT else SLOT_IDS.size
+        val rowCount = (slotCount + 1) / 2
+        return RemoteViews(context.packageName, layout).apply {
             // 1. Localized quick action labels & tab labels with live counts
             val activeBase = when (appLocale) {
                 "en" -> "Active"
@@ -891,12 +970,6 @@ class HomeNoteWidgetProvider : AppWidgetProvider() {
 
             // 2. Populate static pre-declared slots (zero addView / ListView / RemoteViewsService)
             if (isEmpty) {
-                for (slot in SLOT_IDS) {
-                    setViewVisibility(slot.root, View.GONE)
-                }
-                if (grid) {
-                    GRID_ROW_IDS.forEach { setViewVisibility(it, View.GONE) }
-                }
                 setViewVisibility(R.id.widget_items_wrapper, View.GONE)
                 setViewVisibility(R.id.widget_empty_view, View.VISIBLE)
 
@@ -950,12 +1023,12 @@ class HomeNoteWidgetProvider : AppWidgetProvider() {
                 val endIndex = minOf(startIndex + safePageSize, items.size)
                 val visibleCount = endIndex - startIndex
                 if (grid) {
-                    GRID_ROW_IDS.forEachIndexed { index, row ->
-                        setViewVisibility(row, if (index * 2 < visibleCount) View.VISIBLE else View.GONE)
+                    for (index in 0 until rowCount) {
+                        setViewVisibility(GRID_ROW_IDS[index], if (index * 2 < visibleCount) View.VISIBLE else View.GONE)
                     }
                 }
 
-                for (slotIndex in SLOT_IDS.indices) {
+                for (slotIndex in 0 until slotCount) {
                     val slot = SLOT_IDS[slotIndex]
                     if (slotIndex < visibleCount) {
                         val item = items[startIndex + slotIndex]
@@ -999,7 +1072,7 @@ class HomeNoteWidgetProvider : AppWidgetProvider() {
                         if (!titleOnly && item.alarmEpochMs > 0L) {
                             val formattedTime = displayFormatter.format(Date(item.alarmEpochMs))
                             if (currentTab == "past") {
-                                setTextViewText(slot.date, "${snapshot.textPassed} • $formattedTime")
+                                setTextViewText(slot.date, if (grid) formattedTime else "${snapshot.textPassed} • $formattedTime")
                                 setTextColor(slot.date, DEFAULT_PAST_ACCENT)
                             } else {
                                 setTextViewText(slot.date, formattedTime)
@@ -1042,6 +1115,8 @@ class HomeNoteWidgetProvider : AppWidgetProvider() {
                             extraNoteId = item.id,
                         )
                         setOnClickPendingIntent(slot.root, cardPendingIntent)
+                        setOnClickPendingIntent(slot.title, cardPendingIntent)
+                        setOnClickPendingIntent(slot.content, cardPendingIntent)
                     } else {
                         val gridPlaceholder = grid && slotIndex == visibleCount && visibleCount % 2 != 0
                         setViewVisibility(slot.root, if (gridPlaceholder) View.INVISIBLE else View.GONE)
@@ -1146,25 +1221,15 @@ class HomeNoteWidgetProvider : AppWidgetProvider() {
     }
 
     private fun bindTabs(context: Context, views: RemoteViews, widgetId: Int, resolvedIds: IntArray) {
-        views.setOnClickPendingIntent(
-            R.id.widget_tab_active,
-            buildCommandPendingIntent(
-                context = context,
-                requestCode = 2000 + widgetId,
-                actionName = ACTION_TAB_ACTIVE,
-                widgetId = widgetId,
-                widgetIds = resolvedIds,
-            ),
-        )
-        views.setOnClickPendingIntent(
-            R.id.widget_tab_past,
-            buildCommandPendingIntent(
-                context = context,
-                requestCode = 3000 + widgetId,
-                actionName = ACTION_TAB_PAST,
-                widgetId = widgetId,
-                widgetIds = resolvedIds,
-            ),
-        )
+        val active = buildCommandPendingIntent(context, 2000 + widgetId, ACTION_TAB_ACTIVE, widgetId, resolvedIds)
+        val past = buildCommandPendingIntent(context, 3000 + widgetId, ACTION_TAB_PAST, widgetId, resolvedIds)
+        views.setOnClickPendingIntent(R.id.widget_tab_active, active)
+        views.setOnClickPendingIntent(R.id.widget_tab_past, past)
+        if (views.layoutId != R.layout.widget_initial) {
+            views.setOnClickPendingIntent(R.id.widget_tab_active_icon, active)
+            views.setOnClickPendingIntent(R.id.widget_tab_active_text, active)
+            views.setOnClickPendingIntent(R.id.widget_tab_past_icon, past)
+            views.setOnClickPendingIntent(R.id.widget_tab_past_text, past)
+        }
     }
 }

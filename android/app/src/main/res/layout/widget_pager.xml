@@ -1,0 +1,53 @@
+<?xml version="1.0" encoding="utf-8"?>
+<merge xmlns:android="http://schemas.android.com/apk/res/android">
+    <!-- Compact Pagination Bar (only shown when items exceed 1 page) -->
+    <LinearLayout
+        android:id="@+id/widget_pagination_bar"
+        android:layout_width="match_parent"
+        android:layout_height="28dp"
+        android:orientation="horizontal"
+        android:gravity="center"
+        android:layout_marginTop="2dp"
+        android:visibility="gone">
+
+        <TextView
+            android:id="@+id/widget_page_prev"
+            android:layout_width="42dp"
+            android:layout_height="24dp"
+            android:gravity="center"
+            android:background="@drawable/neu_flat"
+            android:text="◀"
+            android:textColor="#F5A623"
+            android:textSize="11.5sp"
+            android:textStyle="bold"
+            android:clickable="true"
+            android:focusable="true" />
+
+        <TextView
+            android:id="@+id/widget_page_indicator"
+            android:layout_width="wrap_content"
+            android:layout_height="24dp"
+            android:gravity="center"
+            android:paddingStart="12dp"
+            android:paddingEnd="12dp"
+            android:text="1 / 1"
+            android:textColor="#5F6368"
+            android:textSize="11sp"
+            android:textStyle="bold"
+            android:clickable="true"
+            android:focusable="true" />
+
+        <TextView
+            android:id="@+id/widget_page_next"
+            android:layout_width="42dp"
+            android:layout_height="24dp"
+            android:gravity="center"
+            android:background="@drawable/neu_flat"
+            android:text="▶"
+            android:textColor="#F5A623"
+            android:textSize="11.5sp"
+            android:textStyle="bold"
+            android:clickable="true"
+            android:focusable="true" />
+    </LinearLayout>
+</merge>

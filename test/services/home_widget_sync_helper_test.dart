@@ -70,21 +70,40 @@ void main() {
   });
 
   test('Android home widget layouts use RemoteViews-compatible views', () {
-    const layouts = ['widget_initial', 'widget_layout', 'widget_layout_grid'];
+    const layouts = [
+      'widget_initial',
+      'widget_layout',
+      'widget_layout_grid',
+      'widget_layout_small',
+      'widget_layout_grid_small',
+    ];
     const supportedViews = {
       'FrameLayout',
       'ImageView',
       'LinearLayout',
-      'TextView'
+      'TextView',
+      // Resolved by LayoutInflater before Android checks the resulting views.
+      'merge',
+      'include',
     };
     final comment = RegExp(r'<!--[\s\S]*?-->');
     final openingTag = RegExp(r'<([A-Za-z][\w.]*)\b');
-    for (final layout in layouts) {
+    final includes = RegExp(r'<include\s+layout="@layout/(\w+)"');
+    final checked = <String>{};
+    void checkLayout(String layout) {
+      if (!checked.add(layout)) return;
       final xml = File('android/app/src/main/res/layout/$layout.xml')
           .readAsStringSync()
           .replaceAll(comment, '');
       final tags = openingTag.allMatches(xml).map((match) => match.group(1)!);
       expect(tags.toSet().difference(supportedViews), isEmpty, reason: layout);
+      for (final child in includes.allMatches(xml)) {
+        checkLayout(child.group(1)!);
+      }
+    }
+
+    for (final layout in layouts) {
+      checkLayout(layout);
     }
   });
 

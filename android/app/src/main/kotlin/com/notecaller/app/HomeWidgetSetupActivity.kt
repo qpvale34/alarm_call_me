@@ -26,7 +26,7 @@ class HomeWidgetSetupActivity : Activity() {
                 ComponentName(this, NaturalNoteWidgetProvider::class.java) ->
                     NaturalNoteWidgetProvider().onUpdate(applicationContext, manager, intArrayOf(id))
                 ComponentName(this, HomeNoteWidgetProvider::class.java) ->
-                    HomeNoteWidgetProvider.refreshAll(applicationContext, intArrayOf(id))
+                HomeNoteWidgetProvider.publishPlacement(applicationContext, id)
                 else -> return
             }
             setResult(RESULT_OK, result)
