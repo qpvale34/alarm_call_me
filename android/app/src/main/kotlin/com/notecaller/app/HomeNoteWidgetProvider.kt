@@ -287,7 +287,10 @@ class HomeNoteWidgetProvider : AppWidgetProvider() {
             syncExecutor.execute {
                 var ok = false
                 try {
-                    val saved = WidgetItemRenderer.saveSnapshot(appContext, payload)
+                    val revision = payload[WidgetItemRenderer.KEY_WIDGET_REVISION]
+                traceWidgetFlow { "W2 received rev=$revision" }
+                val saved = WidgetItemRenderer.saveSnapshot(appContext, payload)
+                traceWidgetFlow { "W3 committed=$saved rev=$revision" }
                     ok = refreshAll(appContext) && saved
                 } catch (e: Throwable) {
                     Log.e(TAG, "Error in saveSnapshotAndRefresh: ${e.message}")
@@ -763,7 +766,11 @@ class HomeNoteWidgetProvider : AppWidgetProvider() {
                 val views = if (unlocked) scrollingGrid(context, id)
                     else WidgetPremiumGate.lockedViews(context)
                 appWidgetManager.updateAppWidget(id, views)
-                if (unlocked) appWidgetManager.notifyAppWidgetViewDataChanged(id, R.id.widget_notes_grid)
+                traceWidgetFlow { "W4 published id=$id unlocked=$unlocked" }
+                if (unlocked) {
+                    appWidgetManager.notifyAppWidgetViewDataChanged(id, R.id.widget_notes_grid)
+                    traceWidgetFlow { "W5 notified id=$id grid=${R.id.widget_notes_grid}" }
+                }
             } catch (error: Exception) {
                 ok = false
                 Log.e(TAG, "Grid update failed for $id", error)

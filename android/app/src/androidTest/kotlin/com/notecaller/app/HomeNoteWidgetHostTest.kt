@@ -123,6 +123,20 @@ class HomeNoteWidgetHostTest {
             })
             awaitTitle("Resized")
 
+            // A launcher may reapply the full RemoteViews without forwarding the
+            // separate adapter invalidation. Keep the original host and grid alive.
+            fun publishOnly(title: String, rev: Long) {
+                val json = """{"active":[{"id":"live","title":"$title","alarmEpochMs":4102444800000}],"past":[]}"""
+                check(WidgetItemRenderer.saveSnapshot(context, mapOf(
+                    WidgetItemRenderer.KEY_SNAPSHOT_V2 to json,
+                    WidgetItemRenderer.KEY_WIDGET_REVISION to rev,
+                )))
+                manager.updateAppWidget(id, HomeNoteWidgetProvider().scrollingGrid(context, id))
+                awaitTitle(title)
+            }
+            publishOnly("Inserted", 1001)
+            publishOnly("Edited", 1002)
+
             // Stale tabs and previous page limits must not hide notes.
             val active = org.json.JSONArray()
             for (index in 1..30) {

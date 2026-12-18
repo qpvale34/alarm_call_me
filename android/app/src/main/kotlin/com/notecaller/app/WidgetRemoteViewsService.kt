@@ -623,6 +623,13 @@ object WidgetItemRenderer {
     }
 }
 
+// Opt-in diagnostics for the disposable launcher test. Never log note data.
+internal inline fun traceWidgetFlow(message: () -> String) {
+    if (Log.isLoggable("WidgetFlow", Log.DEBUG)) {
+        Log.println(Log.DEBUG, "WidgetFlow", message())
+    }
+}
+
 class WidgetRemoteViewsService : RemoteViewsService() {
     override fun onGetViewFactory(intent: Intent): RemoteViewsFactory {
         return WidgetRemoteViewsFactory(this.applicationContext)
@@ -647,14 +654,14 @@ class WidgetRemoteViewsFactory(private val context: Context) : RemoteViewsServic
         revision = 0L,
     )
 
-    private fun reloadSnapshot() {
+    private fun reloadSnapshot(source: String) {
         try {
             snapshot = if (WidgetPremiumGate.isUnlocked(context)) {
                 WidgetItemRenderer.loadSnapshot(context, combined = true)
             } else {
                 snapshot.copy(items = emptyList())
             }
-            Log.d(TAG, "reloadSnapshot: tab=${snapshot.currentTab}, count=${snapshot.items.size}")
+            traceWidgetFlow { "W6 $source rev=${snapshot.revision} count=${snapshot.items.size}" }
         } catch (e: Exception) {
             snapshot = snapshot.copy(items = emptyList())
             Log.e(TAG, "Error in reloadSnapshot: ${e.message}")
@@ -662,11 +669,11 @@ class WidgetRemoteViewsFactory(private val context: Context) : RemoteViewsServic
     }
 
     override fun onCreate() {
-        reloadSnapshot()
+        reloadSnapshot("create")
     }
 
     override fun onDataSetChanged() {
-        reloadSnapshot()
+        reloadSnapshot("changed")
     }
 
     override fun onDestroy() {
@@ -695,6 +702,7 @@ class WidgetRemoteViewsFactory(private val context: Context) : RemoteViewsServic
         if (position < 0 || position >= currentSnapshot.items.size) {
             return RemoteViews(context.packageName, R.layout.widget_list_item)
         }
+        if (position == 0) traceWidgetFlow { "W7 first cell rev=${currentSnapshot.revision}" }
         val displayFormatter = WidgetItemRenderer.newDisplayFormatter(currentSnapshot.appLocale)
         return WidgetItemRenderer.buildItemRemoteViews(
             context = context,

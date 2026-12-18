@@ -20,6 +20,7 @@ sign=("$tools/apksigner" sign --ks "$key" --ks-pass pass:android --ks-key-alias 
 adb install -t "$tmp/host.apk"
 adb shell appwidget grantbind --package dev.notecaller.launchertest
 adb shell getprop ro.product.cpu.abilist
+adb shell setprop log.tag.WidgetFlow DEBUG
 failed=0
 check_host() {
   adb shell am instrument -w -e state "$1" dev.notecaller.launchertest/.LauncherTest | tee "$tmp/result"
