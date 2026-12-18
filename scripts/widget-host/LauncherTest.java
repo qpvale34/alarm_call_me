@@ -31,7 +31,12 @@ public class LauncherTest extends Instrumentation {
         }
         @Override public void onStart() {
             if (inspectOnly) {
-                finish(-1, new Bundle());
+                android.content.SharedPreferences prefs =
+                    getTargetContext().getSharedPreferences("HomeWidgetPreferences", 0);
+                Bundle report = new Bundle();
+                report.putString("snapshot", "saved=" + prefs.getString("widget_snapshot_v2", "").contains(MARKER)
+                    + " rev=" + prefs.getLong("widget_revision", 0));
+                finish(-1, report);
                 return;
             }
             StringBuilder active = new StringBuilder(), past = new StringBuilder();
@@ -55,6 +60,7 @@ public class LauncherTest extends Instrumentation {
         }
     }
 
+    private static final String MARKER = "WidgetFresh";
     private boolean locked;
 
     @Override public void onCreate(Bundle args) {
@@ -141,6 +147,46 @@ public class LauncherTest extends Instrumentation {
     }
 
 
+    private AccessibilityNodeInfo control(AccessibilityNodeInfo node, String label) {
+        if (node == null) return null;
+        if (label == null ? node.isEditable() :
+            label.contentEquals(String.valueOf(node.getContentDescription())) ||
+            label.contentEquals(String.valueOf(node.getText()))) return node;
+        for (int i = 0; i < node.getChildCount(); i++) {
+            AccessibilityNodeInfo match = control(node.getChild(i), label);
+            if (match != null) return match;
+        }
+        return null;
+    }
+
+    private void saveQuickNote() {
+        long until = SystemClock.elapsedRealtime() + 20000;
+        boolean entered = false;
+        StringBuilder screen = new StringBuilder();
+        do {
+            SystemClock.sleep(350);
+            AccessibilityNodeInfo root = getUiAutomation().getRootInActiveWindow();
+            screen.setLength(0);
+            describe(root, screen);
+            if (root == null || !APP.contentEquals(String.valueOf(root.getPackageName()))) continue;
+            AccessibilityNodeInfo node = control(root, entered ? "Save note" : null);
+            if (node == null) continue;
+            if (!entered) {
+                Bundle args = new Bundle();
+                args.putCharSequence(AccessibilityNodeInfo.ACTION_ARGUMENT_SET_TEXT_CHARSEQUENCE, MARKER);
+                entered = node.performAction(AccessibilityNodeInfo.ACTION_SET_TEXT, args);
+            } else if (screen.indexOf(MARKER) >= 0) {
+                while (node != null && !node.isClickable()) node = node.getParent();
+                if (node != null && node.performAction(AccessibilityNodeInfo.ACTION_CLICK)) {
+                    android.util.Log.i("WidgetFlow", "Save note tapped");
+                    await(() -> !quickNoteVisible(), "quick note saved");
+                    return;
+                }
+            }
+        } while (SystemClock.elapsedRealtime() < until);
+        throw new AssertionError("Cannot save Quick Note: " + screen);
+    }
+
     private void checkTaps(AppWidgetHost host, AppWidgetManager manager) throws Exception {
         await(() -> find("widget_notes_grid") instanceof android.widget.GridView, "scrollable grid");
         await(() -> {
@@ -189,7 +235,19 @@ public class LauncherTest extends Instrumentation {
         returnToHost();
         tap("natural_note_widget_button", "natural_note_widget_icon");
         awaitQuickNote("warm");
+        // Reattach the original host view before saving. Never rebind the widget.
+        runOnMainSync(() -> {
+            view = notesView;
+            place(345, 400);
+        });
+        saveQuickNote();
         returnToHost();
+        await(() -> {
+            labels.setLength(0);
+            inspect(notesView);
+            return labels.indexOf(MARKER) >= 0;
+        }, "saved note in already bound widget");
+        android.util.Log.i("WidgetFlow", "New card visible on the original widget");
 
         // Bind Quick Voice widget and verify its tap opens the English capture dialog.
         int quickVoiceId = host.allocateAppWidgetId();
@@ -308,7 +366,17 @@ public class LauncherTest extends Instrumentation {
     @Override public void onStart() {
         Context ctx = getTargetContext();
         AppWidgetManager manager = AppWidgetManager.getInstance(ctx);
-        AppWidgetHost host = new AppWidgetHost(ctx, 1234);
+        AppWidgetHost host = new AppWidgetHost(ctx, 1234) {
+            @Override protected AppWidgetHostView onCreateView(Context c, int id,
+                    android.appwidget.AppWidgetProviderInfo info) {
+                return new AppWidgetHostView(c) {
+                    @Override public void updateAppWidget(android.widget.RemoteViews views) {
+                        android.util.Log.i("WidgetFlow", "Host update id=" + id);
+                        super.updateAppWidget(views);
+                    }
+                };
+            }
+        };
         Bundle result = new Bundle();
         boolean shown = false;
         try {
@@ -345,7 +413,7 @@ public class LauncherTest extends Instrumentation {
             result.putString("host", "setup=" + config + " views=" + count + " text=" + labels);
             if (shown && !locked) {
                 checkTaps(host, manager);
-                result.putString("clicks", "25+25 notes GridView scroll, plus opens editor, cold/warm Natural Note and Quick Voice dialog OK");
+                result.putString("clicks", "25+25 notes GridView scroll, live Quick Note save, plus opens editor, cold/warm Natural Note and Quick Voice dialog OK");
             }
         } catch (Throwable e) {
             shown = false;

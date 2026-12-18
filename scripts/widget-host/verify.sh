@@ -23,6 +23,7 @@ adb shell getprop ro.product.cpu.abilist
 failed=0
 check_host() {
   adb shell am instrument -w -e state "$1" dev.notecaller.launchertest/.LauncherTest | tee "$tmp/result"
+  adb logcat -d -v brief -s WidgetFlow || true
   if ! grep -q 'INSTRUMENTATION_CODE: -1' "$tmp/result"; then
     adb logcat -d -v brief | grep -iE 'WidgetTapTest|HomeNoteWidget|RemoteViews|AndroidRuntime|flutter|Background activity start|MainActivity|notecaller.app/.+Activity|AppWidgetHostView|PendingIntent' | tail -80 || true
     adb shell dumpsys window | grep -E 'mCurrentFocus|mFocusedApp' || true
