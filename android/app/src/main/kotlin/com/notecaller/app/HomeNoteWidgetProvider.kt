@@ -217,6 +217,8 @@ class HomeNoteWidgetProvider : AppWidgetProvider() {
         private const val HOST_SETTLE_MS = 1200L
         private const val EXIT_RECHECK_MS = 650L
         private val pendingBackgroundFlush = java.util.concurrent.atomic.AtomicBoolean(false)
+        private val adapterUriSeq = java.util.concurrent.atomic.AtomicLong(0L)
+        private var lastPublishedGridSlot = -1
         private val syncExecutor = Executors.newSingleThreadScheduledExecutor { runnable ->
             Thread(runnable, "NoteCallerWidgetSync").apply { isDaemon = false }
         }
@@ -256,8 +258,9 @@ class HomeNoteWidgetProvider : AppWidgetProvider() {
         ): IntArray {
             val component = ComponentName(context, HomeNoteWidgetProvider::class.java)
             val merged = LinkedHashSet<Int>()
+            var activeIds: IntArray? = null
             try {
-                val activeIds = appWidgetManager.getAppWidgetIds(component)
+                activeIds = appWidgetManager.getAppWidgetIds(component)
                 if (activeIds != null) {
                     for (id in activeIds) {
                         if (id != AppWidgetManager.INVALID_APPWIDGET_ID) {
@@ -300,6 +303,7 @@ class HomeNoteWidgetProvider : AppWidgetProvider() {
             if (staleIds.isNotEmpty()) {
                 WidgetItemRenderer.forgetWidgetIds(context, staleIds.toIntArray())
             }
+            traceWidgetFlow { "W4 resolve active=${activeIds?.joinToString(",").orEmpty()} merged=${merged.joinToString(",")}" }
             return merged.toIntArray()
         }
 
@@ -818,7 +822,13 @@ class HomeNoteWidgetProvider : AppWidgetProvider() {
     ): Boolean = synchronized(refreshLock) {
         val ids = resolveAllWidgetIds(context, appWidgetManager, appWidgetIds)
         val unlocked = WidgetPremiumGate.isUnlocked(context)
-        if (unlocked) WidgetItemRenderer.advanceGridSlot(context)
+        if (unlocked) {
+            val currentSlot = WidgetItemRenderer.gridSlot(context)
+            if (currentSlot == lastPublishedGridSlot) {
+                WidgetItemRenderer.advanceGridSlot(context)
+            }
+            lastPublishedGridSlot = WidgetItemRenderer.gridSlot(context)
+        }
         if (ids.isEmpty()) {
             val component = ComponentName(context, HomeNoteWidgetProvider::class.java)
             return try {
@@ -860,17 +870,16 @@ class HomeNoteWidgetProvider : AppWidgetProvider() {
                         throw error
                     }
                 }
-                pendingBackgroundFlush.set(false)
                 val slot = WidgetItemRenderer.gridSlot(context)
                 traceWidgetFlow { "W4 published id=$id unlocked=$unlocked inline=$usedInline slot=$slot" }
-                if (unlocked && !usedInline) {
-                    appWidgetManager.notifyAppWidgetViewDataChanged(id, R.id.widget_notes_grid)
-                    traceWidgetFlow { "W5 notified id=$id grid=${R.id.widget_notes_grid}" }
-                }
             } catch (error: Exception) {
                 ok = false
                 Log.e(TAG, "Grid update failed for $id", error)
             }
+        }
+        if (unlocked && ids.isNotEmpty()) {
+            appWidgetManager.notifyAppWidgetViewDataChanged(ids, R.id.widget_notes_grid)
+            traceWidgetFlow { "W5 notified ids=${ids.joinToString(",")} grid=${R.id.widget_notes_grid}" }
         }
         ok
     }
@@ -882,7 +891,7 @@ class HomeNoteWidgetProvider : AppWidgetProvider() {
     internal fun buildScrollingGrid(
         context: Context,
         id: Int,
-        allowInline: Boolean = true,
+        allowInline: Boolean = false,
     ): Pair<RemoteViews, Boolean> {
         val language = NotificationLocale.languageCode(context)
         val strings = NotificationLocale.localizedContext(context, language)
@@ -935,7 +944,7 @@ class HomeNoteWidgetProvider : AppWidgetProvider() {
                 putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, id)
                 // Intent.filterEquals ignores extras. A changed URI also rebinds hosts
                 // that applied the RemoteViews but missed the separate grid invalidation.
-                data = Uri.parse("notecaller-widget://grid/$id/$language/$privacy/$slot")
+                data = Uri.parse("notecaller-widget://grid/$id/$language/$privacy/${System.currentTimeMillis()}_${adapterUriSeq.incrementAndGet()}")
             }
             views.setRemoteAdapter(R.id.widget_notes_grid, adapter)
         }

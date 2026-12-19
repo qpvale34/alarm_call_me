@@ -5,6 +5,7 @@ import android.content.Context
 import android.content.Intent
 import android.content.SharedPreferences
 import android.net.Uri
+import android.os.Binder
 import android.os.Build
 import android.os.Parcel
 import android.util.Log
@@ -741,20 +742,34 @@ class WidgetRemoteViewsFactory(private val context: Context) : RemoteViewsServic
         revision = 0L,
     )
 
+    @Volatile
+    private var lastLoadedRawSnapshot: String? = null
+
+    @Volatile
+    private var lastLoadedUnlocked: Boolean = false
+
     private val preferences = context.getSharedPreferences(WidgetItemRenderer.PREFS_NAME, Context.MODE_PRIVATE)
 
     @Synchronized
     private fun reloadSnapshot(source: String) {
+        val identity = Binder.clearCallingIdentity()
         try {
-            snapshot = if (WidgetPremiumGate.isUnlocked(context)) {
+            val freshPrefs = context.getSharedPreferences(WidgetItemRenderer.PREFS_NAME, Context.MODE_PRIVATE)
+            val unlocked = WidgetPremiumGate.isUnlocked(context)
+            val raw = freshPrefs.getString(WidgetItemRenderer.KEY_SNAPSHOT_V2, null)
+            snapshot = if (unlocked) {
                 WidgetItemRenderer.loadSnapshot(context, combined = true)
             } else {
                 snapshot.copy(items = emptyList())
             }
+            lastLoadedUnlocked = unlocked
+            lastLoadedRawSnapshot = raw
             traceWidgetFlow { "W6 $source rev=${snapshot.revision} count=${snapshot.items.size}" }
         } catch (e: Exception) {
             snapshot = snapshot.copy(items = emptyList())
             Log.e(TAG, "Error in reloadSnapshot: ${e.message}")
+        } finally {
+            Binder.restoreCallingIdentity(identity)
         }
     }
 
@@ -772,12 +787,24 @@ class WidgetRemoteViewsFactory(private val context: Context) : RemoteViewsServic
 
     private fun currentSnapshot(): WidgetItemRenderer.Snapshot {
         // Android can reuse an already-created factory when a slot cycles back.
-        val revision = try {
-            preferences.getLong(WidgetItemRenderer.KEY_WIDGET_REVISION, 0L)
-        } catch (_: ClassCastException) {
-            0L
+        val identity = Binder.clearCallingIdentity()
+        val revision: Long
+        val rawSnapshot: String?
+        val unlocked: Boolean
+        try {
+            revision = try {
+                preferences.getLong(WidgetItemRenderer.KEY_WIDGET_REVISION, 0L)
+            } catch (_: ClassCastException) {
+                0L
+            }
+            rawSnapshot = preferences.getString(WidgetItemRenderer.KEY_SNAPSHOT_V2, null)
+            unlocked = WidgetPremiumGate.isUnlocked(context)
+        } finally {
+            Binder.restoreCallingIdentity(identity)
         }
-        if (snapshot.revision != revision) reloadSnapshot("revision")
+        if (snapshot.revision != revision || rawSnapshot != lastLoadedRawSnapshot || unlocked != lastLoadedUnlocked) {
+            reloadSnapshot("revision")
+        }
         val mode = WidgetItemRenderer.privacyMode(context)
         val cached = snapshot
         return when {
