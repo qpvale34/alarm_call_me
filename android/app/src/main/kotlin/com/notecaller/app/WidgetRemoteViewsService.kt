@@ -31,7 +31,7 @@ object WidgetItemRenderer {
     const val KEY_LEGACY_NOTES = "notes_list"
     const val KEY_WIDGET_TAB = "widget_tab"
     const val KEY_WIDGET_REVISION = "widget_revision"
-    private const val KEY_GRID_SLOT = "widget_grid_slot"
+    const val KEY_GRID_SLOT = "widget_grid_slot"
     const val KEY_KNOWN_WIDGET_IDS = "known_widget_ids"
     const val KEY_PAGE_ACTIVE = "widget_page_active"
     const val KEY_PAGE_PAST = "widget_page_past"
