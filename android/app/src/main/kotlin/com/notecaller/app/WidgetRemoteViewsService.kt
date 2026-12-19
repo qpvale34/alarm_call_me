@@ -395,9 +395,18 @@ object WidgetItemRenderer {
         }
     }
 
-    fun computeStableItemId(item: WidgetNoteItem, currentTab: String): Long {
-        val signature = buildString(128) {
+    fun computeStableItemId(
+        item: WidgetNoteItem,
+        currentTab: String,
+        privacyMode: String = PrivacyWidgetRedactor.FULL,
+        appLocale: String = "",
+    ): Long {
+        val signature = buildString(160) {
             append(currentTab)
+            append('|')
+            append(privacyMode)
+            append('|')
+            append(appLocale)
             append('|')
             append(item.id)
             append('|')
@@ -419,6 +428,14 @@ object WidgetItemRenderer {
             append(if (item.hasLink) '1' else '0')
             append(if (item.hasRingtone) '1' else '0')
             append(if (item.isNotification) '1' else '0')
+            append('|')
+            append(if (item.hasCustomColor) '1' else '0')
+            append('|')
+            append(item.accentColor)
+            append('|')
+            append(item.textColor)
+            append('|')
+            append(item.titleColor)
         }
         // FNV-1a 64-bit hash so every visual change generates a fresh stable ID.
         var hash = -0x340d631b7bdddcdbL
@@ -570,10 +587,11 @@ object WidgetItemRenderer {
         var addedCount = 0
         for (index in 0 until limit) {
             val item = snapshot.items[index]
+            val itemTab = if (index < snapshot.activeCount) "active" else "past"
             val itemViews = buildItemRemoteViews(
                 context = context,
                 item = item,
-                snapshot = snapshot.copy(currentTab = if (index < snapshot.activeCount) "active" else "past"),
+                snapshot = snapshot.copy(currentTab = itemTab),
                 displayFormatter = displayFormatter,
             )
             val itemBytes = measureRemoteViewsBytes(itemViews)
@@ -584,7 +602,10 @@ object WidgetItemRenderer {
                 )
                 break
             }
-            builder.addItem(computeStableItemId(item, snapshot.currentTab), itemViews)
+            builder.addItem(
+                computeStableItemId(item, itemTab, snapshot.privacyMode, snapshot.appLocale),
+                itemViews,
+            )
             accumulatedBytes += itemBytes
             addedCount++
         }
@@ -737,13 +758,16 @@ class WidgetRemoteViewsFactory(private val context: Context) : RemoteViewsServic
     override fun getViewTypeCount(): Int = 1
 
     override fun getItemId(position: Int): Long {
-        val currentSnapshot = currentSnapshot()
-        if (position < 0 || position >= currentSnapshot.items.size) {
+        val snap = currentSnapshot()
+        if (position < 0 || position >= snap.items.size) {
             return position.toLong()
         }
+        val itemTab = if (position < snap.activeCount) "active" else "past"
         return WidgetItemRenderer.computeStableItemId(
-            currentSnapshot.items[position],
-            currentSnapshot.currentTab,
+            snap.items[position],
+            itemTab,
+            snap.privacyMode,
+            snap.appLocale,
         )
     }
 

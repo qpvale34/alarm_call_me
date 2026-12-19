@@ -194,9 +194,17 @@ public class LauncherTest extends Instrumentation {
         }
     }
 
+    private void shell(String cmd) throws Exception {
+        try (java.io.InputStream input = new android.os.ParcelFileDescriptor.AutoCloseInputStream(
+                getUiAutomation().executeShellCommand(cmd))) {
+            while (input.read() != -1) { }
+        }
+    }
+
     private void saveQuickNote() throws Exception {
-        long until = SystemClock.elapsedRealtime() + 20000;
+        long until = SystemClock.elapsedRealtime() + 30000;
         boolean entered = false;
+        int typeAttempts = 0;
         StringBuilder screen = new StringBuilder();
         do {
             SystemClock.sleep(350);
@@ -216,22 +224,44 @@ public class LauncherTest extends Instrumentation {
                 SystemClock.sleep(550);
                 // Android ACTION_SET_TEXT may change only the accessibility
                 // node. Inject actual keys and require the parsed Flutter preview.
-                try (java.io.InputStream input = new android.os.ParcelFileDescriptor.AutoCloseInputStream(
-                        getUiAutomation().executeShellCommand("input text " + MARKER))) {
-                    while (input.read() != -1) { }
+                CharSequence raw = node.getText();
+                String current = raw == null ? "" : raw.toString();
+                if (!MARKER.equals(current)) {
+                    if (MARKER.startsWith(current)) {
+                        shell("input text " + MARKER.substring(current.length()));
+                    } else {
+                        StringBuilder del = new StringBuilder("input keyevent 123");
+                        int count = Math.min(current.length(), 32);
+                        for (int i = 0; i < count; i++) {
+                            del.append(" 67");
+                        }
+                        shell(del.toString());
+                        shell("input text " + MARKER);
+                    }
                 }
-                entered = true;
-                {
+                long typedUntil = SystemClock.elapsedRealtime() + 3000;
+                boolean markerSeen = false;
+                do {
+                    screen.setLength(0);
+                    describe(getUiAutomation().getRootInActiveWindow(), screen);
+                    if (screen.indexOf(MARKER) >= 0) {
+                        markerSeen = true;
+                        break;
+                    }
+                    SystemClock.sleep(250);
+                } while (SystemClock.elapsedRealtime() < typedUntil);
+                if (markerSeen || ++typeAttempts >= 3) {
+                    entered = true;
                     // The keyboard can obscure the bottom of the scrollable dialog.
                     for (android.view.accessibility.AccessibilityWindowInfo window :
                             getUiAutomation().getWindows()) {
                         if (window.getType() == android.view.accessibility.AccessibilityWindowInfo.TYPE_INPUT_METHOD) {
                             getUiAutomation().performGlobalAction(
                                 android.accessibilityservice.AccessibilityService.GLOBAL_ACTION_BACK);
+                            SystemClock.sleep(800);
                             break;
                         }
                     }
-                    SystemClock.sleep(800);
                 }
             } else if (screen.indexOf(MARKER) >= 0 && screen.indexOf("Schedule preview") >= 0) {
                 if (touch(node)) {
@@ -356,18 +386,24 @@ public class LauncherTest extends Instrumentation {
 
     private void returnToHost() throws Exception {
         // Dismiss the keyboard and dialog without destroying MainActivity.
-        for (int i = 0; i < 2 && quickNoteVisible(); i++) {
-            getUiAutomation().performGlobalAction(
-                    android.accessibilityservice.AccessibilityService.GLOBAL_ACTION_BACK);
-            SystemClock.sleep(750);
+        for (int i = 0; i < 4 && quickNoteVisible(); i++) {
+            AccessibilityNodeInfo closeNode = i >= 2
+                    ? control(getUiAutomation().getRootInActiveWindow(), "Close")
+                    : null;
+            if (closeNode != null && closeNode.isVisibleToUser()) {
+                touch(closeNode);
+            } else {
+                getUiAutomation().performGlobalAction(
+                        android.accessibilityservice.AccessibilityService.GLOBAL_ACTION_BACK);
+            }
+            long waitUntil = SystemClock.elapsedRealtime() + 2500;
+            while (quickNoteVisible() && SystemClock.elapsedRealtime() < waitUntil) {
+                SystemClock.sleep(250);
+            }
         }
         if (quickNoteVisible()) throw new AssertionError("Quick Note did not close");
         // Bring this same widget host to the foreground with the app still running.
-        String command = "am start -W -f 0x10020000 -n dev.notecaller.launchertest/.LauncherTest$Home";
-        try (java.io.InputStream stream = new android.os.ParcelFileDescriptor.AutoCloseInputStream(
-                getUiAutomation().executeShellCommand(command))) {
-            while (stream.read() != -1) { }
-        }
+        shell("am start -W -f 0x10020000 -n dev.notecaller.launchertest/.LauncherTest$Home");
         await(() -> home.hasWindowFocus(), "launcher resumed");
     }
 

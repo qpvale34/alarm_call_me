@@ -262,6 +262,46 @@ class HomeNoteWidgetHostTest {
                 val applied = views4.apply(context, parent)
                 val grid = applied.findViewById<GridView>(R.id.widget_notes_grid)
                 assertEquals(4, grid.adapter?.count)
+                val row4 = grid.adapter?.getView(3, null, grid)
+                assertEquals("Note 4", row4?.findViewById<TextView>(R.id.widget_item_title)?.text?.toString())
+            }
+            val sampleItem = WidgetItemRenderer.WidgetNoteItem(
+                id = "n4",
+                title = "Note 4",
+                contactName = "",
+                textPreview = "",
+                alarmTimeIso = "",
+                alarmEpochMs = futureMs + 180_000L,
+                isEnabled = true,
+                isRepeating = false,
+                isPinned = false,
+                hasText = false,
+                hasVoice = false,
+                hasAudio = false,
+                hasImage = false,
+                hasVideo = false,
+                hasLink = false,
+                hasRingtone = false,
+            )
+            assertTrue(
+                WidgetItemRenderer.computeStableItemId(sampleItem, "active") !=
+                    WidgetItemRenderer.computeStableItemId(sampleItem, "past"),
+            )
+            assertTrue(
+                WidgetItemRenderer.computeStableItemId(sampleItem, "active") !=
+                    WidgetItemRenderer.computeStableItemId(
+                        sampleItem.copy(hasCustomColor = true, accentColor = 0xFF112233.toInt()),
+                        "active",
+                    ),
+            )
+            val (fallbackViews, fallbackInline) = HomeNoteWidgetProvider()
+                .buildScrollingGrid(context, 99, allowInline = false)
+            assertTrue(!fallbackInline)
+            instrumentation.runOnMainSync {
+                val parent = AppWidgetHostView(context)
+                val applied = fallbackViews.apply(context, parent)
+                val grid = applied.findViewById<GridView>(R.id.widget_notes_grid)
+                assertTrue(grid.adapter == null || grid.adapter.count == 0)
             }
         } finally {
             val editor = prefs.edit()

@@ -760,12 +760,47 @@ class HomeNoteWidgetProvider : AppWidgetProvider() {
     ): Boolean = synchronized(refreshLock) {
         val ids = resolveAllWidgetIds(context, appWidgetManager, appWidgetIds)
         val unlocked = WidgetPremiumGate.isUnlocked(context)
+        if (ids.isEmpty()) {
+            val component = ComponentName(context, HomeNoteWidgetProvider::class.java)
+            return try {
+                var (views, usedInline) = if (unlocked) buildScrollingGrid(context, 0)
+                    else WidgetPremiumGate.lockedViews(context) to false
+                try {
+                    appWidgetManager.updateAppWidget(component, views)
+                } catch (error: Exception) {
+                    if (unlocked && usedInline) {
+                        Log.w(TAG, "Inline update failed for component, falling back to service", error)
+                        views = buildScrollingGrid(context, 0, allowInline = false).first
+                        usedInline = false
+                        appWidgetManager.updateAppWidget(component, views)
+                    } else {
+                        throw error
+                    }
+                }
+                traceWidgetFlow { "W4 published component unlocked=$unlocked inline=$usedInline" }
+                true
+            } catch (error: Exception) {
+                Log.e(TAG, "Grid update failed for component", error)
+                false
+            }
+        }
         var ok = true
         for (id in ids) {
             try {
-                val (views, usedInline) = if (unlocked) buildScrollingGrid(context, id)
+                var (views, usedInline) = if (unlocked) buildScrollingGrid(context, id)
                     else WidgetPremiumGate.lockedViews(context) to false
-                appWidgetManager.updateAppWidget(id, views)
+                try {
+                    appWidgetManager.updateAppWidget(id, views)
+                } catch (error: Exception) {
+                    if (unlocked && usedInline) {
+                        Log.w(TAG, "Inline update failed for $id, falling back to service", error)
+                        views = buildScrollingGrid(context, id, allowInline = false).first
+                        usedInline = false
+                        appWidgetManager.updateAppWidget(id, views)
+                    } else {
+                        throw error
+                    }
+                }
                 traceWidgetFlow { "W4 published id=$id unlocked=$unlocked inline=$usedInline" }
                 if (unlocked && !usedInline) {
                     appWidgetManager.notifyAppWidgetViewDataChanged(id, R.id.widget_notes_grid)
@@ -783,7 +818,11 @@ class HomeNoteWidgetProvider : AppWidgetProvider() {
         buildScrollingGrid(context, id).first
 
     @Suppress("DEPRECATION")
-    private fun buildScrollingGrid(context: Context, id: Int): Pair<RemoteViews, Boolean> {
+    internal fun buildScrollingGrid(
+        context: Context,
+        id: Int,
+        allowInline: Boolean = true,
+    ): Pair<RemoteViews, Boolean> {
         val language = NotificationLocale.languageCode(context)
         val strings = NotificationLocale.localizedContext(context, language)
         val privacy = WidgetItemRenderer.privacyMode(context)
@@ -806,7 +845,7 @@ class HomeNoteWidgetProvider : AppWidgetProvider() {
                 buildActivityPendingIntent(context, id, "notecaller://create_note"))
         }
         var usedInline = false
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+        if (allowInline && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
             try {
                 val snap = WidgetItemRenderer.loadSnapshot(context, combined = true)
                 val items = WidgetItemRenderer.buildRemoteCollectionItems(
