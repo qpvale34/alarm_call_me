@@ -37,7 +37,6 @@ object WidgetItemRenderer {
     const val KEY_PAGE_PAST = "widget_page_past"
     const val MAX_WIDGET_ITEMS = 25
     const val FALLBACK_COMPACT_ITEMS = 10
-    const val MAX_COLLECTION_PARCEL_BYTES = 96 * 1024
     const val INLINE_BUDGET_BYTES = 300 * 1024
     private const val MAX_RENDER_TITLE_CHARS = 120
     private const val MAX_RENDER_PREVIEW_CHARS = 140
@@ -630,18 +629,13 @@ object WidgetItemRenderer {
     fun buildRemoteCollectionItems(
         context: Context,
         snapshot: Snapshot,
-        maxItems: Int = MAX_WIDGET_ITEMS,
-        maxParcelBytes: Int = MAX_COLLECTION_PARCEL_BYTES,
     ): RemoteViews.RemoteCollectionItems {
         val displayFormatter = newDisplayFormatter(snapshot.appLocale)
         val builder = RemoteViews.RemoteCollectionItems.Builder()
             .setHasStableIds(true)
             .setViewTypeCount(1)
 
-        val limit = minOf(snapshot.items.size, maxItems)
-        var accumulatedBytes = 0
-        var addedCount = 0
-        for (index in 0 until limit) {
+        for (index in snapshot.items.indices) {
             val item = snapshot.items[index]
             val itemTab = if (index < snapshot.activeCount) "active" else "past"
             val itemViews = buildItemRemoteViews(
@@ -650,31 +644,21 @@ object WidgetItemRenderer {
                 snapshot = snapshot.copy(currentTab = itemTab),
                 displayFormatter = displayFormatter,
             )
-            val itemBytes = measureRemoteViewsBytes(itemViews)
-            if (addedCount > 0 && accumulatedBytes + itemBytes > maxParcelBytes) {
-                Log.w(
-                    TAG,
-                    "Capping widget RemoteCollectionItems at $addedCount items ($accumulatedBytes bytes)",
-                )
-                break
-            }
             builder.addItem(
                 computeStableItemId(item, itemTab, snapshot.privacyMode, snapshot.appLocale),
                 itemViews,
             )
-            accumulatedBytes += itemBytes
-            addedCount++
         }
         return builder.build()
     }
 
-    private fun measureRemoteViewsBytes(views: RemoteViews): Int {
+    fun measureRemoteViewsBytes(views: RemoteViews): Int {
         val parcel = Parcel.obtain()
         return try {
             views.writeToParcel(parcel, 0)
             parcel.dataSize()
         } catch (_: Throwable) {
-            2048
+            Int.MAX_VALUE
         } finally {
             parcel.recycle()
         }

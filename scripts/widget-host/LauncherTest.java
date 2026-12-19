@@ -21,6 +21,8 @@ public class LauncherTest extends Instrumentation {
     public static class Home extends Activity {}
     private static final String APP = "com.notecaller.app";
     private static final String TITLE = "Sample note ";
+    private static final int GROUP_SIZE = 50;
+    private static final int TOTAL_NOTES = GROUP_SIZE * 2;
 
     // This instrumentation runs separately, before any widget is bound.
     public static class Seed extends Instrumentation {
@@ -41,7 +43,7 @@ public class LauncherTest extends Instrumentation {
             }
             StringBuilder active = new StringBuilder(), past = new StringBuilder();
             long now = System.currentTimeMillis();
-            for (int i = 1; i <= 25; i++) {
+            for (int i = 1; i <= GROUP_SIZE; i++) {
                 if (i > 1) { active.append(','); past.append(','); }
                 long offset = i * 86400000L;
                 active.append("{\"id\":\"a").append(i).append("\",\"title\":\"")
@@ -293,7 +295,7 @@ public class LauncherTest extends Instrumentation {
                 return false;
             }
             if (grid.getAdapter() == null || grid.getNumColumns() != 2
-                    || grid.getAdapter().getCount() != 50) {
+                    || grid.getAdapter().getCount() != TOTAL_NOTES) {
                 return false;
             }
             if (scrolled[0] != grid) {
@@ -308,7 +310,7 @@ public class LauncherTest extends Instrumentation {
             TextView title = (TextView) descendant(cell,
                     resources.getIdentifier("widget_item_title", "id", APP));
             return title != null && title.getText().toString().equals(expectedTitle);
-        }, "scroll to " + expectedTitle + " at index " + position);
+        }, "scroll to " + expectedTitle + " at index " + position, 20000);
     }
 
     private void checkTaps(AppWidgetHost host, AppWidgetManager manager) throws Exception {
@@ -316,7 +318,7 @@ public class LauncherTest extends Instrumentation {
         await(() -> {
             android.widget.GridView grid = (android.widget.GridView) find("widget_notes_grid");
             return grid != null && grid.getAdapter() != null
-                && grid.getNumColumns() == 2 && grid.getAdapter().getCount() == 50
+                && grid.getNumColumns() == 2 && grid.getAdapter().getCount() == TOTAL_NOTES
                 && find("widget_item_title") != null
                 && ((TextView) find("widget_item_title")).getText().toString().equals(TITLE + "1");
         }, "two-column notes grid starts at Sample note 1");
@@ -325,7 +327,7 @@ public class LauncherTest extends Instrumentation {
                 || find("widget_layout_toggle") != null) {
             throw new AssertionError("Tabs, paging, or layout toggle still present");
         }
-        awaitGridScroll(49, "History 25");
+        awaitGridScroll(TOTAL_NOTES - 1, "History " + GROUP_SIZE);
         awaitGridScroll(0, TITLE + "1");
         View add = find("widget_add_note");
         if (add == null || !add.isClickable() || !add.hasOnClickListeners()) {
@@ -352,7 +354,7 @@ public class LauncherTest extends Instrumentation {
             view = notesView;
             place(345, 400);
         });
-        // The seeded 50 cards belong to the launcher fixture only. Wait until
+        // The seeded 100 cards belong to the launcher fixture only. Wait until
         // the actual app has opened its empty database and published that state.
         await(() -> {
             android.widget.GridView current = (android.widget.GridView) find("widget_notes_grid");
@@ -540,7 +542,7 @@ public class LauncherTest extends Instrumentation {
             result.putString("host", "setup=" + config + " views=" + count + " text=" + labels);
             if (shown && !locked) {
                 checkTaps(host, manager);
-                result.putString("clicks", "25+25 notes GridView scroll, live Quick Note save, plus opens editor, cold/warm Natural Note and Quick Voice dialog OK");
+                result.putString("clicks", GROUP_SIZE + "+" + GROUP_SIZE + " notes GridView scroll, live Quick Note save, plus opens editor, cold/warm Natural Note and Quick Voice dialog OK");
             }
         } catch (Throwable e) {
             shown = false;

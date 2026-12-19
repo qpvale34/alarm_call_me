@@ -354,6 +354,46 @@ class HomeNoteWidgetHostTest {
                 Thread.sleep(50L)
             }
             assertTrue(!HomeNoteWidgetProvider.hasPendingBackgroundFlush())
+
+            // 100 notes with 140-char textPreview must still fit inline; 301 must fall back.
+            val preview140 = "p".repeat(140)
+            fun buildNotesJson(count: Int): String {
+                val items = org.json.JSONArray()
+                for (index in 1..count) {
+                    items.put(
+                        org.json.JSONObject()
+                            .put("id", "note-realistic-id-$index")
+                            .put("title", "Note $index")
+                            .put("textPreview", preview140)
+                            .put("alarmEpochMs", futureMs + index * 60_000L),
+                    )
+                }
+                return org.json.JSONObject().put("active", items).put("past", org.json.JSONArray()).toString()
+            }
+            check(WidgetItemRenderer.saveSnapshot(context, mapOf(
+                WidgetItemRenderer.KEY_SNAPSHOT_V2 to buildNotesJson(100),
+                WidgetItemRenderer.KEY_WIDGET_REVISION to 2004L,
+            )))
+            val (hundredViews, hundredInline) = HomeNoteWidgetProvider().buildScrollingGrid(context, 99)
+            assertTrue(hundredInline)
+            val snapshot100 = WidgetItemRenderer.loadSnapshot(context, combined = true)
+            val formatter100 = WidgetItemRenderer.newDisplayFormatter(snapshot100.appLocale)
+            val legacyBytes = snapshot100.items.sumOf { WidgetItemRenderer.measureRemoteViewsBytes(WidgetItemRenderer.buildItemRemoteViews(context, it, snapshot100.copy(currentTab = "active"), formatter100)).toLong() }
+            android.util.Log.i("WidgetBudget", "100 rows separate=$legacyBytes combined=${WidgetItemRenderer.measureRemoteViewsBytes(hundredViews)} inline=$hundredInline")
+            instrumentation.runOnMainSync {
+                val parent = AppWidgetHostView(context)
+                val applied = hundredViews.apply(context, parent)
+                val grid = applied.findViewById<GridView>(R.id.widget_notes_grid)
+                assertEquals(100, grid.adapter?.count)
+                val lastRow = grid.adapter?.getView(99, null, grid)
+                assertEquals("Note 100", lastRow?.findViewById<TextView>(R.id.widget_item_title)?.text?.toString())
+            }
+            check(WidgetItemRenderer.saveSnapshot(context, mapOf(
+                WidgetItemRenderer.KEY_SNAPSHOT_V2 to buildNotesJson(301),
+                WidgetItemRenderer.KEY_WIDGET_REVISION to 2005L,
+            )))
+            val (_, overCapInline) = HomeNoteWidgetProvider().buildScrollingGrid(context, 99)
+            assertTrue(!overCapInline)
         } finally {
             val editor = prefs.edit()
             for (key in listOf("premium_unlocked", PrivacyWidgetRedactor.KEY_MODE,

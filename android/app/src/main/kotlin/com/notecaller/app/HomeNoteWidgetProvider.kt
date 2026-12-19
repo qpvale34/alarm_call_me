@@ -900,46 +900,50 @@ class HomeNoteWidgetProvider : AppWidgetProvider() {
             3 -> R.layout.widget_scroll_grid_alt3
             else -> R.layout.widget_scroll_grid
         }
-        val views = RemoteViews(context.packageName, layoutRes).apply {
-            setEmptyView(R.id.widget_notes_grid, R.id.widget_grid_empty)
-            setTextViewText(R.id.widget_grid_empty, if (hidden) PrivacyWidgetRedactor.hiddenTitle(language)
-                else strings.getString(R.string.widget_grid_empty))
-            setOnClickPendingIntent(R.id.widget_grid_empty,
-                buildActivityPendingIntent(context, id, "notecaller://open_app"))
-            setPendingIntentTemplate(R.id.widget_notes_grid,
-                activityPendingIntent(context, id, open, fillIn = true))
-            setContentDescription(R.id.widget_add_note, strings.getString(R.string.widget_add_note))
-            setOnClickPendingIntent(R.id.widget_add_note,
-                buildActivityPendingIntent(context, id, "notecaller://create_note"))
-        }
-        var usedInline = false
+        fun createBaseViews(): RemoteViews =
+            RemoteViews(context.packageName, layoutRes).apply {
+                setEmptyView(R.id.widget_notes_grid, R.id.widget_grid_empty)
+                setTextViewText(R.id.widget_grid_empty, if (hidden) PrivacyWidgetRedactor.hiddenTitle(language)
+                    else strings.getString(R.string.widget_grid_empty))
+                setOnClickPendingIntent(R.id.widget_grid_empty,
+                    buildActivityPendingIntent(context, id, "notecaller://open_app"))
+                setPendingIntentTemplate(R.id.widget_notes_grid,
+                    activityPendingIntent(context, id, open, fillIn = true))
+                setContentDescription(R.id.widget_add_note, strings.getString(R.string.widget_add_note))
+                setOnClickPendingIntent(R.id.widget_add_note,
+                    buildActivityPendingIntent(context, id, "notecaller://create_note"))
+            }
         if (allowInline && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
             try {
                 val snap = WidgetItemRenderer.loadSnapshot(context, combined = true)
-                val items = WidgetItemRenderer.buildRemoteCollectionItems(
-                    context = context,
-                    snapshot = snap,
-                    maxItems = snap.items.size,
-                    maxParcelBytes = WidgetItemRenderer.INLINE_BUDGET_BYTES,
-                )
-                if (items.itemCount == snap.items.size) {
-                    views.setRemoteAdapter(R.id.widget_notes_grid, items)
-                    usedInline = true
+                if (snap.items.size <= 300) {
+                    val candidate = createBaseViews()
+                    val items = WidgetItemRenderer.buildRemoteCollectionItems(
+                        context = context,
+                        snapshot = snap,
+                    )
+                    candidate.setRemoteAdapter(R.id.widget_notes_grid, items)
+                    val parcelBytes = WidgetItemRenderer.measureRemoteViewsBytes(candidate)
+                    traceWidgetFlow { "W4 inline id=$id items=${snap.items.size} bytes=$parcelBytes" }
+                    if (parcelBytes <= WidgetItemRenderer.INLINE_BUDGET_BYTES) {
+                        return candidate to true
+                    }
+                } else {
+                    traceWidgetFlow { "W4 inline skipped id=$id items=${snap.items.size}" }
                 }
             } catch (t: Throwable) {
                 Log.w(TAG, "Inline collection failed for $id, falling back to service", t)
             }
         }
-        if (!usedInline) {
-            val adapter = Intent(context, WidgetRemoteViewsService::class.java).apply {
-                putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, id)
-                // Intent.filterEquals ignores extras. A changed URI also rebinds hosts
-                // that applied the RemoteViews but missed the separate grid invalidation.
-                data = Uri.parse("notecaller-widget://grid/$id/$language/$privacy/$slot")
-            }
-            views.setRemoteAdapter(R.id.widget_notes_grid, adapter)
+        val views = createBaseViews()
+        val adapter = Intent(context, WidgetRemoteViewsService::class.java).apply {
+            putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, id)
+            // Intent.filterEquals ignores extras. A changed URI also rebinds hosts
+            // that applied the RemoteViews but missed the separate grid invalidation.
+            data = Uri.parse("notecaller-widget://grid/$id/$language/$privacy/$slot")
         }
-        return views to usedInline
+        views.setRemoteAdapter(R.id.widget_notes_grid, adapter)
+        return views to false
     }
 
     private fun bindQuickActions(context: Context, views: RemoteViews) {

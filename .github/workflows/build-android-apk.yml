@@ -172,3 +172,17 @@ jobs:
           name: widget-previews
           path: android/widget_*.png
           if-no-files-found: error
+      - name: Run API 31 widget budget instrumentation
+        if: inputs.verify_android && !inputs.widget_previews_only
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 31
+          target: google_apis
+          arch: x86_64
+          avd-name: widget31
+          disable-animations: true
+          working-directory: android
+          script: |
+            adb logcat -c
+            bash gradlew :app:connectedDebugAndroidTest -Ptarget-platform=android-x64 -Pandroid.testInstrumentationRunnerArguments.class=com.notecaller.app.HomeNoteWidgetHostTest#scrollingGridDeliversInlineNotesWithoutServiceBinding
+            adb logcat -d -s WidgetBudget
