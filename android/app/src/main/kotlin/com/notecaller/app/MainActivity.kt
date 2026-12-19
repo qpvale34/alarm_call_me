@@ -394,6 +394,7 @@ class MainActivity : FlutterActivity() {
     }
 
     override fun cleanUpFlutterEngine(flutterEngine: FlutterEngine) {
+        HomeNoteWidgetProvider.flushIfDirtyOnAppBackground(applicationContext)
         speechResult?.success(null)
         speechResult = null
         navigationReady = false

@@ -215,6 +215,8 @@ class HomeNoteWidgetProvider : AppWidgetProvider() {
         private val refreshLock = Any()
         private val mainHandler = Handler(Looper.getMainLooper())
         private const val HOST_SETTLE_MS = 1200L
+        private const val EXIT_RECHECK_MS = 500L
+        private val dirtySincePublish = java.util.concurrent.atomic.AtomicBoolean(false)
         private val syncExecutor = Executors.newSingleThreadScheduledExecutor { runnable ->
             Thread(runnable, "NoteCallerWidgetSync").apply { isDaemon = false }
         }
@@ -240,6 +242,9 @@ class HomeNoteWidgetProvider : AppWidgetProvider() {
         }
 
         internal fun publishPlacement(context: Context, id: Int) {
+            if (id > 0) {
+                WidgetItemRenderer.rememberWidgetIds(context, intArrayOf(id))
+            }
             refreshAll(context, intArrayOf(id))
             recheckHost(context, HOST_SETTLE_MS)
         }
@@ -249,31 +254,51 @@ class HomeNoteWidgetProvider : AppWidgetProvider() {
             appWidgetManager: AppWidgetManager,
             candidateIds: IntArray? = null,
         ): IntArray {
+            val component = ComponentName(context, HomeNoteWidgetProvider::class.java)
             val merged = LinkedHashSet<Int>()
             try {
-                val activeIds = appWidgetManager.getAppWidgetIds(
-                    ComponentName(context, HomeNoteWidgetProvider::class.java),
-                )
+                val activeIds = appWidgetManager.getAppWidgetIds(component)
                 if (activeIds != null) {
                     for (id in activeIds) {
                         if (id != AppWidgetManager.INVALID_APPWIDGET_ID) {
                             merged.add(id)
                         }
                     }
+                    if (activeIds.isNotEmpty()) {
+                        WidgetItemRenderer.rememberWidgetIds(context, activeIds)
+                    }
                 }
             } catch (e: Throwable) {
                 Log.e(TAG, "Error resolving active widget IDs: ${e.message}")
             }
             if (candidateIds != null) {
+                val addedCandidates = ArrayList<Int>()
                 for (id in candidateIds) {
                     if (id <= 0 || id in merged) continue
                     // Some launchers send all widget IDs in one refresh. Do not
                     // replace the separate quick shortcut with a notes layout.
                     val owner = runCatching { appWidgetManager.getAppWidgetInfo(id)?.provider }.getOrNull()
-                    if (owner == null || owner == ComponentName(context, HomeNoteWidgetProvider::class.java)) {
+                    if (owner == null || owner == component) {
                         merged.add(id)
+                        addedCandidates.add(id)
                     }
                 }
+                if (addedCandidates.isNotEmpty()) {
+                    WidgetItemRenderer.rememberWidgetIds(context, addedCandidates.toIntArray())
+                }
+            }
+            val staleIds = ArrayList<Int>()
+            for (id in WidgetItemRenderer.knownWidgetIds(context)) {
+                if (id in merged) continue
+                val info = runCatching { appWidgetManager.getAppWidgetInfo(id) }.getOrNull()
+                if (info == null || info.provider != component) {
+                    staleIds.add(id)
+                } else {
+                    merged.add(id)
+                }
+            }
+            if (staleIds.isNotEmpty()) {
+                WidgetItemRenderer.forgetWidgetIds(context, staleIds.toIntArray())
             }
             return merged.toIntArray()
         }
@@ -291,6 +316,7 @@ class HomeNoteWidgetProvider : AppWidgetProvider() {
                     traceWidgetFlow { "W2 received rev=$revision" }
                     val saved = WidgetItemRenderer.saveSnapshot(appContext, payload)
                     traceWidgetFlow { "W3 committed=$saved rev=$revision" }
+                    if (saved) dirtySincePublish.set(true)
                     ok = refreshAll(appContext) && saved
                 } catch (e: Throwable) {
                     Log.e(TAG, "Error in saveSnapshotAndRefresh: ${e.message}")
@@ -319,10 +345,19 @@ class HomeNoteWidgetProvider : AppWidgetProvider() {
                     }.getOrDefault(false)
                     // A failed SharedPreferences commit can still update the in-memory view.
                     // Publish using the current mode before returning to Flutter.
+                    if (committed) dirtySincePublish.set(true)
                     if (!refreshAll(appContext)) refreshAllAsync(appContext)
                     committed
                 }
                 mainHandler.post { onComplete(saved) }
+            }
+        }
+
+        fun flushIfDirtyOnAppBackground(context: Context) {
+            val appContext = context.applicationContext ?: context
+            if (dirtySincePublish.getAndSet(false)) {
+                refreshAllAsync(appContext)
+                recheckHost(appContext, EXIT_RECHECK_MS)
             }
         }
 
@@ -597,6 +632,7 @@ class HomeNoteWidgetProvider : AppWidgetProvider() {
     ) {
         val prefs = context.getSharedPreferences(WidgetItemRenderer.PREFS_NAME, Context.MODE_PRIVATE)
         updateWidgets(context, appWidgetManager, intArrayOf(appWidgetId), prefs, appWidgetId to newOptions)
+        WidgetItemRenderer.rememberWidgetIds(context, intArrayOf(appWidgetId))
     }
 
     override fun onRestored(
@@ -604,7 +640,18 @@ class HomeNoteWidgetProvider : AppWidgetProvider() {
         oldWidgetIds: IntArray?,
         newWidgetIds: IntArray?,
     ) {
+        WidgetItemRenderer.rememberWidgetIds(context, newWidgetIds ?: intArrayOf())
         refreshAll(context, newWidgetIds)
+    }
+
+    override fun onDeleted(context: Context, appWidgetIds: IntArray) {
+        WidgetItemRenderer.forgetWidgetIds(context, appWidgetIds)
+        super.onDeleted(context, appWidgetIds)
+    }
+
+    override fun onDisabled(context: Context) {
+        WidgetItemRenderer.clearKnownWidgetIds(context)
+        super.onDisabled(context)
     }
 
     // A launcher can recreate the host view after the first update. Re-read
@@ -801,7 +848,9 @@ class HomeNoteWidgetProvider : AppWidgetProvider() {
                         throw error
                     }
                 }
-                traceWidgetFlow { "W4 published id=$id unlocked=$unlocked inline=$usedInline" }
+                dirtySincePublish.set(false)
+                val slot = WidgetItemRenderer.gridSlot(context)
+                traceWidgetFlow { "W4 published id=$id unlocked=$unlocked inline=$usedInline slot=$slot" }
                 if (unlocked && !usedInline) {
                     appWidgetManager.notifyAppWidgetViewDataChanged(id, R.id.widget_notes_grid)
                     traceWidgetFlow { "W5 notified id=$id grid=${R.id.widget_notes_grid}" }
@@ -832,7 +881,14 @@ class HomeNoteWidgetProvider : AppWidgetProvider() {
             setPackage(context.packageName)
             addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP)
         }
-        val views = RemoteViews(context.packageName, R.layout.widget_scroll_grid).apply {
+        val slot = WidgetItemRenderer.gridSlot(context)
+        val layoutRes = when (slot and 3) {
+            1 -> R.layout.widget_scroll_grid_alt1
+            2 -> R.layout.widget_scroll_grid_alt2
+            3 -> R.layout.widget_scroll_grid_alt3
+            else -> R.layout.widget_scroll_grid
+        }
+        val views = RemoteViews(context.packageName, layoutRes).apply {
             setEmptyView(R.id.widget_notes_grid, R.id.widget_grid_empty)
             setTextViewText(R.id.widget_grid_empty, if (hidden) PrivacyWidgetRedactor.hiddenTitle(language)
                 else strings.getString(R.string.widget_grid_empty))
@@ -863,7 +919,6 @@ class HomeNoteWidgetProvider : AppWidgetProvider() {
             }
         }
         if (!usedInline) {
-            val slot = WidgetItemRenderer.gridSlot(context)
             val adapter = Intent(context, WidgetRemoteViewsService::class.java).apply {
                 putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, id)
                 // Intent.filterEquals ignores extras. A changed URI also rebinds hosts

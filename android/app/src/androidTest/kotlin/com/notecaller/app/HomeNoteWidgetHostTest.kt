@@ -265,6 +265,23 @@ class HomeNoteWidgetHostTest {
                 val row4 = grid.adapter?.getView(3, null, grid)
                 assertEquals("Note 4", row4?.findViewById<TextView>(R.id.widget_item_title)?.text?.toString())
             }
+            assertTrue(views3.layoutId != views4.layoutId)
+            val hostView = AppWidgetHostView(context)
+            lateinit var firstGrid: GridView
+            instrumentation.runOnMainSync {
+                hostView.updateAppWidget(views3)
+                firstGrid = hostView.findViewById(R.id.widget_notes_grid)
+            }
+            assertEquals(3, firstGrid.adapter?.count)
+            lateinit var secondGrid: GridView
+            instrumentation.runOnMainSync {
+                hostView.updateAppWidget(views4)
+                secondGrid = hostView.findViewById(R.id.widget_notes_grid)
+            }
+            assertTrue(secondGrid !== firstGrid)
+            assertEquals(4, secondGrid.adapter?.count)
+            val row4 = secondGrid.adapter?.getView(3, null, secondGrid)
+            assertEquals("Note 4", row4?.findViewById<TextView>(R.id.widget_item_title)?.text?.toString())
             val sampleItem = WidgetItemRenderer.WidgetNoteItem(
                 id = "n4",
                 title = "Note 4",
@@ -307,7 +324,8 @@ class HomeNoteWidgetHostTest {
             val editor = prefs.edit()
             for (key in listOf("premium_unlocked", PrivacyWidgetRedactor.KEY_MODE,
                 WidgetItemRenderer.KEY_SNAPSHOT_V2, WidgetItemRenderer.KEY_WIDGET_TAB,
-                WidgetItemRenderer.KEY_WIDGET_REVISION)) {
+                WidgetItemRenderer.KEY_WIDGET_REVISION, WidgetItemRenderer.KEY_GRID_SLOT,
+                WidgetItemRenderer.KEY_KNOWN_WIDGET_IDS)) {
                 when (val previous = original[key]) {
                     is String -> editor.putString(key, previous)
                     is Boolean -> editor.putBoolean(key, previous)

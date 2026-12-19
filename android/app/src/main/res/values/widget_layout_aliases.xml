@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <item type="layout" name="widget_scroll_grid_alt1">@layout/widget_scroll_grid</item>
+    <item type="layout" name="widget_scroll_grid_alt2">@layout/widget_scroll_grid</item>
+    <item type="layout" name="widget_scroll_grid_alt3">@layout/widget_scroll_grid</item>
+</resources>

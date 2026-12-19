@@ -32,6 +32,7 @@ object WidgetItemRenderer {
     const val KEY_WIDGET_TAB = "widget_tab"
     const val KEY_WIDGET_REVISION = "widget_revision"
     private const val KEY_GRID_SLOT = "widget_grid_slot"
+    const val KEY_KNOWN_WIDGET_IDS = "known_widget_ids"
     const val KEY_PAGE_ACTIVE = "widget_page_active"
     const val KEY_PAGE_PAST = "widget_page_past"
     const val MAX_WIDGET_ITEMS = 25
@@ -133,13 +134,57 @@ object WidgetItemRenderer {
     fun gridSlot(context: Context): Int = context
         .getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE).getInt(KEY_GRID_SLOT, 0)
 
+    fun knownWidgetIds(context: Context): IntArray {
+        val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        val raw = stringPreference(prefs, KEY_KNOWN_WIDGET_IDS).orEmpty()
+        if (raw.isBlank()) return IntArray(0)
+        return raw.split(',')
+            .mapNotNull { it.trim().toIntOrNull() }
+            .filter { it > 0 }
+            .distinct()
+            .toIntArray()
+    }
+
+    fun rememberWidgetIds(context: Context, ids: IntArray) {
+        val valid = ids.filter { it > 0 }
+        if (valid.isEmpty()) return
+        val existing = knownWidgetIds(context).toCollection(LinkedHashSet())
+        val beforeSize = existing.size
+        existing.addAll(valid)
+        if (existing.size == beforeSize) return
+        val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        prefs.edit().putString(KEY_KNOWN_WIDGET_IDS, existing.joinToString(",")).commit()
+    }
+
+    fun forgetWidgetIds(context: Context, ids: IntArray) {
+        val toRemove = ids.filter { it > 0 }.toSet()
+        if (toRemove.isEmpty()) return
+        val existing = knownWidgetIds(context).toCollection(LinkedHashSet())
+        if (!existing.removeAll(toRemove)) return
+        val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        val editor = prefs.edit()
+        if (existing.isEmpty()) editor.remove(KEY_KNOWN_WIDGET_IDS)
+        else editor.putString(KEY_KNOWN_WIDGET_IDS, existing.joinToString(","))
+        editor.commit()
+    }
+
+    fun clearKnownWidgetIds(context: Context) {
+        val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        if (prefs.contains(KEY_KNOWN_WIDGET_IDS)) {
+            prefs.edit().remove(KEY_KNOWN_WIDGET_IDS).commit()
+        }
+    }
+
     fun saveSnapshot(context: Context, payload: Map<String, Any?>): Boolean {
         val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
         val editor = prefs.edit()
         val mode = PrivacyWidgetRedactor.mode(prefs)
         (payload[KEY_SNAPSHOT_V2] as? String)?.let { raw ->
             val snapshotJson = PrivacyWidgetRedactor.redactV2(raw, mode)
-            if (snapshotJson != stringPreference(prefs, KEY_SNAPSHOT_V2)) {
+            val newLocale = payload["app_locale"] as? String
+            val snapshotChanged = snapshotJson != stringPreference(prefs, KEY_SNAPSHOT_V2)
+            val localeChanged = newLocale != null && newLocale != stringPreference(prefs, "app_locale")
+            if (snapshotChanged || localeChanged) {
                 // Keep the number of bound RemoteViewsService factories bounded.
                 // Re-publishing the same data should not reset the scroll position.
                 editor.putInt(KEY_GRID_SLOT, (gridSlot(context) + 1) % 4)
@@ -169,7 +214,11 @@ object WidgetItemRenderer {
 
     fun savePrivacyMode(context: Context, mode: String): Boolean {
         val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        val prevMode = stringPreference(prefs, PrivacyWidgetRedactor.KEY_MODE)
         val editor = prefs.edit().putString(PrivacyWidgetRedactor.KEY_MODE, mode)
+        if (prevMode != mode) {
+            editor.putInt(KEY_GRID_SLOT, (gridSlot(context) + 1) % 4)
+        }
         if (mode != PrivacyWidgetRedactor.FULL) {
             editor.remove("title").remove("content")
             val v2 = stringPreference(prefs, KEY_SNAPSHOT_V2)?.let {
