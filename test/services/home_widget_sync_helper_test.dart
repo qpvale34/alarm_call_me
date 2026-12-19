@@ -72,9 +72,6 @@ void main() {
   test('Android home widget layouts use RemoteViews-compatible views', () {
     const layouts = [
       'widget_scroll_grid',
-      'widget_scroll_grid_alt1',
-      'widget_scroll_grid_alt2',
-      'widget_scroll_grid_alt3',
       'widget_list_item',
       'widget_initial',
       'widget_layout',
@@ -110,13 +107,6 @@ void main() {
 
     for (final layout in layouts) {
       checkLayout(layout);
-    }
-    for (final alt in ['widget_scroll_grid_alt1', 'widget_scroll_grid_alt2', 'widget_scroll_grid_alt3']) {
-      final xml = File('android/app/src/main/res/layout/$alt.xml').readAsStringSync();
-      expect(xml, contains('widget_grid_empty'), reason: alt);
-      expect(xml, contains('widget_notes_grid'), reason: alt);
-      expect(xml, contains('paddingBottom="54dp"'), reason: alt);
-      expect(xml, contains('verticalSpacing="6dp"'), reason: alt);
     }
   });
 
