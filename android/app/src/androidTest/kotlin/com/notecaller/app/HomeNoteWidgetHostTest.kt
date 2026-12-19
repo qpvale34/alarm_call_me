@@ -238,7 +238,8 @@ class HomeNoteWidgetHostTest {
                 WidgetItemRenderer.KEY_SNAPSHOT_V2 to threeNotes,
                 WidgetItemRenderer.KEY_WIDGET_REVISION to 2001L,
             )))
-            val views3 = HomeNoteWidgetProvider().buildScrollingGrid(context, 99, allowInline = true).first
+            val (views3, usedInline3) = HomeNoteWidgetProvider().buildScrollingGrid(context, 99)
+        assertTrue(usedInline3)
             instrumentation.runOnMainSync {
                 val parent = AppWidgetHostView(context)
                 val applied = views3.apply(context, parent)
@@ -256,7 +257,8 @@ class HomeNoteWidgetHostTest {
                 WidgetItemRenderer.KEY_SNAPSHOT_V2 to fourNotes,
                 WidgetItemRenderer.KEY_WIDGET_REVISION to 2002L,
             )))
-            val views4 = HomeNoteWidgetProvider().buildScrollingGrid(context, 99, allowInline = true).first
+            val (views4, usedInline4) = HomeNoteWidgetProvider().buildScrollingGrid(context, 99)
+        assertTrue(usedInline4)
             instrumentation.runOnMainSync {
                 val parent = AppWidgetHostView(context)
                 val applied = views4.apply(context, parent)

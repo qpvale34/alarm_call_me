@@ -854,6 +854,7 @@ class HomeNoteWidgetProvider : AppWidgetProvider() {
             }
         }
         var ok = true
+        val fallbackIds = ArrayList<Int>()
         for (id in ids) {
             try {
                 var (views, usedInline) = if (unlocked) buildScrollingGrid(context, id)
@@ -872,14 +873,15 @@ class HomeNoteWidgetProvider : AppWidgetProvider() {
                 }
                 val slot = WidgetItemRenderer.gridSlot(context)
                 traceWidgetFlow { "W4 published id=$id unlocked=$unlocked inline=$usedInline slot=$slot" }
+                if (unlocked && !usedInline) fallbackIds.add(id)
             } catch (error: Exception) {
                 ok = false
                 Log.e(TAG, "Grid update failed for $id", error)
             }
         }
-        if (unlocked && ids.isNotEmpty()) {
-            appWidgetManager.notifyAppWidgetViewDataChanged(ids, R.id.widget_notes_grid)
-            traceWidgetFlow { "W5 notified ids=${ids.joinToString(",")} grid=${R.id.widget_notes_grid}" }
+        if (fallbackIds.isNotEmpty()) {
+            appWidgetManager.notifyAppWidgetViewDataChanged(fallbackIds.toIntArray(), R.id.widget_notes_grid)
+            traceWidgetFlow { "W5 notified ids=${fallbackIds.joinToString(",")} grid=${R.id.widget_notes_grid}" }
         }
         ok
     }
@@ -891,7 +893,7 @@ class HomeNoteWidgetProvider : AppWidgetProvider() {
     internal fun buildScrollingGrid(
         context: Context,
         id: Int,
-        allowInline: Boolean = false,
+        allowInline: Boolean = true,
     ): Pair<RemoteViews, Boolean> {
         val language = NotificationLocale.languageCode(context)
         val strings = NotificationLocale.localizedContext(context, language)
