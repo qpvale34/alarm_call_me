@@ -283,6 +283,34 @@ public class LauncherTest extends Instrumentation {
         throw new AssertionError("Cannot save Quick Note: " + screen);
     }
 
+    private void awaitGridScroll(int position, String expectedTitle) throws Exception {
+        final android.widget.GridView[] scrolled = { null };
+        await(() -> {
+            View v = find("widget_notes_grid");
+            if (!(v instanceof android.widget.GridView)) return false;
+            android.widget.GridView grid = (android.widget.GridView) v;
+            if (!grid.isAttachedToWindow() || !grid.isLaidOut() || grid.getChildCount() == 0) {
+                return false;
+            }
+            if (grid.getAdapter() == null || grid.getNumColumns() != 2
+                    || grid.getAdapter().getCount() != 50) {
+                return false;
+            }
+            if (scrolled[0] != grid) {
+                scrolled[0] = grid;
+                grid.smoothScrollToPosition(position);
+            }
+            int first = grid.getFirstVisiblePosition();
+            int last = grid.getLastVisiblePosition();
+            if (position < first || position > last) return false;
+            View cell = grid.getChildAt(position - first);
+            if (cell == null) return false;
+            TextView title = (TextView) descendant(cell,
+                    resources.getIdentifier("widget_item_title", "id", APP));
+            return title != null && title.getText().toString().equals(expectedTitle);
+        }, "scroll to " + expectedTitle + " at index " + position);
+    }
+
     private void checkTaps(AppWidgetHost host, AppWidgetManager manager) throws Exception {
         await(() -> find("widget_notes_grid") instanceof android.widget.GridView, "scrollable grid");
         await(() -> {
@@ -292,25 +320,13 @@ public class LauncherTest extends Instrumentation {
                 && find("widget_item_title") != null
                 && ((TextView) find("widget_item_title")).getText().toString().equals(TITLE + "1");
         }, "two-column notes grid starts at Sample note 1");
-        android.widget.GridView grid = (android.widget.GridView) find("widget_notes_grid");
         if (find("widget_tab_active") != null || find("widget_tab_past") != null
                 || find("widget_page_next") != null || find("widget_page_prev") != null
                 || find("widget_layout_toggle") != null) {
             throw new AssertionError("Tabs, paging, or layout toggle still present");
         }
-        runOnMainSync(() -> grid.smoothScrollToPosition(49));
-        await(() -> {
-            if (grid.getLastVisiblePosition() != 49) return false;
-            View cell = grid.getChildAt(49 - grid.getFirstVisiblePosition());
-            TextView title = (TextView) descendant(cell,
-                    resources.getIdentifier("widget_item_title", "id", APP));
-            return title != null && title.getText().toString().equals("History 25");
-        }, "scroll to final past note History 25 at index 49");
-        runOnMainSync(() -> grid.smoothScrollToPosition(0));
-        await(() -> {
-            TextView title = (TextView) find("widget_item_title");
-            return title != null && title.getText().toString().equals(TITLE + "1");
-        }, "scroll back to Sample note 1");
+        awaitGridScroll(49, "History 25");
+        awaitGridScroll(0, TITLE + "1");
         View add = find("widget_add_note");
         if (add == null || !add.isClickable() || !add.hasOnClickListeners()) {
             throw new AssertionError("widget_add_note is missing clickable listener");
