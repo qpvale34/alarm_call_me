@@ -28,7 +28,7 @@
     "overlay": "Display Over Other Apps",
     "overlayDesc": "Required for fullscreen call view",
     "battery": "Battery Optimization",
-    "batteryDesc": "Changing battery optimization is optional and may improve background reminder delivery.",
+    "batteryDesc": "Changing battery optimization is optional and may improve background reminder delivery. On MIUI, select 'No restrictions'.",
     "camera": "Camera",
     "cameraDesc": "Optional for taking photos",
     "autoStart": "Auto Start",
@@ -40,7 +40,9 @@
     "checkAll": "Check All Permissions",
     "fullScreenIntent": "Full Screen Call",
     "fullScreenIntentDesc": "Required for call screen on lock screen (Android 14+)",
-    "xiaomiWarning": "On Xiaomi/Redmi devices, you must manually grant 'Show on Lock Screen' in 'Other Permissions'."
+    "miuiOtherTitle": "MIUI Other Permissions",
+    "miuiOtherDesc": "Enable Start in background, Home screen shortcuts, and Show on Lock screen permissions.",
+    "xiaomiWarning": "On Xiaomi/Redmi devices, you must manually grant 'Start in background', 'Home screen shortcuts', and 'Show on Lock screen' in 'Other Permissions'."
   },
   "reminderSetup": {
     "title": "Set up reminders",

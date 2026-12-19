@@ -4,7 +4,6 @@ import 'package:flutter/services.dart';
 import 'package:clock_analog/core/logger.dart';
 import 'package:clock_analog/services/call_notification_service.dart';
 import 'package:permission_handler/permission_handler.dart';
-import 'package:auto_start_flutter/auto_start_flutter.dart';
 
 enum ReminderCallChannelStatus { notCreated, blocked, reduced, enabled }
 
@@ -112,8 +111,16 @@ class PermissionService {
   Future<void> openAutoStartSettings() async {
     if (Platform.isAndroid) {
       try {
-        await AutoStart.openAutoStartSettings();
-        AppLogger.log('✅ [PermissionService] Auto-start settings opened');
+        final opened = await openPermissionSettings('autostart');
+        if (opened) {
+          AppLogger.log('✅ [PermissionService] Auto-start settings opened');
+          return;
+        }
+      } catch (e) {
+        AppLogger.log('⚠️ [PermissionService] Auto-start settings failed: $e');
+      }
+      try {
+        await openPermissionSettings('appDetails');
       } catch (e) {
         AppLogger.log('⚠️ [PermissionService] Auto-start not available: $e');
       }

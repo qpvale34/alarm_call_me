@@ -453,5 +453,24 @@ void main() {
       final route = DeepLinkRoute.parse(Uri.parse('notecaller://open_app'));
       expect(route.type, DeepLinkRouteType.openApp);
     });
+
+    test('AndroidManifest keeps MIUI queries and removes restricted permissions', () {
+      final manifest =
+          File('android/app/src/main/AndroidManifest.xml').readAsStringSync();
+      expect(manifest, contains('miui.intent.action.APP_PERM_EDITOR'));
+      expect(manifest, contains('com.miui.powerkeeper'));
+      expect(
+        manifest,
+        contains('REQUEST_IGNORE_BATTERY_OPTIMIZATIONS" tools:node="remove"'),
+      );
+      expect(
+        manifest,
+        contains('SYSTEM_ALERT_WINDOW" tools:node="remove"'),
+      );
+      expect(
+        manifest,
+        contains('USE_EXACT_ALARM" tools:node="remove"'),
+      );
+    });
   });
 }

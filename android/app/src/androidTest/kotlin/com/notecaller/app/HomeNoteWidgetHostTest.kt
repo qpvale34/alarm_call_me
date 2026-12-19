@@ -320,6 +320,40 @@ class HomeNoteWidgetHostTest {
                 val grid = applied.findViewById<GridView>(R.id.widget_notes_grid)
                 assertTrue(grid.adapter == null || grid.adapter.count == 0)
             }
+            val layoutIds = listOf(
+                R.layout.widget_scroll_grid,
+                R.layout.widget_scroll_grid_alt1,
+                R.layout.widget_scroll_grid_alt2,
+                R.layout.widget_scroll_grid_alt3,
+            )
+            assertEquals(4, layoutIds.toSet().size)
+            instrumentation.runOnMainSync {
+                val parent = AppWidgetHostView(context)
+                for (layoutId in layoutIds.drop(1)) {
+                    val inflated = android.widget.RemoteViews(context.packageName, layoutId).apply(context, parent)
+                    assertTrue(inflated.findViewById<GridView>(R.id.widget_notes_grid) != null)
+                }
+            }
+            val slotBefore = WidgetItemRenderer.gridSlot(context)
+            val slotAdvanced = WidgetItemRenderer.advanceGridSlot(context)
+            assertEquals((slotBefore + 1) % 4, slotAdvanced)
+            val flushLatch = java.util.concurrent.CountDownLatch(1)
+            HomeNoteWidgetProvider.saveSnapshotAndRefresh(
+                context,
+                mapOf(
+                    WidgetItemRenderer.KEY_SNAPSHOT_V2 to fourNotes,
+                    WidgetItemRenderer.KEY_WIDGET_REVISION to 2003L,
+                ),
+            ) {
+                flushLatch.countDown()
+            }
+            assertTrue(flushLatch.await(5, java.util.concurrent.TimeUnit.SECONDS))
+            HomeNoteWidgetProvider.flushIfDirtyOnAppBackground(context)
+            val deadlineMs = System.currentTimeMillis() + 3_000L
+            while (HomeNoteWidgetProvider.hasPendingBackgroundFlush() && System.currentTimeMillis() < deadlineMs) {
+                Thread.sleep(50L)
+            }
+            assertTrue(!HomeNoteWidgetProvider.hasPendingBackgroundFlush())
         } finally {
             val editor = prefs.edit()
             for (key in listOf("premium_unlocked", PrivacyWidgetRedactor.KEY_MODE,

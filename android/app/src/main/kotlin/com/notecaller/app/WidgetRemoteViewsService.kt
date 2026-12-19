@@ -134,6 +134,13 @@ object WidgetItemRenderer {
     fun gridSlot(context: Context): Int = context
         .getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE).getInt(KEY_GRID_SLOT, 0)
 
+    fun advanceGridSlot(context: Context): Int {
+        val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        val next = (prefs.getInt(KEY_GRID_SLOT, 0) + 1) % 4
+        prefs.edit().putInt(KEY_GRID_SLOT, next).commit()
+        return next
+    }
+
     fun knownWidgetIds(context: Context): IntArray {
         val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
         val raw = stringPreference(prefs, KEY_KNOWN_WIDGET_IDS).orEmpty()

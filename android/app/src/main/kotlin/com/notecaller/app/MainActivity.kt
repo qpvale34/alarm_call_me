@@ -8,6 +8,7 @@ import android.net.Uri
 import android.provider.Settings
 import android.provider.CalendarContract
 import android.speech.tts.TextToSpeech
+import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
 import android.os.Build
@@ -255,7 +256,7 @@ class MainActivity : FlutterActivity() {
         val appUri = Uri.fromParts("package", packageName, null)
         val appDetails = Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, appUri)
         val permissionIntent = when (permission) {
-            "microphone", "camera" -> appDetails
+            "microphone", "camera", "appDetails" -> appDetails
             "notification" -> if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
                 Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS)
                     .putExtra(Settings.EXTRA_APP_PACKAGE, packageName)
@@ -269,7 +270,67 @@ class MainActivity : FlutterActivity() {
             "exactAlarm" -> if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
                 Intent(Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM, appUri)
             } else return false
-            "batteryOptimization" -> Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS)
+            "batteryOptimization" -> return tryStart(
+                appDetails,
+                Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS)
+            )
+            "autostart" -> {
+                if (!isXiaomiDevice()) return false
+                return tryStart(
+                    Intent().setComponent(
+                        ComponentName(
+                            "com.miui.securitycenter",
+                            "com.miui.permcenter.autostart.AutoStartManagementActivity"
+                        )
+                    ).putExtra("extra_pkgname", packageName),
+                    Intent().setComponent(
+                        ComponentName(
+                            "com.miui.securitycenter",
+                            "com.miui.permcenter.autostart.AutoStartManagementActivity"
+                        )
+                    )
+                )
+            }
+            "miuiOtherPermissions" -> return tryStart(
+                Intent("miui.intent.action.APP_PERM_EDITOR")
+                    .setClassName(
+                        "com.miui.securitycenter",
+                        "com.miui.permcenter.permissions.PermissionsEditorActivity"
+                    )
+                    .putExtra("extra_pkgname", packageName),
+                Intent("miui.intent.action.APP_PERM_EDITOR")
+                    .setClassName(
+                        "com.miui.securitycenter",
+                        "com.miui.permcenter.permissions.AppPermissionsEditorActivity"
+                    )
+                    .putExtra("extra_pkgname", packageName),
+                Intent("miui.intent.action.APP_PERM_EDITOR")
+                    .putExtra("extra_pkgname", packageName),
+                appDetails
+            )
+            "xiaomiBattery" -> {
+                if (!isXiaomiDevice()) {
+                    return tryStart(
+                        Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS),
+                        appDetails
+                    )
+                }
+                val appLabel = runCatching {
+                    applicationInfo.loadLabel(packageManager).toString()
+                }.getOrDefault(packageName)
+                return tryStart(
+                    Intent().setComponent(
+                        ComponentName(
+                            "com.miui.powerkeeper",
+                            "com.miui.powerkeeper.ui.HiddenAppsConfigActivity"
+                        )
+                    )
+                        .putExtra("package_name", packageName)
+                        .putExtra("package_label", appLabel),
+                    Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS),
+                    appDetails
+                )
+            }
             "fullScreenIntent" -> if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
                 Intent(Settings.ACTION_MANAGE_APP_USE_FULL_SCREEN_INTENT, appUri)
             } else return false
@@ -278,6 +339,24 @@ class MainActivity : FlutterActivity() {
 
         return startPermissionSettings(permissionIntent) ||
             (permissionIntent !== appDetails && startPermissionSettings(appDetails))
+    }
+
+    private fun isXiaomiDevice(): Boolean {
+        val manufacturer = Build.MANUFACTURER?.lowercase() ?: ""
+        val brand = Build.BRAND?.lowercase() ?: ""
+        return manufacturer.contains("xiaomi") ||
+            manufacturer.contains("redmi") ||
+            manufacturer.contains("poco") ||
+            brand.contains("xiaomi") ||
+            brand.contains("redmi") ||
+            brand.contains("poco")
+    }
+
+    private fun tryStart(vararg intents: Intent): Boolean {
+        for (intent in intents) {
+            if (startPermissionSettings(intent)) return true
+        }
+        return false
     }
 
     private fun startPermissionSettings(intent: Intent): Boolean {
@@ -394,7 +473,6 @@ class MainActivity : FlutterActivity() {
     }
 
     override fun cleanUpFlutterEngine(flutterEngine: FlutterEngine) {
-        HomeNoteWidgetProvider.flushIfDirtyOnAppBackground(applicationContext)
         speechResult?.success(null)
         speechResult = null
         navigationReady = false
@@ -446,6 +524,11 @@ class MainActivity : FlutterActivity() {
         source.removeExtra(TextCaptureActivity.EXTRA_CAPTURE_TEXT)
         source.data = null
         return target.buildUpon().appendQueryParameter("text", text).build().toString()
+    }
+
+    override fun onStop() {
+        super.onStop()
+        HomeNoteWidgetProvider.flushIfDirtyOnAppBackground(applicationContext)
     }
 
     override fun onAttachedToWindow() {

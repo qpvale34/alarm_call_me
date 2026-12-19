@@ -1,6 +1,9 @@
+import 'dart:io';
+
 import 'package:clock_analog/core/logger.dart';
 import 'package:clock_analog/services/permission_service.dart';
 import 'package:clock_analog/view/settings_view/widgets/permission_status_card.dart';
+import 'package:device_info_plus/device_info_plus.dart';
 import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
 
@@ -34,12 +37,29 @@ class _ReminderSetupPageState extends State<ReminderSetupPage>
   ReminderCallChannelStatus? _callChannelStatus;
   int _statusRead = 0;
   bool _openingSettings = false;
+  bool _isXiaomi = false;
 
   @override
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
+    _loadDeviceInfo();
     _refreshStatuses();
+  }
+
+  Future<void> _loadDeviceInfo() async {
+    if (!Platform.isAndroid) return;
+    try {
+      final deviceInfo = DeviceInfoPlugin();
+      final androidInfo = await deviceInfo.androidInfo;
+      final manufacturer = androidInfo.manufacturer.toLowerCase();
+      if (!mounted) return;
+      setState(() {
+        _isXiaomi = manufacturer.contains('xiaomi') ||
+            manufacturer.contains('redmi') ||
+            manufacturer.contains('poco');
+      });
+    } catch (_) {}
   }
 
   @override
@@ -86,6 +106,23 @@ class _ReminderSetupPageState extends State<ReminderSetupPage>
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(content: Text('alarm_health_permission_failed'.tr())),
     );
+  }
+
+  Future<void> _openAutoStart() async {
+    if (_openingSettings) return;
+    _openingSettings = true;
+    try {
+      await _permissionService.openAutoStartSettings();
+    } catch (error) {
+      AppLogger.log('Could not open auto-start setting: $error');
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('alarm_health_permission_failed'.tr())),
+        );
+      }
+    } finally {
+      _openingSettings = false;
+    }
   }
 
   Widget _buildCallChannelCard(ReminderCallChannelStatus status) {
@@ -146,6 +183,28 @@ class _ReminderSetupPageState extends State<ReminderSetupPage>
                     ),
                     if (permission == 'notification' && channelStatus != null)
                       _buildCallChannelCard(channelStatus),
+                  ],
+                  if (_isXiaomi) ...[
+                    PermissionStatusCard(
+                      key: const ValueKey('reminder-setup-autostart'),
+                      title: 'permissions.autoStart'.tr(),
+                      description: 'permissions.autoStartDesc'.tr(),
+                      icon: Icons.rocket_launch_outlined,
+                      isGranted: null,
+                      showStatusLabel: false,
+                      onManage: _openAutoStart,
+                    ),
+                    PermissionStatusCard(
+                      key: const ValueKey(
+                        'reminder-setup-miui-other-permissions',
+                      ),
+                      title: 'permissions.miuiOtherTitle'.tr(),
+                      description: 'permissions.miuiOtherDesc'.tr(),
+                      icon: Icons.security_rounded,
+                      isGranted: null,
+                      showStatusLabel: false,
+                      onManage: () => _openSettings('miuiOtherPermissions'),
+                    ),
                   ],
                 ],
               ),

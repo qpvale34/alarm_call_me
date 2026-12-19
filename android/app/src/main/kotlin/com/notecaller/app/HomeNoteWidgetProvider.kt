@@ -215,8 +215,8 @@ class HomeNoteWidgetProvider : AppWidgetProvider() {
         private val refreshLock = Any()
         private val mainHandler = Handler(Looper.getMainLooper())
         private const val HOST_SETTLE_MS = 1200L
-        private const val EXIT_RECHECK_MS = 500L
-        private val dirtySincePublish = java.util.concurrent.atomic.AtomicBoolean(false)
+        private const val EXIT_RECHECK_MS = 650L
+        private val pendingBackgroundFlush = java.util.concurrent.atomic.AtomicBoolean(false)
         private val syncExecutor = Executors.newSingleThreadScheduledExecutor { runnable ->
             Thread(runnable, "NoteCallerWidgetSync").apply { isDaemon = false }
         }
@@ -316,8 +316,10 @@ class HomeNoteWidgetProvider : AppWidgetProvider() {
                     traceWidgetFlow { "W2 received rev=$revision" }
                     val saved = WidgetItemRenderer.saveSnapshot(appContext, payload)
                     traceWidgetFlow { "W3 committed=$saved rev=$revision" }
-                    if (saved) dirtySincePublish.set(true)
-                    ok = refreshAll(appContext) && saved
+                    if (saved) pendingBackgroundFlush.set(true)
+                    val refreshed = refreshAll(appContext)
+                    if (!refreshed) refreshAllAsync(appContext)
+                    ok = refreshed && saved
                 } catch (e: Throwable) {
                     Log.e(TAG, "Error in saveSnapshotAndRefresh: ${e.message}")
                 }
@@ -345,19 +347,28 @@ class HomeNoteWidgetProvider : AppWidgetProvider() {
                     }.getOrDefault(false)
                     // A failed SharedPreferences commit can still update the in-memory view.
                     // Publish using the current mode before returning to Flutter.
-                    if (committed) dirtySincePublish.set(true)
-                    if (!refreshAll(appContext)) refreshAllAsync(appContext)
+                    if (committed) pendingBackgroundFlush.set(true)
+                    val refreshed = refreshAll(appContext)
+                    if (!refreshed) refreshAllAsync(appContext)
                     committed
                 }
                 mainHandler.post { onComplete(saved) }
             }
         }
 
+        internal fun hasPendingBackgroundFlush(): Boolean = pendingBackgroundFlush.get()
+
         fun flushIfDirtyOnAppBackground(context: Context) {
             val appContext = context.applicationContext ?: context
-            if (dirtySincePublish.getAndSet(false)) {
-                refreshAllAsync(appContext)
-                recheckHost(appContext, EXIT_RECHECK_MS)
+            if (pendingBackgroundFlush.getAndSet(false)) {
+                syncExecutor.execute {
+                    try {
+                        refreshAll(appContext)
+                        recheckHost(appContext, EXIT_RECHECK_MS)
+                    } catch (e: Throwable) {
+                        Log.e(TAG, "Error in flushIfDirtyOnAppBackground: ${e.message}")
+                    }
+                }
             }
         }
 
@@ -807,6 +818,7 @@ class HomeNoteWidgetProvider : AppWidgetProvider() {
     ): Boolean = synchronized(refreshLock) {
         val ids = resolveAllWidgetIds(context, appWidgetManager, appWidgetIds)
         val unlocked = WidgetPremiumGate.isUnlocked(context)
+        if (unlocked) WidgetItemRenderer.advanceGridSlot(context)
         if (ids.isEmpty()) {
             val component = ComponentName(context, HomeNoteWidgetProvider::class.java)
             return try {
@@ -848,7 +860,7 @@ class HomeNoteWidgetProvider : AppWidgetProvider() {
                         throw error
                     }
                 }
-                dirtySincePublish.set(false)
+                pendingBackgroundFlush.set(false)
                 val slot = WidgetItemRenderer.gridSlot(context)
                 traceWidgetFlow { "W4 published id=$id unlocked=$unlocked inline=$usedInline slot=$slot" }
                 if (unlocked && !usedInline) {

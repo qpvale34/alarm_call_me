@@ -28,7 +28,7 @@
     "overlay": "Diğer Uygulamaların Üzerinde",
     "overlayDesc": "Tam ekran arama görünümü için gerekli",
     "battery": "Pil Optimizasyonu",
-    "batteryDesc": "Pil optimizasyonunu değiştirmek isteğe bağlıdır ve arka planda hatırlatıcıların zamanında ulaşmasına yardımcı olabilir.",
+    "batteryDesc": "Pil optimizasyonunu değiştirmek isteğe bağlıdır ve arka planda hatırlatıcıların zamanında ulaşmasına yardımcı olabilir. MIUI'da 'Kısıtlama yok' seçeneğini seçin.",
     "camera": "Kamera",
     "cameraDesc": "Fotoğraf çekmek için isteğe bağlı",
     "autoStart": "Otomatik Başlatma",
@@ -40,7 +40,9 @@
     "checkAll": "Tüm İzinleri Kontrol Et",
     "fullScreenIntent": "Tam Ekran Arama",
     "fullScreenIntentDesc": "Kilit ekranında aramanın görünmesi için gerekli (Android 14+)",
-    "xiaomiWarning": "Xiaomi/Redmi cihazlarda, 'Diğer İzinler' menüsünden 'Kilit Ekranında Göster' iznini manuel olarak vermelisiniz."
+    "miuiOtherTitle": "MIUI Diğer İzinler",
+    "miuiOtherDesc": "Arka planda başlat, Ana ekran kısayolları ve Kilit Ekranında Göster izinlerini açın.",
+    "xiaomiWarning": "Xiaomi/Redmi cihazlarda, 'Diğer İzinler' menüsünden 'Arka planda başlat', 'Ana ekran kısayolları' ve 'Kilit Ekranında Göster' izinlerini manuel olarak vermelisiniz."
   },
   "reminderSetup": {
     "title": "Hatırlatıcıları ayarla",

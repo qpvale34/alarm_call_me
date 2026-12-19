@@ -679,6 +679,33 @@ class _PermissionsSettingsPageState extends State<PermissionsSettingsPage>
                               ),
                             ),
                           ),
+                          const SizedBox(width: 8),
+                          NeumorphicButton(
+                            onPressed: () =>
+                                _managePermission('miuiOtherPermissions'),
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 14,
+                              vertical: 8,
+                            ),
+                            style: NeumorphicStyle(
+                              depth: 4,
+                              intensity: 0.6,
+                              boxShape: NeumorphicBoxShape.roundRect(
+                                BorderRadius.circular(8),
+                              ),
+                              color: Color.alphaBlend(
+                                Colors.purple.withValues(alpha: 0.1),
+                                Theme.of(context).scaffoldBackgroundColor,
+                              ),
+                            ),
+                            child: Text(
+                              trOrFallback('permissions.open', 'Aç'),
+                              style: const TextStyle(
+                                color: Colors.purple,
+                                fontWeight: FontWeight.w600,
+                              ),
+                            ),
+                          ),
                         ],
                       ),
                     ),
