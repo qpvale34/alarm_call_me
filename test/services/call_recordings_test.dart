@@ -37,9 +37,10 @@ void main() {
       exists: (_) async => false,
       announceCheck: () async => events.add('check'),
       announcePlayback: () async => events.add('intro'),
+      announceMissing: () async => events.add('missing'),
       playToEnd: (path) async => events.add(path),
     );
-    expect(events, ['check']);
+    expect(events, ['check', 'missing']);
   });
 
   test('ending the call during a clip prevents the next clip', () async {

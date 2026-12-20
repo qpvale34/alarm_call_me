@@ -68,6 +68,7 @@ void main() {
       'Merhaba',
       'Toplantı başladı',
       'Ses kaydı var mı diye kontrol ediyorum.',
+      'Ses kaydı bulunamadı.',
       'Görüşürüz'
     ]);
     await tester.pumpWidget(const SizedBox.shrink());

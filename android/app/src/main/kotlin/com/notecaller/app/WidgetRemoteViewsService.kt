@@ -546,14 +546,14 @@ object WidgetItemRenderer {
             views.setTextViewText(R.id.widget_item_title, displayTitle)
             val past = snapshot.currentTab == "past"
             views.setTextColor(R.id.widget_item_title, when {
-                past -> 0xFF78818D.toInt()
+                past -> 0xFF7B6554.toInt()
                 item.titleColor != 0 -> item.titleColor
-                else -> 0xFF1B2430.toInt()
+                else -> 0xFF2B1B10.toInt()
             })
             views.setTextColor(R.id.widget_item_content, when {
-                past -> 0xFF838C99.toInt()
+                past -> 0xFF8A7564.toInt()
                 item.textColor != 0 -> item.textColor
-                else -> 0xFF465261.toInt()
+                else -> 0xFF5C4738.toInt()
             })
             views.setTextViewText(
                 R.id.widget_item_content,

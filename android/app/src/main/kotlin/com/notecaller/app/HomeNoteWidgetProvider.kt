@@ -52,10 +52,10 @@ class HomeNoteWidgetProvider : AppWidgetProvider() {
         private const val ACTION_ENABLE_AND_UPDATE =
             "android.appwidget.action.APPWIDGET_ENABLE_AND_UPDATE"
 
-        private const val DEFAULT_TITLE_COLOR = 0xFF1A2530.toInt()
-        private const val DEFAULT_CONTENT_COLOR = 0xFF4A5568.toInt()
-        private const val DEFAULT_ACTIVE_ACCENT = 0xFFF5A623.toInt()
-        private const val DEFAULT_PAST_ACCENT = 0xFF718096.toInt()
+        private const val DEFAULT_TITLE_COLOR = 0xFF2B1B10.toInt()
+        private const val DEFAULT_CONTENT_COLOR = 0xFF5C4738.toInt()
+        private const val DEFAULT_ACTIVE_ACCENT = 0xFF8C5E1A.toInt()
+        private const val DEFAULT_PAST_ACCENT = 0xFF7B6554.toInt()
         // Outer padding, quick actions, tabs, body spacing, and pagination.
         private const val CHROME_HEIGHT_DP = 141
         private const val PAGINATION_HEIGHT_DP = 30
@@ -1364,17 +1364,17 @@ class HomeNoteWidgetProvider : AppWidgetProvider() {
             if (currentTab == "active") {
                 setImageViewResource(R.id.widget_tab_active_background, R.drawable.widget_tab_pressed)
                 setImageViewResource(R.id.widget_tab_active_icon, R.drawable.ic_tab_active_orange)
-                setTextColor(R.id.widget_tab_active_text, 0xFFF5A623.toInt())
+                setTextColor(R.id.widget_tab_active_text, 0xFF8C5E1A.toInt())
                 setImageViewResource(R.id.widget_tab_past_background, R.drawable.widget_tab_raised)
                 setImageViewResource(R.id.widget_tab_past_icon, R.drawable.ic_tab_past_grey)
-                setTextColor(R.id.widget_tab_past_text, 0xFF9E9E9E.toInt())
+                setTextColor(R.id.widget_tab_past_text, 0xFF6B513D.toInt())
             } else {
                 setImageViewResource(R.id.widget_tab_active_background, R.drawable.widget_tab_raised)
                 setImageViewResource(R.id.widget_tab_active_icon, R.drawable.ic_tab_active_grey)
-                setTextColor(R.id.widget_tab_active_text, 0xFF9E9E9E.toInt())
+                setTextColor(R.id.widget_tab_active_text, 0xFF6B513D.toInt())
                 setImageViewResource(R.id.widget_tab_past_background, R.drawable.widget_tab_pressed)
                 setImageViewResource(R.id.widget_tab_past_icon, R.drawable.ic_tab_past_orange)
-                setTextColor(R.id.widget_tab_past_text, 0xFFF5A623.toInt())
+                setTextColor(R.id.widget_tab_past_text, 0xFF8C5E1A.toInt())
             }
         }
     }

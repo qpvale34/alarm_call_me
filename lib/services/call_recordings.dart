@@ -6,6 +6,7 @@ Future<void> playCallRecordings({
   required Future<void> Function(String path) playToEnd,
   Future<void> Function()? announceCheck,
   Future<void> Function()? announcePlayback,
+  Future<void> Function()? announceMissing,
 }) async {
   if (!active()) return;
   if (announceCheck != null) await announceCheck();
@@ -20,5 +21,8 @@ Future<void> playCallRecordings({
     }
     if (!active()) return;
     await playToEnd(path);
+  }
+  if (!announced && active() && announceMissing != null) {
+    await announceMissing();
   }
 }

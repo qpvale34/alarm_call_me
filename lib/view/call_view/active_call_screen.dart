@@ -120,6 +120,10 @@ class _ActiveCallScreenState extends State<ActiveCallScreen>
             ? null
             : () => say(trOrFallback(
                 'call.playingVoiceNotes', 'Sesli notlarınızı oynatıyorum.')),
+        announceMissing: say == null
+            ? null
+            : () => say(
+                trOrFallback('call.noVoiceNotes', 'Ses kaydı bulunamadı.')),
       );
     } finally {
       if (_active(id)) setState(() => _isPlayingVoiceNote = false);
@@ -292,7 +296,7 @@ class _ActiveCallScreenState extends State<ActiveCallScreen>
 
     if (mounted) {
       if (Navigator.canPop(context)) {
-        Navigator.popUntil(context, (route) => route.isFirst);
+        Navigator.pop(context);
       }
     }
   }

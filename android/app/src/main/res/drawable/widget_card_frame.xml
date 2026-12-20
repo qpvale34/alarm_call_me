@@ -1,36 +1,44 @@
 <?xml version="1.0" encoding="utf-8"?>
 <layer-list xmlns:android="http://schemas.android.com/apk/res/android">
-    <!-- Outer shadow (bottom-right) for crisp neumorphic lift -->
+    <!-- Warm bronze-taupe shadow beneath the pearl card -->
     <item>
         <shape android:shape="rectangle">
-            <solid android:color="#98A6BA" />
-            <corners android:radius="6dp" />
+            <solid android:color="#A8907C" />
+            <corners android:radius="9dp" />
         </shape>
     </item>
-    <!-- Main card surface with thicker, distinct theme-matched border -->
+    <!-- Thick pearlescent outer border rim matching launcher icon cushion -->
     <item
         android:right="2dp"
         android:bottom="2dp">
         <shape android:shape="rectangle">
-            <solid android:color="#E0E5EC" />
-            <corners android:radius="5dp" />
+            <gradient
+                android:angle="315"
+                android:startColor="#FFFDFA"
+                android:centerColor="#DFD1C6"
+                android:endColor="#9B8370" />
+            <corners android:radius="8dp" />
             <stroke
                 android:width="2dp"
-                android:color="#7D8B9F" />
+                android:color="#9A7D62" />
         </shape>
     </item>
-    <!-- Subtle inner light bevel matching the neumorphic highlight -->
+    <!-- Satin-iridescent pearl body with bright ivory top highlight -->
     <item
         android:left="2dp"
         android:top="2dp"
         android:right="4dp"
         android:bottom="4dp">
         <shape android:shape="rectangle">
-            <solid android:color="#E0E5EC" />
-            <corners android:radius="4dp" />
+            <gradient
+                android:angle="270"
+                android:startColor="#FAF8F3"
+                android:centerColor="#EFE6DC"
+                android:endColor="#DFCFC5" />
+            <corners android:radius="6dp" />
             <stroke
                 android:width="1dp"
-                android:color="#F8FAFC" />
+                android:color="#FFFFFF" />
         </shape>
     </item>
 </layer-list>

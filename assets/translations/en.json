@@ -111,7 +111,8 @@
     "pause": "Pause",
     "exitConfirmTitle": "Exit the application?",
     "checkingVoiceNotes": "I’m checking for voice recordings.",
-    "playingVoiceNotes": "I’m playing your voice notes."
+    "playingVoiceNotes": "I’m playing your voice notes.",
+    "noVoiceNotes": "No voice recording found."
   },
   "contact": {
     "assistant": "Digital Assistant",

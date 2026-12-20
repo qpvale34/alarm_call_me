@@ -5,6 +5,8 @@ import 'package:clock_analog/model/note_model.dart';
 import 'package:clock_analog/services/audio_record_service.dart';
 import 'package:clock_analog/services/quick_voice_preferences.dart';
 import 'package:clock_analog/utils/repeat_utils.dart';
+import 'package:clock_analog/view/note_view/alarm_conflict_notice.dart';
+import 'package:clock_analog/view/note_view/note_delivery_switch.dart';
 import 'package:clock_analog/view_model/bloc/note_bloc/note_cubit.dart';
 import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
@@ -23,6 +25,7 @@ class _QuickVoiceNoteViewState extends State<QuickVoiceNoteView>
   final _paths = <String>[];
   StreamSubscription<void>? _complete;
   TimeOfDay _time = QuickVoicePreferences.initialTime;
+  NoteDeliveryMode _delivery = NoteDeliveryMode.call;
   bool _recording = false,
       _saving = false,
       _busy = false,
@@ -139,26 +142,30 @@ class _QuickVoiceNoteViewState extends State<QuickVoiceNoteView>
     }
   }
 
+  DateTime _nextAlarmTime() {
+    final now = DateTime.now();
+    var time = DateTime(now.year, now.month, now.day, _time.hour, _time.minute);
+    if (!time.isAfter(now)) {
+      time = DateTime(
+          now.year, now.month, now.day + 1, _time.hour, _time.minute);
+    }
+    return time;
+  }
+
   Future<void> _save() async {
     if (!_loaded || _busy || _saving || _recording || _paths.isEmpty) return;
     setState(() => _saving = true);
     try {
       await _stop();
       if (!mounted) return;
-      final now = DateTime.now();
-      var time =
-          DateTime(now.year, now.month, now.day, _time.hour, _time.minute);
-      if (!time.isAfter(now)) {
-        time = DateTime(
-            now.year, now.month, now.day + 1, _time.hour, _time.minute);
-      }
+      final time = _nextAlarmTime();
       final note = await context.read<NoteCubit>().createNote(
             title: 'quickVoice.title'.tr(),
             contactId: 'assistant',
             contactName: 'contact.assistant'.tr(),
             alarmTime: time,
             repeatDays: const [RepeatUtils.dailySentinel],
-            deliveryMode: NoteDeliveryMode.notification,
+            deliveryMode: _delivery,
             voiceNotePath: _paths.first,
             voiceNotePaths: _paths.skip(1).toList(),
           );
@@ -316,6 +323,31 @@ class _QuickVoiceNoteViewState extends State<QuickVoiceNoteView>
                   ]),
               ]))),
               const SizedBox(height: 16),
+              Neumorphic(
+                style: NeumorphicStyle(
+                  depth: 2,
+                  color: surface,
+                  boxShape: NeumorphicBoxShape.roundRect(
+                    BorderRadius.circular(14),
+                  ),
+                ),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 10,
+                  vertical: 2,
+                ),
+                child: NoteDeliverySwitch(
+                  key: const Key('quick_voice_delivery'),
+                  mode: _delivery,
+                  compact: true,
+                  onChanged: (mode) => setState(() => _delivery = mode),
+                ),
+              ),
+              if (_delivery == NoteDeliveryMode.call && _loaded)
+                AlarmConflictNotice(
+                  alarmTime: _nextAlarmTime(),
+                  repeatDays: const [RepeatUtils.dailySentinel],
+                ),
+              const SizedBox(height: 12),
               SizedBox(
                   width: double.infinity,
                   child: NeumorphicButton(
