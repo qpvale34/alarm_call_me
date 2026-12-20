@@ -281,15 +281,9 @@ class _NaturalQuickNoteViewState extends State<_NaturalQuickNoteContent> {
               children: [
                 Row(
                   children: [
-                    Neumorphic(
-                      key: const Key('quick_note_speed'),
-                      style: NeumorphicStyle(
-                        color: surface,
-                        depth: 3,
-                        boxShape: const NeumorphicBoxShape.circle(),
-                      ),
-                      padding: const EdgeInsets.all(7),
-                      child: const Icon(Icons.speed_rounded,
+                    const SizedBox(
+                      key: Key('quick_note_speed'),
+                      child: Icon(Icons.speed_rounded,
                           color: Colors.pinkAccent, size: 23),
                     ),
                     const SizedBox(width: 10),
@@ -311,22 +305,12 @@ class _NaturalQuickNoteViewState extends State<_NaturalQuickNoteContent> {
                         tooltip: _showHint
                             ? 'quickNote.hideHint'.tr()
                             : 'quickNote.showHint'.tr(),
-                        padding: const EdgeInsets.all(5),
-                        iconSize: 38,
-                        icon: Neumorphic(
-                          style: NeumorphicStyle(
-                            depth: _showHint ? -3 : 3,
-                            color: surface,
-                            boxShape: const NeumorphicBoxShape.circle(),
-                          ),
-                          child: SizedBox.square(
-                            dimension: 38,
-                            child: Icon(
-                                _showHint
-                                    ? Icons.info_rounded
-                                    : Icons.info_outline_rounded,
-                                size: 21),
-                          ),
+                        icon: Icon(
+                          _showHint
+                              ? Icons.info_rounded
+                              : Icons.info_outline_rounded,
+                          color: _showHint ? Colors.pinkAccent : null,
+                          size: 22,
                         ),
                       ),
                     ),

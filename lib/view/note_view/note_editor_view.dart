@@ -14,9 +14,7 @@ import 'package:file_picker/file_picker.dart';
 import 'package:clock_analog/model/note_model.dart';
 import 'package:clock_analog/model/template_contact.dart';
 import 'package:clock_analog/utils/repeat_utils.dart';
-import 'package:clock_analog/services/quick_note_preferences.dart';
 import 'package:clock_analog/view/note_view/alarm_conflict_notice.dart';
-import 'package:clock_analog/view/note_view/note_editor_time_presets.dart';
 import 'package:clock_analog/view/note_view/note_reader_voice_picker.dart';
 import 'package:clock_analog/services/audio_record_service.dart';
 import 'package:clock_analog/services/caller_avatar_service.dart';
@@ -106,10 +104,6 @@ class _NoteEditorViewState extends State<NoteEditorView> {
   bool _isPinned = false;
   String? _readerVoiceName;
   String? _readerVoiceLocale;
-  TimeOfDay? _morningTime;
-  TimeOfDay? _eveningTime;
-  bool? _morningPresetSelected;
-  DateTime? _timeBeforePreset;
   NoteDeliveryMode _deliveryMode = NoteDeliveryMode.call;
   bool _isRecording = false;
   bool _isEditing = false;
@@ -128,7 +122,6 @@ class _NoteEditorViewState extends State<NoteEditorView> {
   @override
   void initState() {
     super.initState();
-    _loadTimePresets();
     _audioService.setCompletionHandler(() {
       if (!mounted) return;
       setState(() {
@@ -250,44 +243,6 @@ class _NoteEditorViewState extends State<NoteEditorView> {
     super.dispose();
   }
 
-  Future<void> _loadTimePresets() async {
-    final times = await Future.wait([
-      QuickNotePreferences.loadMorning(),
-      QuickNotePreferences.loadEvening(),
-    ]);
-    if (mounted) {
-      setState(() {
-        _morningTime = times.first;
-        _eveningTime = times.last;
-      });
-    }
-  }
-
-  void _toggleTimePreset(bool morning, bool enabled) {
-    setState(() {
-      if (!enabled) {
-        if (_morningPresetSelected != morning) return;
-        _alarmTime = _timeBeforePreset ?? _alarmTime;
-        _timeBeforePreset = null;
-        _morningPresetSelected = null;
-        return;
-      }
-      _timeBeforePreset ??= _alarmTime;
-      _morningPresetSelected = morning;
-      final date = _timeBeforePreset!;
-      final time = (morning ? _morningTime : _eveningTime)!;
-      final now = DateTime.now();
-      final today = DateTime(now.year, now.month, now.day);
-      final base = date.isBefore(today) ? today : date;
-      final candidate =
-          DateTime(base.year, base.month, base.day, time.hour, time.minute);
-      _alarmTime = candidate.isAfter(now)
-          ? candidate
-          : DateTime(
-              base.year, base.month, base.day + 1, time.hour, time.minute);
-    });
-  }
-
   Future<void> _selectDateTime() async {
     final now = DateTime.now();
     // If the saved alarm time is in the past, default the picker to Now
@@ -312,8 +267,6 @@ class _NoteEditorViewState extends State<NoteEditorView> {
 
       if (time != null && mounted) {
         setState(() {
-          _timeBeforePreset = null;
-          _morningPresetSelected = null;
           _alarmTime = DateTime(
             date.year,
             date.month,
@@ -1636,44 +1589,231 @@ class _NoteEditorViewState extends State<NoteEditorView> {
         _ => null,
       };
 
-  Widget _buildContentToolbarChip({
-    required Key key,
-    required IconData icon,
-    required String label,
-    required VoidCallback onTap,
-    required NoteTextColorPalette palette,
-    bool active = false,
-    bool isPremium = false,
-  }) {
+  Future<void> _showContentToolsDialog(NoteTextColorPalette palette) async {
+    final surface = Theme.of(context).scaffoldBackgroundColor;
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final accent = isDark ? palette.darkAccent : palette.lightAccent;
-    // Every toolbar control gets one fixed neumorphic hit box. This keeps
-    // glyphs centered and prevents differing icon metrics from shifting the
-    // second (formatting) toolbar's baseline or wrap height.
-    return SizedBox(
-      width: 36,
-      height: 36,
-      child: Semantics(
-        button: true,
-        selected: active,
-        label: label,
-        child: NeumorphicIconButton(
-          key: key,
-          icon: icon,
-          iconColor: accent,
-          size: 20,
-          iconSize: 18,
-          padding: const EdgeInsets.all(8),
-          tooltip: label,
-          depth: active ? -2 : 2,
-          isPremium: isPremium,
-          onPressed: () {
-            HapticFeedback.selectionClick();
-            onTap();
-          },
-        ),
-      ),
+    final toolsTitle = trOrFallback(
+      'noteInteractive.toolsPopupTitle',
+      'İçerik araçları',
     );
+    final action = await showDialog<String>(
+      context: context,
+      builder: (dialogCtx) {
+        Widget buildToolButton({
+          required Key key,
+          required String actionId,
+          required IconData icon,
+          required String label,
+          bool active = false,
+        }) {
+          return NeumorphicButton(
+            key: key,
+            onPressed: () {
+              HapticFeedback.selectionClick();
+              Navigator.pop(dialogCtx, actionId);
+            },
+            style: NeumorphicStyle(
+              depth: active ? -2 : 2,
+              color: surface,
+              boxShape: NeumorphicBoxShape.roundRect(
+                BorderRadius.circular(14),
+              ),
+            ),
+            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 11),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Icon(icon, size: 19, color: accent),
+                const SizedBox(width: 8),
+                Text(
+                  label,
+                  style: TextStyle(
+                    fontSize: 13.5,
+                    fontWeight: FontWeight.w600,
+                    color: Theme.of(dialogCtx).textTheme.bodyLarge?.color ??
+                        Colors.black87,
+                  ),
+                ),
+              ],
+            ),
+          );
+        }
+
+        return Dialog(
+          key: const Key('note_editor_tools_dialog'),
+          insetPadding:
+              const EdgeInsets.symmetric(horizontal: 18, vertical: 20),
+          backgroundColor: Colors.transparent,
+          child: ConstrainedBox(
+            constraints: BoxConstraints(
+              maxWidth: 520,
+              maxHeight: MediaQuery.sizeOf(dialogCtx).height * 0.86,
+            ),
+            child: Neumorphic(
+              style: NeumorphicStyle(
+                depth: 8,
+                intensity: 0.75,
+                color: surface,
+                boxShape: NeumorphicBoxShape.roundRect(
+                  BorderRadius.circular(26),
+                ),
+              ),
+              padding: EdgeInsets.zero,
+              child: ClipRRect(
+                borderRadius: BorderRadius.circular(26),
+                child: SingleChildScrollView(
+                  padding: const EdgeInsets.fromLTRB(20, 14, 20, 20),
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      Row(
+                        children: [
+                          Icon(
+                            Icons.auto_fix_high_rounded,
+                            color: accent,
+                            size: 23,
+                          ),
+                          const SizedBox(width: 10),
+                          Expanded(
+                            child: Text(
+                              toolsTitle,
+                              maxLines: 2,
+                              overflow: TextOverflow.ellipsis,
+                              style: Theme.of(dialogCtx).textTheme.titleLarge,
+                            ),
+                          ),
+                          const SizedBox(width: 4),
+                          IconButton(
+                            key: const Key('note_editor_tools_close'),
+                            padding: const EdgeInsets.all(5),
+                            iconSize: 38,
+                            constraints: const BoxConstraints.tightFor(
+                              width: 48,
+                              height: 48,
+                            ),
+                            onPressed: () => Navigator.maybePop(dialogCtx),
+                            tooltip: MaterialLocalizations.of(dialogCtx)
+                                .closeButtonTooltip,
+                            icon: Neumorphic(
+                              style: NeumorphicStyle(
+                                depth: 3,
+                                color: surface,
+                                boxShape: const NeumorphicBoxShape.circle(),
+                              ),
+                              child: const SizedBox.square(
+                                dimension: 38,
+                                child: Icon(Icons.close_rounded, size: 21),
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 14),
+                      Wrap(
+                        spacing: 10,
+                        runSpacing: 10,
+                        children: [
+                          buildToolButton(
+                            key: const Key('note_editor_emoji_btn'),
+                            actionId: 'emoji',
+                            icon: Icons.emoji_emotions_outlined,
+                            label: 'noteInteractive.toolbarEmoji'.tr(),
+                          ),
+                          buildToolButton(
+                            key: const Key('note_editor_expand_toggle'),
+                            actionId: 'expand',
+                            icon: _isContentExpanded
+                                ? Icons.unfold_less_rounded
+                                : Icons.unfold_more_rounded,
+                            label: _isContentExpanded
+                                ? trOrFallback(
+                                    'noteInteractive.collapseEditor',
+                                    'Normal',
+                                  )
+                                : trOrFallback(
+                                    'noteInteractive.expandEditor',
+                                    'Genişlet',
+                                  ),
+                            active: _isContentExpanded,
+                          ),
+                          buildToolButton(
+                            key: const Key('editor_toolbar_checklist'),
+                            actionId: 'checklist',
+                            icon: Icons.check_box_outlined,
+                            label: trOrFallback(
+                              'noteInteractive.toolbarChecklist',
+                              'Görev',
+                            ),
+                          ),
+                          buildToolButton(
+                            key: const Key('editor_toolbar_bullet'),
+                            actionId: 'bullet',
+                            icon: Icons.format_list_bulleted_rounded,
+                            label: trOrFallback(
+                              'noteInteractive.toolbarBullet',
+                              'Madde',
+                            ),
+                          ),
+                          buildToolButton(
+                            key: const Key('editor_toolbar_heading'),
+                            actionId: 'heading',
+                            icon: Icons.title_rounded,
+                            label: trOrFallback(
+                              'noteInteractive.toolbarHeading',
+                              'Başlık',
+                            ),
+                          ),
+                          buildToolButton(
+                            key: const Key('editor_toolbar_tag'),
+                            actionId: 'tag',
+                            icon: Icons.tag_rounded,
+                            label: trOrFallback(
+                              'noteInteractive.toolbarTag',
+                              'Etiket',
+                            ),
+                          ),
+                          buildToolButton(
+                            key: const Key('editor_toolbar_time'),
+                            actionId: 'time',
+                            icon: Icons.schedule_rounded,
+                            label: trOrFallback(
+                              'noteInteractive.toolbarTime',
+                              'Saat',
+                            ),
+                          ),
+                        ],
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+          ),
+        );
+      },
+    );
+    if (!mounted || action == null) return;
+    switch (action) {
+      case 'emoji':
+        await _showEmojiPicker();
+      case 'expand':
+        setState(() => _isContentExpanded = !_isContentExpanded);
+      case 'checklist':
+        _applyEditorLinePrefix('☐ ');
+      case 'bullet':
+        _applyEditorLinePrefix('• ');
+      case 'heading':
+        _applyEditorLinePrefix('# ');
+      case 'tag':
+        _insertEditorSnippet('#');
+      case 'time':
+        final now = DateTime.now();
+        final hh = now.hour.toString().padLeft(2, '0');
+        final mm = now.minute.toString().padLeft(2, '0');
+        _insertEditorSnippet('[$hh:$mm] ');
+    }
   }
 
   NoteTextColorPalette _resolveActivePalette(
@@ -1761,174 +1901,7 @@ class _NoteEditorViewState extends State<NoteEditorView> {
         return Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            // Note content heading
-            Row(
-              children: [
-                Icon(Icons.edit_note_rounded, size: 20, color: accent),
-                const SizedBox(width: 6),
-                Expanded(
-                  child: Text(
-                    'note.content'.tr(),
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: TextStyle(
-                      fontSize: 16,
-                      fontWeight: FontWeight.w700,
-                      color: Theme.of(context).textTheme.bodyLarge?.color ??
-                          Colors.black87,
-                    ),
-                  ),
-                ),
-              ],
-            ),
-            const SizedBox(height: 8),
-            // Match the title color controls: compact inline swatches, no palette popup.
-            SingleChildScrollView(
-              scrollDirection: Axis.horizontal,
-              child: Row(
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  NeumorphicIconButton(
-                    buttonKey: const Key('editor_content_color_default'),
-                    icon: Icons.auto_awesome_rounded,
-                    iconColor: prefs.noteTextColorPalette.swatch,
-                    tooltip: trOrFallback('noteColor.useDefault', 'Varsayılan'),
-                    depth: _noteColorPalette == null ? -2 : 2,
-                    onPressed: () async {
-                      if (!await ensurePremiumAccess(Navigator.of(context),
-                              service: widget.premiumService) ||
-                          !mounted) {
-                        return;
-                      }
-                      setState(() => _noteColorPalette = null);
-                    },
-                  ),
-                  const SizedBox(width: 8),
-                  for (final colorOption in NoteTextColorPalette.values) ...[
-                    NeumorphicColorSwatch(
-                      key: Key(
-                          'editor_content_color_${colorOption.storageValue}'),
-                      color: colorOption.swatch,
-                      selected: _noteColorPalette == colorOption.storageValue,
-                      tooltip: trOrFallback(
-                          colorOption.labelKey, colorOption.fallbackLabel),
-                      onTap: () async {
-                        if (!await ensurePremiumAccess(Navigator.of(context),
-                                service: widget.premiumService) ||
-                            !mounted) {
-                          return;
-                        }
-                        setState(
-                            () => _noteColorPalette = colorOption.storageValue);
-                      },
-                    ),
-                    const SizedBox(width: 8),
-                  ],
-                ],
-              ),
-            ),
-            const SizedBox(height: 10),
-            // Formatting tools sit centered above the writing area.
-            Center(
-              child: SingleChildScrollView(
-                scrollDirection: Axis.horizontal,
-                padding: const EdgeInsets.symmetric(vertical: 2),
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  crossAxisAlignment: CrossAxisAlignment.center,
-                  children: [
-                    _buildContentToolbarChip(
-                      key: const Key('note_editor_emoji_btn'),
-                      icon: Icons.emoji_emotions_outlined,
-                      label: 'noteInteractive.toolbarEmoji'.tr(),
-                      palette: palette,
-                      onTap: _showEmojiPicker,
-                    ),
-                    const SizedBox(width: 6),
-                    _buildContentToolbarChip(
-                      key: const Key('note_editor_expand_toggle'),
-                      icon: _isContentExpanded
-                          ? Icons.unfold_less_rounded
-                          : Icons.unfold_more_rounded,
-                      label: _isContentExpanded
-                          ? trOrFallback(
-                              'noteInteractive.collapseEditor',
-                              'Normal',
-                            )
-                          : trOrFallback(
-                              'noteInteractive.expandEditor',
-                              'Genişlet',
-                            ),
-                      palette: palette,
-                      active: _isContentExpanded,
-                      onTap: () => setState(
-                        () => _isContentExpanded = !_isContentExpanded,
-                      ),
-                    ),
-                    const SizedBox(width: 6),
-                    _buildContentToolbarChip(
-                      key: const Key('editor_toolbar_checklist'),
-                      icon: Icons.check_box_outlined,
-                      label: trOrFallback(
-                        'noteInteractive.toolbarChecklist',
-                        'Görev',
-                      ),
-                      palette: palette,
-                      onTap: () => _applyEditorLinePrefix('☐ '),
-                    ),
-                    const SizedBox(width: 6),
-                    _buildContentToolbarChip(
-                      key: const Key('editor_toolbar_bullet'),
-                      icon: Icons.format_list_bulleted_rounded,
-                      label: trOrFallback(
-                        'noteInteractive.toolbarBullet',
-                        'Madde',
-                      ),
-                      palette: palette,
-                      onTap: () => _applyEditorLinePrefix('• '),
-                    ),
-                    const SizedBox(width: 6),
-                    _buildContentToolbarChip(
-                      key: const Key('editor_toolbar_heading'),
-                      icon: Icons.title_rounded,
-                      label: trOrFallback(
-                        'noteInteractive.toolbarHeading',
-                        'Başlık',
-                      ),
-                      palette: palette,
-                      onTap: () => _applyEditorLinePrefix('# '),
-                    ),
-                    const SizedBox(width: 6),
-                    _buildContentToolbarChip(
-                      key: const Key('editor_toolbar_tag'),
-                      icon: Icons.tag_rounded,
-                      label:
-                          trOrFallback('noteInteractive.toolbarTag', 'Etiket'),
-                      palette: palette,
-                      onTap: () => _insertEditorSnippet('#'),
-                    ),
-                    const SizedBox(width: 6),
-                    _buildContentToolbarChip(
-                      key: const Key('editor_toolbar_time'),
-                      icon: Icons.schedule_rounded,
-                      label:
-                          trOrFallback('noteInteractive.toolbarTime', 'Saat'),
-                      palette: palette,
-                      onTap: () {
-                        final now = DateTime.now();
-                        final hh = now.hour.toString().padLeft(2, '0');
-                        final mm = now.minute.toString().padLeft(2, '0');
-                        _insertEditorSnippet('[$hh:$mm] ');
-                      },
-                    ),
-                  ],
-                ),
-              ),
-            ),
-            const SizedBox(height: 10),
-
-            // Spacious writing canvas
+            // Spacious writing canvas with floating tools trigger inside
             Neumorphic(
               style: NeumorphicStyle(
                 depth: -4,
@@ -1956,40 +1929,77 @@ class _NoteEditorViewState extends State<NoteEditorView> {
                   return Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      NotificationListener<ScrollNotification>(
-                        onNotification: _forwardContentScroll,
-                        child: TextFormField(
-                          onTapOutside: (_) => _contentFocusNode.unfocus(),
-                          scrollPhysics: const ClampingScrollPhysics(),
-                          key: const Key('note_editor_content_field'),
-                          controller: _textContentController,
-                          focusNode: _contentFocusNode,
-                          keyboardType: TextInputType.multiline,
-                          textInputAction: TextInputAction.newline,
-                          minLines: _isContentExpanded ? 14 : 8,
-                          maxLines: _isContentExpanded ? 24 : 16,
-                          cursorColor: accent,
-                          style: TextStyle(
-                            fontSize: 15.5,
-                            height: 1.55,
-                            color: textColor,
-                            fontWeight: FontWeight.w500,
-                          ),
-                          decoration: InputDecoration(
-                            hintText: trOrFallback(
-                              'noteInteractive.contentHintRich',
-                              'Notunuzu buraya yazın (TTS ile okunacak).\n• Yapılacak madde eklemek için araç çubuğunu kullanın\n• #etiket, link veya telefon numarası otomatik tıklanır',
+                      Stack(
+                        children: [
+                          NotificationListener<ScrollNotification>(
+                            onNotification: _forwardContentScroll,
+                            child: TextFormField(
+                              onTapOutside: (_) => _contentFocusNode.unfocus(),
+                              scrollPhysics: const ClampingScrollPhysics(),
+                              key: const Key('note_editor_content_field'),
+                              controller: _textContentController,
+                              focusNode: _contentFocusNode,
+                              keyboardType: TextInputType.multiline,
+                              textInputAction: TextInputAction.newline,
+                              minLines: _isContentExpanded ? 14 : 8,
+                              maxLines: _isContentExpanded ? 24 : 16,
+                              cursorColor: accent,
+                              style: TextStyle(
+                                fontSize: 15.5,
+                                height: 1.55,
+                                color: textColor,
+                                fontWeight: FontWeight.w500,
+                              ),
+                              decoration: InputDecoration(
+                                hintText: trOrFallback(
+                                  'noteInteractive.contentHintRich',
+                                  'Notunuzu buraya yazın (TTS ile okunacak).\n• Yapılacak madde eklemek için araç çubuğunu kullanın\n• #etiket, link veya telefon numarası otomatik tıklanır',
+                                ),
+                                hintStyle: TextStyle(
+                                  fontSize: 13.5,
+                                  height: 1.45,
+                                  color: textColor.withValues(alpha: 0.45),
+                                ),
+                                border: InputBorder.none,
+                                isCollapsed: false,
+                                contentPadding:
+                                    const EdgeInsetsDirectional.only(
+                                  end: 46,
+                                  bottom: 8,
+                                ),
+                              ),
                             ),
-                            hintStyle: TextStyle(
-                              fontSize: 13.5,
-                              height: 1.45,
-                              color: textColor.withValues(alpha: 0.45),
-                            ),
-                            border: InputBorder.none,
-                            isCollapsed: false,
-                            contentPadding: EdgeInsets.zero,
                           ),
-                        ),
+                          PositionedDirectional(
+                            end: 0,
+                            bottom: 4,
+                            child: Tooltip(
+                              message: trOrFallback(
+                                'noteInteractive.toolsPopupTitle',
+                                'İçerik araçları',
+                              ),
+                              child: NeumorphicButton(
+                                key: const Key('note_editor_tools_popup_btn'),
+                                onPressed: () {
+                                  HapticFeedback.selectionClick();
+                                  _showContentToolsDialog(palette);
+                                },
+                                style: NeumorphicStyle(
+                                  depth: 3,
+                                  intensity: 0.7,
+                                  color: bgTint,
+                                  boxShape: const NeumorphicBoxShape.circle(),
+                                ),
+                                padding: const EdgeInsets.all(9),
+                                child: Icon(
+                                  Icons.auto_fix_high_rounded,
+                                  size: 20,
+                                  color: accent,
+                                ),
+                              ),
+                            ),
+                          ),
+                        ],
                       ),
                       const SizedBox(height: 8),
                       Divider(
@@ -2041,6 +2051,52 @@ class _NoteEditorViewState extends State<NoteEditorView> {
                 },
               ),
             ),
+            const SizedBox(height: 10),
+            // Note content background color swatches placed below the canvas.
+            SingleChildScrollView(
+              scrollDirection: Axis.horizontal,
+              child: Row(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  NeumorphicIconButton(
+                    buttonKey: const Key('editor_content_color_default'),
+                    icon: Icons.auto_awesome_rounded,
+                    iconColor: prefs.noteTextColorPalette.swatch,
+                    tooltip: trOrFallback('noteColor.useDefault', 'Varsayılan'),
+                    depth: _noteColorPalette == null ? -2 : 2,
+                    onPressed: () async {
+                      if (!await ensurePremiumAccess(Navigator.of(context),
+                              service: widget.premiumService) ||
+                          !mounted) {
+                        return;
+                      }
+                      setState(() => _noteColorPalette = null);
+                    },
+                  ),
+                  const SizedBox(width: 8),
+                  for (final colorOption in NoteTextColorPalette.values) ...[
+                    NeumorphicColorSwatch(
+                      key: Key(
+                          'editor_content_color_${colorOption.storageValue}'),
+                      color: colorOption.swatch,
+                      selected: _noteColorPalette == colorOption.storageValue,
+                      tooltip: trOrFallback(
+                          colorOption.labelKey, colorOption.fallbackLabel),
+                      onTap: () async {
+                        if (!await ensurePremiumAccess(Navigator.of(context),
+                                service: widget.premiumService) ||
+                            !mounted) {
+                          return;
+                        }
+                        setState(
+                            () => _noteColorPalette = colorOption.storageValue);
+                      },
+                    ),
+                    const SizedBox(width: 8),
+                  ],
+                ],
+              ),
+            ),
           ],
         );
       },
@@ -2066,20 +2122,6 @@ class _NoteEditorViewState extends State<NoteEditorView> {
         detail: dateTime,
         onPressed: _selectDateTime,
       )),
-      Expanded(
-          flex: 2,
-          child: _morningTime == null || _eveningTime == null
-              ? const SizedBox.shrink()
-              : NoteEditorTimePresets(
-                  morningTime: _morningTime!,
-                  eveningTime: _eveningTime!,
-                  morningSelected: _morningPresetSelected == true,
-                  eveningSelected: _morningPresetSelected == false,
-                  onMorningChanged: (enabled) =>
-                      _toggleTimePreset(true, enabled),
-                  onEveningChanged: (enabled) =>
-                      _toggleTimePreset(false, enabled),
-                )),
       Expanded(
           child: NeumorphicToolButton(
         key: const Key('note-repeat-picker'),
@@ -2174,16 +2216,16 @@ class _NoteEditorViewState extends State<NoteEditorView> {
         LayoutBuilder(builder: (context, constraints) {
           // Preserve both groups' state when rotating or resizing the editor.
           final singleRow =
-              constraints.maxWidth >= 13 * kMinInteractiveDimension;
+              constraints.maxWidth >= 11 * kMinInteractiveDimension;
           final cell =
-              (constraints.maxWidth / (singleRow ? 13 : 7)).clamp(0.0, 60.0);
+              (constraints.maxWidth / (singleRow ? 11 : 6)).clamp(0.0, 60.0);
           return Center(
               child: Flex(
             key: const Key('editor-tool-layout'),
             direction: singleRow ? Axis.horizontal : Axis.vertical,
             mainAxisSize: MainAxisSize.min,
             children: [
-              SizedBox(width: 7 * cell, child: schedule),
+              SizedBox(width: 5 * cell, child: schedule),
               SizedBox(width: 6 * cell, child: attachments),
             ],
           ));
@@ -2259,12 +2301,14 @@ class _NoteEditorViewState extends State<NoteEditorView> {
     return Scaffold(
       backgroundColor: Theme.of(context).scaffoldBackgroundColor,
       appBar: AppBar(
+        toolbarHeight: 40,
         backgroundColor: Colors.transparent,
         elevation: 0,
         automaticallyImplyLeading: false,
         title: Text(
           _isEditing ? 'note.editTitle'.tr() : 'note.newTitle'.tr(),
           style: TextStyle(
+            fontSize: 16,
             fontWeight: FontWeight.w600,
             color:
                 Theme.of(context).textTheme.bodyLarge?.color ?? Colors.black87,
@@ -2277,14 +2321,17 @@ class _NoteEditorViewState extends State<NoteEditorView> {
         child: SingleChildScrollView(
           key: const Key('note-editor-page'),
           controller: _scrollController,
-          padding: EdgeInsets.symmetric(
-              horizontal: MediaQuery.sizeOf(context).width < 380 ? 12 : 20,
-              vertical: 20),
+          padding: EdgeInsets.fromLTRB(
+            MediaQuery.sizeOf(context).width < 380 ? 12 : 20,
+            8,
+            MediaQuery.sizeOf(context).width < 380 ? 12 : 20,
+            20,
+          ),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               _buildContactSelector(),
-              const SizedBox(height: 24),
+              const SizedBox(height: 14),
               _buildInteractiveContentEditor(),
               const SizedBox(height: 12),
               _buildEditorTools(),

@@ -149,18 +149,6 @@ class PersonalizationSettingsPage extends StatelessWidget {
               save: QuickNotePreferences.save),
           const SizedBox(height: 12),
           const _QuickNoteTimeTile(
-              kind: 'morning',
-              icon: Icons.wb_sunny_outlined,
-              load: QuickNotePreferences.loadMorning,
-              save: QuickNotePreferences.saveMorning),
-          const SizedBox(height: 12),
-          const _QuickNoteTimeTile(
-              kind: 'evening',
-              icon: Icons.nightlight_outlined,
-              load: QuickNotePreferences.loadEvening,
-              save: QuickNotePreferences.saveEvening),
-          const SizedBox(height: 12),
-          const _QuickNoteTimeTile(
               kind: 'voice',
               icon: Icons.mic_none_rounded,
               load: QuickVoicePreferences.load,

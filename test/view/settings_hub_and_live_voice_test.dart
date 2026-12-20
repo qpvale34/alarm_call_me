@@ -362,6 +362,10 @@ void main() {
     );
     await tester.pumpAndSettle();
     final tile = find.byKey(const Key('settings_quick_note_default_time'));
+    expect(find.byKey(const Key('settings_quick_note_morning_time')),
+        findsNothing);
+    expect(find.byKey(const Key('settings_quick_note_evening_time')),
+        findsNothing);
     await tester.tap(tile);
     await tester.pumpAndSettle();
     final dialog = find.byType(TimePickerDialog);

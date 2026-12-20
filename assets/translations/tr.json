@@ -607,6 +607,7 @@
     "charWordStats": "{words} kelime • {chars} karakter",
     "contentHintRich": "Notunuzu buraya yazın (TTS ile okunacak)...\n☐ Yapılacak madde eklemek için araç çubuğunu kullanın\n#etiket, link veya telefon numarası otomatik tıklanır",
     "toolbarEmoji": "Emoji ekle",
+    "toolsPopupTitle": "İçerik araçları",
     "emojiPickerTitle": "Notuna emoji ekle",
     "emojiClose": "Kapat",
     "emojiChoice": "{} ekle"

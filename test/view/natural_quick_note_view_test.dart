@@ -166,6 +166,9 @@ void main() {
     expect(
         find.descendant(of: speed, matching: find.byIcon(Icons.speed_rounded)),
         findsOneWidget);
+    expect(tester.widget(speed), isNot(isA<Neumorphic>()));
+    expect(find.descendant(of: info, matching: find.byType(Neumorphic)),
+        findsNothing);
     expect(tester.getCenter(speed).dx, lessThan(tester.getCenter(info).dx));
     expect(tester.getCenter(info).dx, lessThan(tester.getCenter(close).dx));
     expect(tester.getCenter(info).dy, tester.getCenter(close).dy);

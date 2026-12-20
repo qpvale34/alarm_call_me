@@ -505,22 +505,26 @@ void main() {
         await tester.enterText(fieldFinder, 'Sunum slaytlarını bitir');
         await tester.pumpAndSettle();
 
-        // Tap checklist toolbar button to prepend ☐
-        await tester.ensureVisible(
-          find.byKey(const Key('editor_toolbar_checklist')),
-        );
+        // Open floating tools popup and tap checklist button to prepend ☐
+        final toolsBtn = find.byKey(const Key('note_editor_tools_popup_btn'));
+        Future<void> openTools() async {
+          await tester.ensureVisible(toolsBtn);
+          await tester.tap(toolsBtn);
+          await tester.pumpAndSettle();
+        }
+
+        await openTools();
         await tester.tap(find.byKey(const Key('editor_toolbar_checklist')));
         await tester.pumpAndSettle();
 
         expect(
             find.byKey(const Key('note_editor_preview_toggle')), findsNothing);
-        final emojiButton = find.byKey(const Key('note_editor_emoji_btn'));
         final controller =
             tester.widget<TextFormField>(fieldFinder).controller!;
         final original = controller.text;
         controller.selection = TextSelection.collapsed(offset: original.length);
-        await tester.ensureVisible(emojiButton);
-        await tester.tap(emojiButton);
+        await openTools();
+        await tester.tap(find.byKey(const Key('note_editor_emoji_btn')));
         await tester.pumpAndSettle();
         expect(find.byKey(const Key('note_emoji_picker')), findsOneWidget);
         final emojiGrid = tester.widget<GridView>(
@@ -547,24 +551,23 @@ void main() {
           text: 'Önce sonra',
           selection: TextSelection(baseOffset: 0, extentOffset: 4),
         );
-        await tester.ensureVisible(emojiButton);
-        await tester.tap(emojiButton);
+        await openTools();
+        await tester.tap(find.byKey(const Key('note_editor_emoji_btn')));
         await tester.pumpAndSettle();
         await tester.tap(find.byKey(const Key('note_emoji_1')));
         await tester.pumpAndSettle();
         expect(controller.text, '😊 sonra');
         expect(controller.selection.baseOffset, '😊'.length);
 
-        await tester.ensureVisible(emojiButton);
-        await tester.tap(emojiButton);
+        await openTools();
+        await tester.tap(find.byKey(const Key('note_editor_emoji_btn')));
         await tester.pumpAndSettle();
         await tester.tap(find.byKey(const Key('note_emoji_close')));
         await tester.pumpAndSettle();
         expect(controller.text, '😊 sonra');
 
-        final expandToggle = find.byKey(const Key('note_editor_expand_toggle'));
-        await tester.ensureVisible(expandToggle);
-        await tester.tap(expandToggle);
+        await openTools();
+        await tester.tap(find.byKey(const Key('note_editor_expand_toggle')));
         await tester.pumpAndSettle();
         final field = tester.widget<TextFormField>(fieldFinder);
         expect(field.controller?.text, '😊 sonra');

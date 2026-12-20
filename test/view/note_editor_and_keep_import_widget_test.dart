@@ -175,9 +175,9 @@ void main() {
     for (final width in [320.0, 390.0, 800.0]) {
       tester.view.physicalSize = Size(width, 640);
       await tester.pumpAndSettle();
-      expect(tools, findsNWidgets(13));
+      expect(tools, findsNWidgets(11));
       final rows = <int, int>{};
-      for (var i = 0; i < 13; i++) {
+      for (var i = 0; i < 11; i++) {
         final rect = tester.getRect(tools.at(i));
         expect(rect.left, greaterThanOrEqualTo(0));
         expect(rect.right, lessThanOrEqualTo(width));
@@ -185,7 +185,7 @@ void main() {
         rows.update(rect.center.dy.round(), (count) => count + 1,
             ifAbsent: () => 1);
       }
-      expect(rows.values, width < 800 ? [7, 6] : [13]);
+      expect(rows.values, width < 800 ? [5, 6] : [11]);
       expect(tester.takeException(), isNull);
     }
 
@@ -334,10 +334,8 @@ void main() {
   });
 
   testWidgets(
-      'editor time switches keep the chosen day and restore manual time',
+      'editor hides time presets and content heading, places colors below canvas, and uses compact header',
       (tester) async {
-    SharedPreferences.setMockInitialValues(
-        {'quick_note_morning_time_minutes': 8 * 60 + 15});
     final cubit = NoteCubit(
         dbHelper: _FakeNoteDb(),
         alarmCoordinator: _FakeAlarmCoordinator(),
@@ -353,29 +351,24 @@ void main() {
     await tester.pumpWidget(
         _wrapWithApp(NoteEditorView(existingNote: existing), cubit: cubit));
     await tester.pumpAndSettle();
-    final morning = find.byKey(const Key('note_editor_morning_preset'));
-    final evening = find.byKey(const Key('note_editor_evening_preset'));
-    final original = find.textContaining('2099, 13:40');
-    expect(original, findsOneWidget);
-    final order = [
-      'note_editor_content_field',
-      'editor-note-delivery',
-      'editor-note-pin',
-      'note_editor_morning_preset',
-      'note-repeat-picker'
-    ].map((key) => tester.getTopLeft(find.byKey(Key(key))).dy).toList();
-    expect(order, orderedEquals(order.toList()..sort()));
-    await tester.ensureVisible(morning);
-    await tester.tap(morning);
-    await tester.pumpAndSettle();
-    expect(find.textContaining('2099, 08:15'), findsOneWidget);
-    await tester.ensureVisible(evening);
-    await tester.tap(evening);
-    await tester.pumpAndSettle();
-    expect(find.textContaining('2099, 22:00'), findsOneWidget);
-    await tester.tap(evening);
-    await tester.pumpAndSettle();
-    expect(original, findsOneWidget);
+
+    expect(find.byKey(const Key('note_editor_morning_preset')), findsNothing);
+    expect(find.byKey(const Key('note_editor_evening_preset')), findsNothing);
+    expect(find.text('note.content'), findsNothing);
+    expect(tester.widget<AppBar>(find.byType(AppBar)).toolbarHeight, 40);
+
+    final contentField = find.byKey(const Key('note_editor_content_field'));
+    final colorDefault = find.byKey(const Key('editor_content_color_default'));
+    final toolsPopupBtn = find.byKey(const Key('note_editor_tools_popup_btn'));
+    expect(
+      tester.getTopLeft(colorDefault).dy,
+      greaterThan(tester.getBottomLeft(contentField).dy),
+    );
+    expect(toolsPopupBtn, findsOneWidget);
+    final fieldRect = tester.getRect(contentField);
+    final popupBtnRect = tester.getRect(toolsPopupBtn);
+    expect(popupBtnRect.top, greaterThanOrEqualTo(fieldRect.top));
+    expect(popupBtnRect.bottom, lessThanOrEqualTo(fieldRect.bottom + 8));
   });
 
   testWidgets(
@@ -465,25 +458,25 @@ void main() {
             .getBottomLeft(find.byKey(const Key('editor-schedule-summary')))
             .dy));
 
-    final preview = find.byKey(const Key('note_editor_emoji_btn'));
-    await tester.scrollUntilVisible(
-      preview,
-      250,
-      scrollable: find.byType(Scrollable).first,
-    );
-    final toolbarCenter = tester.getCenter(preview).dy;
-    final toolbarRow = tester.widget<Row>(
-        find.ancestor(of: preview, matching: find.byType(Row)).first);
-    expect(toolbarRow.mainAxisAlignment, MainAxisAlignment.center);
+    final toolsBtn = find.byKey(const Key('note_editor_tools_popup_btn'));
+    await tester.ensureVisible(toolsBtn);
+    await tester.tap(toolsBtn);
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('note_editor_tools_dialog')), findsOneWidget);
     for (final key in [
+      'note_editor_emoji_btn',
       'note_editor_expand_toggle',
       'editor_toolbar_bullet',
       'editor_toolbar_checklist',
+      'editor_toolbar_heading',
+      'editor_toolbar_tag',
+      'editor_toolbar_time',
     ]) {
-      final button = find.byKey(Key(key));
-      expect(tester.getCenter(button).dy, closeTo(toolbarCenter, 0.1));
-      expect(tester.getSize(button), tester.getSize(preview));
+      expect(find.byKey(Key(key)), findsOneWidget);
     }
+    await tester.tap(find.byKey(const Key('note_editor_tools_close')));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('note_editor_tools_dialog')), findsNothing);
   });
 
   testWidgets('editor color actions require Premium without changing draft',

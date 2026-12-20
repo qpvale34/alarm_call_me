@@ -607,6 +607,7 @@
     "charWordStats": "{words} words • {chars} chars",
     "contentHintRich": "Write your note here (read aloud by TTS)...\n☐ Use the toolbar for interactive checklists\n#tags, links, and phone numbers become clickable",
     "toolbarEmoji": "Add emoji",
+    "toolsPopupTitle": "Content tools",
     "emojiPickerTitle": "Add an emoji to your note",
     "emojiClose": "Close",
     "emojiChoice": "Insert {}"
