@@ -348,7 +348,7 @@ class HomeNoteWidgetRenderingTest {
                 )
                 pastViews.reapply(context, root)
                 assertEquals("Past note", root.findViewById<TextView>(R.id.widget_slot_0_title).text.toString())
-                assertEquals(Color.parseColor("#F5A623"),
+                assertEquals(Color.parseColor("#8C5E1A"),
                     root.findViewById<TextView>(R.id.widget_tab_past_text).currentTextColor)
 
                 val fallback = HomeNoteWidgetProvider().buildFallbackRemoteViews(context, 42)
