@@ -14,7 +14,7 @@
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
         android:text="@string/widget_premium_title"
-        android:textColor="#1A2530"
+        android:textColor="#2B1B10"
         android:gravity="center"
         android:textSize="14sp"
         android:textStyle="bold" />
@@ -26,7 +26,7 @@
         android:layout_marginTop="6dp"
         android:gravity="center"
         android:text="@string/widget_premium_message"
-        android:textColor="#4A5568"
+        android:textColor="#5C4738"
         android:textSize="11sp" />
     <TextView
         android:id="@+id/widget_premium_compact"
@@ -39,7 +39,7 @@
         android:autoSizeMaxTextSize="12sp"
         android:autoSizeStepGranularity="1sp"
         android:text="@string/widget_premium_compact"
-        android:textColor="#1A2530"
+        android:textColor="#2B1B10"
         android:textSize="10sp"
         android:textStyle="bold"
         android:visibility="gone" />

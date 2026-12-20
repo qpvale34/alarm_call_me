@@ -106,7 +106,7 @@
                     android:src="@drawable/widget_indicator_text"
                     android:layout_marginEnd="5dp"
                     android:visibility="gone"
-                    android:tint="#F5A623"/>
+                    android:tint="#8C5E1A"/>
 
                 <ImageView
                     android:id="@+id/widget_icon_voice"
@@ -115,7 +115,7 @@
                     android:src="@drawable/widget_indicator_voice"
                     android:layout_marginEnd="5dp"
                     android:visibility="gone"
-                    android:tint="#F5A623"/>
+                    android:tint="#8C5E1A"/>
 
                 <ImageView
                     android:id="@+id/widget_icon_music"
@@ -124,7 +124,7 @@
                     android:src="@drawable/widget_indicator_music"
                     android:layout_marginEnd="5dp"
                     android:visibility="gone"
-                    android:tint="#F5A623"/>
+                    android:tint="#8C5E1A"/>
 
                 <ImageView
                     android:id="@+id/widget_icon_image"
@@ -133,7 +133,7 @@
                     android:src="@drawable/widget_indicator_image"
                     android:layout_marginEnd="5dp"
                     android:visibility="gone"
-                    android:tint="#F5A623"/>
+                    android:tint="#8C5E1A"/>
 
                 <ImageView
                     android:id="@+id/widget_icon_video"
@@ -142,7 +142,7 @@
                     android:src="@drawable/widget_indicator_video"
                     android:layout_marginEnd="5dp"
                     android:visibility="gone"
-                    android:tint="#F5A623"/>
+                    android:tint="#8C5E1A"/>
 
                 <ImageView
                     android:id="@+id/widget_icon_link"
@@ -151,7 +151,7 @@
                     android:src="@drawable/widget_indicator_link"
                     android:layout_marginEnd="5dp"
                     android:visibility="gone"
-                    android:tint="#F5A623"/>
+                    android:tint="#8C5E1A"/>
 
                 <ImageView
                     android:id="@+id/widget_icon_ringtone"
@@ -160,7 +160,7 @@
                     android:src="@drawable/widget_indicator_ringtone"
                     android:layout_marginEnd="5dp"
                     android:visibility="gone"
-                    android:tint="#F5A623"/>
+                    android:tint="#8C5E1A"/>
 
                 <ImageView
                     android:id="@+id/widget_icon_repeat"

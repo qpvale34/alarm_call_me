@@ -3,7 +3,7 @@
     android:layout_width="match_parent"
     android:layout_height="match_parent"
     android:background="@drawable/widget_outer_frame"
-    android:padding="10dp"
+    android:padding="12dp"
     android:tag="slot_1">
 
     <GridView
@@ -23,7 +23,7 @@
         android:layout_height="match_parent"
         android:gravity="center"
         android:padding="16dp"
-        android:textColor="#596474"
+        android:textColor="#5C4738"
         android:textSize="14sp"
         android:visibility="gone" />
 

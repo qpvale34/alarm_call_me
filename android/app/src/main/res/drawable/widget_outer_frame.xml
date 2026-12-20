@@ -1,44 +1,46 @@
 <?xml version="1.0" encoding="utf-8"?>
 <layer-list xmlns:android="http://schemas.android.com/apk/res/android" android:paddingMode="stack">
-    <!-- Outer deep bronze shadow rim matching launcher icon bevel -->
+    <!-- Outer deep bronze edge shadow matching launcher icon bevel -->
     <item>
         <shape android:shape="rectangle">
             <solid android:color="#53250C" />
-            <corners android:radius="14dp" />
+            <corners android:radius="16dp" />
         </shape>
     </item>
-    <!-- Sculpted 3D metallic gold bezel matching launcher icon frame -->
+    <!-- Thick sculpted 3D metallic gold bezel matching launcher icon frame -->
     <item
+        android:left="1dp"
+        android:top="1dp"
         android:right="1dp"
         android:bottom="1dp">
         <shape android:shape="rectangle">
             <gradient
                 android:angle="315"
-                android:startColor="#FFF7D6"
-                android:centerColor="#D8AF63"
+                android:startColor="#FFFCE0"
+                android:centerColor="#E3B861"
                 android:endColor="#8A5E25" />
-            <corners android:radius="13dp" />
+            <corners android:radius="15dp" />
             <stroke
                 android:width="1dp"
                 android:color="#FFFCDE" />
         </shape>
     </item>
-    <!-- Warm champagne-cream launcher icon background surface -->
+    <!-- Warm champagne-cream launcher icon background surface with bronze inner groove -->
     <item
-        android:left="5dp"
-        android:top="5dp"
-        android:right="5dp"
-        android:bottom="5dp">
+        android:left="6dp"
+        android:top="6dp"
+        android:right="6dp"
+        android:bottom="6dp">
         <shape android:shape="rectangle">
             <gradient
                 android:angle="270"
-                android:startColor="#F7F1DE"
+                android:startColor="#F8F2E2"
                 android:centerColor="#F3E6C2"
                 android:endColor="#E6D2A2" />
             <corners android:radius="10dp" />
             <stroke
-                android:width="1dp"
-                android:color="#80532E" />
+                android:width="1.5dp"
+                android:color="#7D5229" />
         </shape>
     </item>
 </layer-list>
