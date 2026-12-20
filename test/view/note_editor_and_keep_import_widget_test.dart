@@ -11,11 +11,13 @@ import 'package:clock_analog/services/alarm_coordinator.dart';
 import 'package:clock_analog/services/backup_share_service.dart';
 import 'package:clock_analog/services/home_widget_sync_helper.dart';
 import 'package:clock_analog/services/keep_import_service.dart';
+import 'package:clock_analog/services/voice_customization_service.dart';
 import 'package:clock_analog/view/note_view/note_editor_view.dart';
 import 'package:clock_analog/view/settings_view/integration_settings_panel.dart';
 import 'package:clock_analog/view_model/bloc/note_bloc/note_cubit.dart';
 import 'package:clock_analog/view_model/database_helper/note_db_helper.dart';
 import 'package:easy_localization/easy_localization.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_neumorphic_plus/flutter_neumorphic.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -358,17 +360,93 @@ void main() {
     expect(tester.widget<AppBar>(find.byType(AppBar)).toolbarHeight, 40);
 
     final contentField = find.byKey(const Key('note_editor_content_field'));
+    final statsRow = find.byKey(const Key('note_editor_stats_row'));
     final colorDefault = find.byKey(const Key('editor_content_color_default'));
+    final dictateBtn = find.byKey(const Key('note_editor_dictate_btn'));
     final toolsPopupBtn = find.byKey(const Key('note_editor_tools_popup_btn'));
     expect(
       tester.getTopLeft(colorDefault).dy,
       greaterThan(tester.getBottomLeft(contentField).dy),
     );
+    expect(statsRow, findsOneWidget);
+    expect(dictateBtn, findsOneWidget);
     expect(toolsPopupBtn, findsOneWidget);
-    final fieldRect = tester.getRect(contentField);
-    final popupBtnRect = tester.getRect(toolsPopupBtn);
-    expect(popupBtnRect.top, greaterThanOrEqualTo(fieldRect.top));
-    expect(popupBtnRect.bottom, lessThanOrEqualTo(fieldRect.bottom + 8));
+    expect(
+      find.descendant(of: statsRow, matching: dictateBtn),
+      findsOneWidget,
+    );
+    expect(
+      find.descendant(of: statsRow, matching: toolsPopupBtn),
+      findsOneWidget,
+    );
+    expect(
+      tester.getTopLeft(statsRow).dy,
+      greaterThanOrEqualTo(tester.getBottomLeft(contentField).dy),
+    );
+    expect(
+      tester.getTopLeft(colorDefault).dy,
+      greaterThan(tester.getBottomLeft(statsRow).dy),
+    );
+    final dictateIcon = tester.widget<Icon>(
+      find.descendant(of: dictateBtn, matching: find.byType(Icon)),
+    );
+    expect(dictateIcon.icon, Icons.mic_rounded);
+    expect(dictateIcon.color, NoteTextColorPalette.rose.lightAccent);
+  });
+
+  testWidgets(
+      'NoteEditorView dictate button inserts speech text at cursor and handles errors',
+      (tester) async {
+    const channel = MethodChannel('com.notecaller.app/widget');
+    String? receivedLocale;
+    var shouldFail = false;
+    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+        .setMockMethodCallHandler(channel, (call) async {
+      if (call.method == 'dictate') {
+        receivedLocale = call.arguments as String?;
+        if (shouldFail) throw PlatformException(code: 'unavailable');
+        return 'yeni metin';
+      }
+      return null;
+    });
+    addTearDown(() {
+      TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+          .setMockMethodCallHandler(channel, null);
+    });
+
+    final cubit = NoteCubit(
+      dbHelper: _FakeNoteDb(),
+      alarmCoordinator: _FakeAlarmCoordinator(),
+      widgetSyncHelper: _NoOpWidgetSync(),
+    );
+    addTearDown(cubit.close);
+
+    await tester.pumpWidget(
+      _wrapWithApp(const NoteEditorView(), cubit: cubit),
+    );
+    await tester.pumpAndSettle();
+
+    final fieldFinder = find.byKey(const Key('note_editor_content_field'));
+    final dictateBtn = find.byKey(const Key('note_editor_dictate_btn'));
+    await tester.enterText(fieldFinder, 'Merhaba');
+    await tester.pumpAndSettle();
+
+    final controller = tester.widget<TextFormField>(fieldFinder).controller!;
+    controller.selection =
+        TextSelection.collapsed(offset: controller.text.length);
+
+    await tester.ensureVisible(dictateBtn);
+    await tester.tap(dictateBtn);
+    await tester.pumpAndSettle();
+
+    expect(receivedLocale, 'tr');
+    expect(controller.text, 'Merhaba yeni metin');
+    expect(find.text('3 kelime • 18 karakter'), findsOneWidget);
+
+    shouldFail = true;
+    await tester.tap(dictateBtn);
+    await tester.pumpAndSettle();
+    expect(find.text('Sesle yazma kullanılamıyor.'), findsOneWidget);
   });
 
   testWidgets(

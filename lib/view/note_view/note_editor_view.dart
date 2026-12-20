@@ -113,6 +113,7 @@ class _NoteEditorViewState extends State<NoteEditorView> {
   bool _isPlayingVoice = false; // Track voice note playback
   bool _isPlayingAudio = false; // Track audio file playback
   bool _isContentExpanded = false; // Expanded writing canvas height toggle
+  bool _dictating = false;
   String? _noteColorPalette; // Per-note color override (null = global default)
   String? _titleColorPalette;
   final Map<String, Future<Uint8List?>> _thumbnailFutures = {};
@@ -1887,6 +1888,45 @@ class _NoteEditorViewState extends State<NoteEditorView> {
     return false;
   }
 
+  Future<void> _dictateContent() async {
+    if (_dictating) return;
+    final previous = _textContentController.value;
+    setState(() => _dictating = true);
+    try {
+      final words = await const MethodChannel('com.notecaller.app/widget')
+          .invokeMethod<String>('dictate', context.locale.languageCode);
+      if (!mounted ||
+          words == null ||
+          words.trim().isEmpty ||
+          previous.text != _textContentController.text) {
+        return;
+      }
+      final selection = previous.selection;
+      final start = selection.isValid ? selection.start : previous.text.length;
+      final end = selection.isValid ? selection.end : start;
+      final prefix =
+          start > 0 && previous.text[start - 1].trim().isNotEmpty ? ' ' : '';
+      final suffix =
+          end < previous.text.length && previous.text[end].trim().isNotEmpty
+              ? ' '
+              : '';
+      final insertion = '$prefix${words.trim()}$suffix';
+      final value = previous.text.replaceRange(start, end, insertion);
+      _textContentController.value = TextEditingValue(
+        text: value,
+        selection: TextSelection.collapsed(offset: start + insertion.length),
+      );
+    } catch (_) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('quickNote.speechUnavailable'.tr())),
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _dictating = false);
+    }
+  }
+
   Widget _buildInteractiveContentEditor() {
     return ValueListenableBuilder<UserCustomizationPreferences>(
       valueListenable: VoiceCustomizationService().notifier,
@@ -1895,13 +1935,16 @@ class _NoteEditorViewState extends State<NoteEditorView> {
         final isDark = Theme.of(context).brightness == Brightness.dark;
         final textColor = isDark ? palette.darkText : palette.lightText;
         final accent = isDark ? palette.darkAccent : palette.lightAccent;
+        final actionAccent = isDark
+            ? NoteTextColorPalette.rose.darkAccent
+            : NoteTextColorPalette.rose.lightAccent;
         final bgTint = isDark ? palette.darkBg : palette.lightBg;
         final borderColor = isDark ? palette.darkBorder : palette.lightBorder;
 
         return Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            // Spacious writing canvas with floating tools trigger inside
+            // Spacious writing canvas with stats, dictation mic, and tools trigger inside
             Neumorphic(
               style: NeumorphicStyle(
                 depth: -4,
@@ -1912,7 +1955,7 @@ class _NoteEditorViewState extends State<NoteEditorView> {
                 ),
                 border: NeumorphicBorder(color: borderColor, width: 1.2),
               ),
-              padding: const EdgeInsets.fromLTRB(14, 12, 14, 10),
+              padding: const EdgeInsets.fromLTRB(14, 12, 14, 8),
               child: ValueListenableBuilder<TextEditingValue>(
                 valueListenable: _textContentController,
                 builder: (context, value, _) {
@@ -1929,85 +1972,51 @@ class _NoteEditorViewState extends State<NoteEditorView> {
                   return Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Stack(
-                        children: [
-                          NotificationListener<ScrollNotification>(
-                            onNotification: _forwardContentScroll,
-                            child: TextFormField(
-                              onTapOutside: (_) => _contentFocusNode.unfocus(),
-                              scrollPhysics: const ClampingScrollPhysics(),
-                              key: const Key('note_editor_content_field'),
-                              controller: _textContentController,
-                              focusNode: _contentFocusNode,
-                              keyboardType: TextInputType.multiline,
-                              textInputAction: TextInputAction.newline,
-                              minLines: _isContentExpanded ? 14 : 8,
-                              maxLines: _isContentExpanded ? 24 : 16,
-                              cursorColor: accent,
-                              style: TextStyle(
-                                fontSize: 15.5,
-                                height: 1.55,
-                                color: textColor,
-                                fontWeight: FontWeight.w500,
-                              ),
-                              decoration: InputDecoration(
-                                hintText: trOrFallback(
-                                  'noteInteractive.contentHintRich',
-                                  'Notunuzu buraya yazın (TTS ile okunacak).\n• Yapılacak madde eklemek için araç çubuğunu kullanın\n• #etiket, link veya telefon numarası otomatik tıklanır',
-                                ),
-                                hintStyle: TextStyle(
-                                  fontSize: 13.5,
-                                  height: 1.45,
-                                  color: textColor.withValues(alpha: 0.45),
-                                ),
-                                border: InputBorder.none,
-                                isCollapsed: false,
-                                contentPadding:
-                                    const EdgeInsetsDirectional.only(
-                                  end: 46,
-                                  bottom: 8,
-                                ),
-                              ),
+                      NotificationListener<ScrollNotification>(
+                        onNotification: _forwardContentScroll,
+                        child: TextFormField(
+                          onTapOutside: (_) => _contentFocusNode.unfocus(),
+                          scrollPhysics: const ClampingScrollPhysics(),
+                          key: const Key('note_editor_content_field'),
+                          controller: _textContentController,
+                          focusNode: _contentFocusNode,
+                          keyboardType: TextInputType.multiline,
+                          textInputAction: TextInputAction.newline,
+                          minLines: _isContentExpanded ? 14 : 8,
+                          maxLines: _isContentExpanded ? 24 : 16,
+                          cursorColor: accent,
+                          style: TextStyle(
+                            fontSize: 15.5,
+                            height: 1.55,
+                            color: textColor,
+                            fontWeight: FontWeight.w500,
+                          ),
+                          decoration: InputDecoration(
+                            hintText: trOrFallback(
+                              'noteInteractive.contentHintRich',
+                              'Notunuzu buraya yazın (TTS ile okunacak).\n• Yapılacak madde eklemek için araç çubuğunu kullanın\n• #etiket, link veya telefon numarası otomatik tıklanır',
+                            ),
+                            hintStyle: TextStyle(
+                              fontSize: 13.5,
+                              height: 1.45,
+                              color: textColor.withValues(alpha: 0.45),
+                            ),
+                            border: InputBorder.none,
+                            isCollapsed: false,
+                            contentPadding: const EdgeInsetsDirectional.only(
+                              bottom: 8,
                             ),
                           ),
-                          PositionedDirectional(
-                            end: 0,
-                            bottom: 4,
-                            child: Tooltip(
-                              message: trOrFallback(
-                                'noteInteractive.toolsPopupTitle',
-                                'İçerik araçları',
-                              ),
-                              child: NeumorphicButton(
-                                key: const Key('note_editor_tools_popup_btn'),
-                                onPressed: () {
-                                  HapticFeedback.selectionClick();
-                                  _showContentToolsDialog(palette);
-                                },
-                                style: NeumorphicStyle(
-                                  depth: 3,
-                                  intensity: 0.7,
-                                  color: bgTint,
-                                  boxShape: const NeumorphicBoxShape.circle(),
-                                ),
-                                padding: const EdgeInsets.all(9),
-                                child: Icon(
-                                  Icons.auto_fix_high_rounded,
-                                  size: 20,
-                                  color: accent,
-                                ),
-                              ),
-                            ),
-                          ),
-                        ],
+                        ),
                       ),
                       const SizedBox(height: 8),
                       Divider(
                         height: 1,
                         color: borderColor.withValues(alpha: 0.65),
                       ),
-                      const SizedBox(height: 6),
+                      const SizedBox(height: 4),
                       Row(
+                        key: const Key('note_editor_stats_row'),
                         children: [
                           if (checklistStats.hasChecklist) ...[
                             Icon(
@@ -2038,9 +2047,54 @@ class _NoteEditorViewState extends State<NoteEditorView> {
                               )
                                   .replaceAll('{words}', '$words')
                                   .replaceAll('{chars}', '$chars'),
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
                               style: TextStyle(
                                 fontSize: 11,
                                 color: textColor.withValues(alpha: 0.65),
+                              ),
+                            ),
+                          ),
+                          const SizedBox(width: 4),
+                          IconButton(
+                            key: const Key('note_editor_dictate_btn'),
+                            tooltip: 'quickNote.dictateHint'.tr(),
+                            onPressed: _dictating ? null : _dictateContent,
+                            padding: const EdgeInsets.all(6),
+                            constraints: const BoxConstraints(
+                              minWidth: 36,
+                              minHeight: 36,
+                            ),
+                            visualDensity: VisualDensity.compact,
+                            icon: Icon(
+                              Icons.mic_rounded,
+                              color: actionAccent,
+                              semanticLabel: 'quickNote.dictate'.tr(),
+                            ),
+                          ),
+                          const SizedBox(width: 4),
+                          Tooltip(
+                            message: trOrFallback(
+                              'noteInteractive.toolsPopupTitle',
+                              'İçerik araçları',
+                            ),
+                            child: NeumorphicButton(
+                              key: const Key('note_editor_tools_popup_btn'),
+                              onPressed: () {
+                                HapticFeedback.selectionClick();
+                                _showContentToolsDialog(palette);
+                              },
+                              style: NeumorphicStyle(
+                                depth: 3,
+                                intensity: 0.7,
+                                color: bgTint,
+                                boxShape: const NeumorphicBoxShape.circle(),
+                              ),
+                              padding: const EdgeInsets.all(8),
+                              child: Icon(
+                                Icons.auto_fix_high_rounded,
+                                size: 20,
+                                color: accent,
                               ),
                             ),
                           ),
