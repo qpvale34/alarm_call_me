@@ -3,7 +3,6 @@ import 'package:clock_analog/services/premium_service.dart';
 import 'package:clock_analog/view/common_widget/note_content_info_banner.dart';
 import 'dart:convert';
 import 'dart:io';
-import 'dart:typed_data';
 
 import 'package:archive/archive.dart';
 import 'package:clock_analog/model/note_model.dart';
