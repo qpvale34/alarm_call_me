@@ -54,11 +54,20 @@ class _WidgetPracticeState extends State<WidgetPractice> {
           ),
         );
       case WidgetStage.picker:
+        final folder = context.locale.languageCode == 'tr'
+            ? 'drawable-tr-nodpi'
+            : 'drawable-nodpi';
         return InkWell(
           key: const Key('practice_main'),
           onTap: widget.onComplete,
           child: Column(children: [
-            const _NoteGrid(),
+            Image.asset(
+              'android/app/src/main/res/$folder/widget_preview_image.png',
+              height: 192,
+              cacheWidth: 600,
+              fit: BoxFit.contain,
+              excludeFromSemantics: true,
+            ),
             const SizedBox(height: 8),
             Text('tutorial.mainWidget'.tr(), textAlign: TextAlign.center),
           ]),
@@ -136,13 +145,12 @@ class _WidgetPracticeState extends State<WidgetPractice> {
 
 /// Mirrors widget_scroll_grid.xml, including bottom padding for the add button.
 class _NoteGrid extends StatelessWidget {
-  const _NoteGrid({this.onAdd, this.onOpen});
-  final VoidCallback? onAdd;
-  final ValueChanged<String>? onOpen;
+  const _NoteGrid({required this.onAdd, required this.onOpen});
+  final VoidCallback onAdd;
+  final ValueChanged<String> onOpen;
 
   @override
   Widget build(BuildContext context) {
-    final preview = onAdd == null;
     final notes = [
       'tutorial.sample'.tr(),
       'tutorial.sample2'.tr(),
@@ -152,7 +160,7 @@ class _NoteGrid extends StatelessWidget {
       'tutorial.timedNote'.tr(),
     ];
     return Container(
-      height: preview ? 192 : 256,
+      height: 256,
       padding: const EdgeInsets.all(7),
       decoration: BoxDecoration(
         gradient: const LinearGradient(
@@ -162,75 +170,76 @@ class _NoteGrid extends StatelessWidget {
         border: Border.all(color: const Color(0xff8a5e25)),
         borderRadius: BorderRadius.circular(16),
       ),
-      child: IgnorePointer(
-        ignoring: preview,
-        child: Stack(children: [
-          Container(
-            padding: const EdgeInsets.all(6),
-            decoration: BoxDecoration(
-              color: const Color(0xfff2e2ba),
-              borderRadius: BorderRadius.circular(10),
+      child: Stack(children: [
+        Container(
+          padding: const EdgeInsets.all(6),
+          decoration: BoxDecoration(
+            color: const Color(0xfff2e2ba),
+            borderRadius: BorderRadius.circular(10),
+          ),
+          child: GridView.builder(
+            primary: false,
+            padding: const EdgeInsets.only(bottom: 54),
+            gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+              crossAxisCount: 2,
+              mainAxisSpacing: 6,
+              crossAxisSpacing: 5,
+              mainAxisExtent: 94,
             ),
-            child: GridView.builder(
-              primary: false,
-              padding: const EdgeInsets.only(bottom: 54),
-              gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
-                crossAxisCount: 2,
-                mainAxisSpacing: 6,
-                crossAxisSpacing: 5,
-                mainAxisExtent: preview ? 72 : 94,
-              ),
-              itemCount: notes.length,
-              itemBuilder: (context, i) => Material(
-                color: const Color(0xfffffcf5),
-                elevation: 1,
-                borderRadius: BorderRadius.circular(10),
-                child: InkWell(
-                  key: Key('practice_card_$i'),
-                  onTap: () => onOpen?.call(notes[i]),
-                  child: Padding(
-                    padding: const EdgeInsets.all(8),
-                    child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Flexible(
-                              child: Text(notes[i],
-                                  overflow: TextOverflow.ellipsis,
-                                  maxLines: 2,
+            itemCount: notes.length,
+            itemBuilder: (context, i) => Material(
+              color: const Color(0xfffffcf5),
+              elevation: 1,
+              borderRadius: BorderRadius.circular(10),
+              child: InkWell(
+                key: Key('practice_card_$i'),
+                onTap: () => onOpen(notes[i]),
+                child: Padding(
+                  padding: const EdgeInsets.all(8),
+                  child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Expanded(
+                            child: Text(notes[i],
+                                overflow: TextOverflow.ellipsis,
+                                maxLines: 2,
+                                style: const TextStyle(
+                                    color: Color(0xff5c4738),
+                                    fontWeight: FontWeight.bold))),
+                        FittedBox(
+                            fit: BoxFit.scaleDown,
+                            child: Row(children: [
+                              if (i == 0)
+                                const Icon(Icons.push_pin_rounded,
+                                    size: 14, color: Colors.pinkAccent),
+                              const SizedBox(width: 4),
+                              Text(
+                                  TimeOfDay(hour: 9 + i, minute: 0)
+                                      .format(context),
                                   style: const TextStyle(
-                                      color: Color(0xff5c4738),
-                                      fontWeight: FontWeight.bold))),
-                          FittedBox(
-                              fit: BoxFit.scaleDown,
-                              child: Row(children: [
-                                const Icon(Icons.alarm_rounded,
-                                    size: 14, color: Colors.brown),
-                                const SizedBox(width: 4),
-                                Text(
-                                    TimeOfDay(hour: 9 + i, minute: 0)
-                                        .format(context),
-                                    style: const TextStyle(
-                                        color: Colors.brown, fontSize: 12)),
-                              ])),
-                        ]),
-                  ),
+                                      color: Color(0xff926019), fontSize: 12)),
+                              const SizedBox(width: 8),
+                              Icon(i.isEven ? Icons.phone : Icons.notifications,
+                                  size: 16, color: Colors.pinkAccent),
+                            ])),
+                      ]),
                 ),
               ),
             ),
           ),
-          Positioned(
-              right: 4,
-              bottom: 4,
-              child: IconButton.filled(
-                key: const Key('practice_add'),
-                tooltip: 'tutorial.addNote'.tr(),
-                style: IconButton.styleFrom(
-                    backgroundColor: const Color(0xffff3168)),
-                icon: const Icon(Icons.add, size: 30),
-                onPressed: onAdd ?? () {},
-              )),
-        ]),
-      ),
+        ),
+        Positioned(
+            right: 4,
+            bottom: 4,
+            child: IconButton.filled(
+              key: const Key('practice_add'),
+              tooltip: 'tutorial.addNote'.tr(),
+              style: IconButton.styleFrom(
+                  backgroundColor: const Color(0xffff3168)),
+              icon: const Icon(Icons.add, size: 30),
+              onPressed: onAdd,
+            )),
+      ]),
     );
   }
 }

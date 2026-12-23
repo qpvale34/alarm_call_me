@@ -889,12 +889,12 @@
     "micHint": "Practice only · Microphone stays off.",
     "result": {
       "create": "Your note is ready. Try deleting it.",
-      "delete": "Note deleted. You’re back on Active.",
+      "delete": "Deleting a note takes you back to Active.",
       "selection": "You can select a single word this way too.",
       "link": "The link is in your note.",
       "images": "Your photos share one note. Up to 10 photos, 20 MB each.",
       "hold": "Widgets are shortcuts on your home screen.",
-      "picker": "Your notes are on the home screen.",
+      "picker": "Place the widget anywhere on your home screen.",
       "grid": "+ opens a new note. Tap a card to open that note.",
       "quick": "Ready for tomorrow at 09:00.",
       "voice": "Voice practice complete. No sound was recorded."

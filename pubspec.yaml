@@ -91,3 +91,5 @@ flutter:
     - android/app/src/main/res/drawable-nodpi/quick_note_art_en.png
     - android/app/src/main/res/drawable-nodpi/quick_voice_art_tr.webp
     - android/app/src/main/res/drawable-nodpi/quick_voice_art_en.webp
+    - android/app/src/main/res/drawable-nodpi/widget_preview_image.png
+    - android/app/src/main/res/drawable-tr-nodpi/widget_preview_image.png

@@ -144,10 +144,10 @@ class _NotePracticeState extends State<NotePractice> {
         if (task == NoteTask.images)
           _images(preview: true)
         else if (task == NoteTask.quick && !_started)
-          ActionChip(
+          OutlinedButton.icon(
             key: const Key('practice_time'),
-            avatar: const Icon(Icons.schedule),
-            label: Text(example, maxLines: 3),
+            icon: const Icon(Icons.schedule),
+            label: Text(example),
             onPressed: () => setState(() => _started = true),
           )
         else
