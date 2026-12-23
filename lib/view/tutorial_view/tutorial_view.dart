@@ -2,11 +2,18 @@ import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import 'call_practice.dart';
+import 'editor_practice.dart';
 import 'note_practice.dart';
 import 'widget_practice.dart';
 
 enum _Step {
   create,
+  tools,
+  extras,
+  schedule,
+  attach,
+  incoming,
   delete,
   selection,
   link,
@@ -26,7 +33,7 @@ class TutorialView extends StatefulWidget {
 }
 
 class _TutorialViewState extends State<TutorialView> {
-  static const _progress = 'tutorial_step_v2';
+  static const _progress = 'tutorial_step_v3';
   SharedPreferences? _prefs;
   int _index = 0;
   bool _completed = false;
@@ -44,8 +51,17 @@ class _TutorialViewState extends State<TutorialView> {
     if (!mounted) return;
     setState(() {
       _prefs = prefs;
-      _index = (prefs.getInt(_progress) ?? 0).clamp(0, _Step.values.length);
+      _index = (prefs.getInt(_progress) ?? _legacyStep(prefs))
+          .clamp(0, _Step.values.length);
     });
+  }
+
+  // Keep unfinished lessons in place. Returning graduates start at the new material.
+  int _legacyStep(SharedPreferences prefs) {
+    final previous = prefs.getInt('tutorial_step_v2') ?? 0;
+    if (previous == 10) return _Step.tools.index;
+    if (previous <= 0 || previous > 10) return 0;
+    return _Step.delete.index + previous - 1;
   }
 
   void _go(int index) {
@@ -69,6 +85,16 @@ class _TutorialViewState extends State<TutorialView> {
 
   Widget _practice(_Step step) {
     switch (step) {
+      case _Step.tools:
+      case _Step.extras:
+      case _Step.schedule:
+      case _Step.attach:
+        return EditorPractice(
+          stage: EditorStage.values.byName(step.name),
+          onComplete: _complete,
+        );
+      case _Step.incoming:
+        return CallPractice(onComplete: _complete);
       case _Step.hold:
       case _Step.picker:
       case _Step.grid:
@@ -154,9 +180,11 @@ class _TutorialViewState extends State<TutorialView> {
                                 ?.copyWith(fontWeight: FontWeight.bold)),
                         const SizedBox(height: 10),
                         Text(
-                            (step.index >= _Step.selection.index
-                                    ? 'tutorial.premium'
-                                    : 'tutorial.practice')
+                            (step == _Step.incoming
+                                    ? 'tutorial.audioHint'
+                                    : step.index >= _Step.selection.index
+                                        ? 'tutorial.premium'
+                                        : 'tutorial.practice')
                                 .tr(),
                             style: theme.textTheme.bodySmall),
                         const SizedBox(height: 20),

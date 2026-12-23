@@ -891,7 +891,7 @@
     "addNote": "Add a new note",
     "micHint": "Practice only · Microphone stays off.",
     "result": {
-      "create": "Your note is ready. Try deleting it.",
+      "create": "Your note is ready. Try the microphone next.",
       "delete": "Deleting a note takes you back to Active.",
       "selection": "You can select a single word this way too.",
       "link": "The link is in your note.",
@@ -900,7 +900,36 @@
       "picker": "Place the widget anywhere on your home screen.",
       "grid": "+ opens a new note. Tap a card to open that note.",
       "quick": "Ready for tomorrow at 09:00.",
-      "voice": "Voice practice complete. No sound was recorded."
+      "voice": "Voice practice complete. No sound was recorded.",
+      "tools": "The microphone by the text turns speech into words.",
+      "extras": "Pinned notes stay on top. Ringtone and reading voice are separate.",
+      "schedule": "Call selected. At 09:00 the app rings like an incoming call.",
+      "attach": "Voice notes play after the text. You can also attach an audio file.",
+      "incoming": "If auto-read is off, tap Repeat. Snooze reminds you again after the time you choose."
+    },
+    "tools": "Try dictation, then add a checklist item.",
+    "extras": "Explore the icons. Pin the note to the top.",
+    "schedule": "Set up a daily reminder call for 09:00.",
+    "attach": "Tap Add voice note. Stop the sample recording and save.",
+    "incoming": "It’s 09:00. Answer the reminder call.",
+    "audioHint": "Audio demo · Your device voices the sample note and recording.",
+    "demoClip": "Get bread too.",
+    "mockRecording": "Simulated recording · Microphone off",
+    "attached": "Voice note attached.",
+    "hour": "09:00",
+    "toggleCall": "Tap Notification to switch to Call.",
+    "declined": "Declining ends the call. Try again.",
+    "snoozeHint": "How many minutes until the next call?",
+    "textOnly": "Audio unavailable. Follow the example on screen.",
+    "controls": {
+      "caller": "Choose the caller name and picture.",
+      "color": "Choose different colors for the title and text.",
+      "ringtone": "Choose the sound that rings when the reminder arrives.",
+      "reader": "Choose and preview the voice that reads this note.",
+      "image": "Take a photo or choose one from your gallery.",
+      "video": "Record a video or pick one from your gallery.",
+      "link": "Add a web or YouTube link. Open it during the call.",
+      "pin": "Pinned notes stay at the top of the list."
     }
   }
 }

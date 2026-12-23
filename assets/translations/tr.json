@@ -891,7 +891,7 @@
     "addNote": "Yeni not ekle",
     "micHint": "Deneme · Mikrofon açılmaz.",
     "result": {
-      "create": "Notun hazır. Şimdi silmeyi dene.",
+      "create": "Notun hazır. Şimdi mikrofonu dene.",
       "delete": "Notu silince Aktif sekmesi açılır.",
       "selection": "Bir kelimeyi de böyle seçebilirsin.",
       "link": "Bağlantı notuna eklendi.",
@@ -900,7 +900,36 @@
       "picker": "Widget’ı ana ekranda istediğin yere bırak.",
       "grid": "Artı yeni not açar. Karta dokununca o not açılır.",
       "quick": "Yarın saat 09:00 için hazır.",
-      "voice": "Sesli not denemesi tamam. Ses kaydedilmedi."
+      "voice": "Sesli not denemesi tamam. Ses kaydedilmedi.",
+      "tools": "Yazı alanındaki mikrofon konuşmanı yazıya çevirir.",
+      "extras": "Sabitlenen not üstte kalır. Zil sesi ve okuma sesi ayrı seçilir.",
+      "schedule": "Saat 09.00’da telefonun çalar. Arayan, Not Asistanı!",
+      "attach": "Sesli not, yazıdan sonra çalınır. Ses dosyası da seçebilirsin.",
+      "incoming": "Otomatik okuma kapalıysa Tekrar’a dokun. Ertele, seçtiğin süre sonra yeniden hatırlatır."
+    },
+    "tools": "Sesle yazmayı dene. Sonra bir görev ekle.",
+    "extras": "Simgelere dokun. Notu üste sabitle.",
+    "schedule": "Her gün 09.00’da aranmak için saati seç.",
+    "attach": "Sesli Not Ekle’ye dokun. Örnek kaydı durdur ve kaydet.",
+    "incoming": "Saat 09.00. Hatırlatma aramasını cevapla.",
+    "audioHint": "Sesli deneme · Örnek notu ve kaydı cihazın seslendirir.",
+    "demoClip": "Bir de ekmek al.",
+    "mockRecording": "Kayıt örneği · Mikrofon kapalı",
+    "attached": "Sesli not eklendi.",
+    "hour": "09:00",
+    "toggleCall": "Bildirim’e dokun. Arama’ya geçsin.",
+    "declined": "Reddettiğinde arama kapanır. Tekrar dene.",
+    "snoozeHint": "Kaç dakika sonra tekrar arasın?",
+    "textOnly": "Ses çalınamadı. Örneği yukarıdan takip edebilirsin.",
+    "controls": {
+      "caller": "Aramada görünecek adı ve fotoğrafı seç.",
+      "color": "Başlığa ve yazıya ayrı renkler verebilirsin.",
+      "ringtone": "Hatırlatma geldiğinde çalacak sesi seç.",
+      "reader": "Bu notu hangi sesin okuyacağını seçip dinleyebilirsin.",
+      "image": "Fotoğraf çek veya galeriden seç.",
+      "video": "Video çek veya galeriden seç.",
+      "link": "Web veya YouTube bağlantısı ekle. Aramada açabilirsin.",
+      "pin": "Sabitlenen not, listenin üstünde kalır."
     }
   }
 }

@@ -1,11 +1,40 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:clock_analog/services/tts_service.dart';
+import 'package:clock_analog/view/tutorial_view/call_practice.dart';
 import 'package:clock_analog/view/tutorial_view/tutorial_view.dart';
 import 'package:easy_localization/easy_localization.dart' hide TextDirection;
 import 'package:flutter_neumorphic_plus/flutter_neumorphic.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+
+class _Speech implements TtsService {
+  final spoken = <String>[];
+  Completer<bool>? pending;
+  int stops = 0;
+
+  @override
+  Future<bool> previewSystemVoice(
+    String text, {
+    required String languageCode,
+    SystemTtsVoice? voice,
+  }) {
+    spoken.add(text);
+    return pending?.future ?? Future.value(true);
+  }
+
+  @override
+  Future<void> stopPreview() async {
+    stops++;
+    pending?.complete(false);
+    pending = null;
+  }
+
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
+}
 
 class _JsonLoader extends AssetLoader {
   const _JsonLoader();
@@ -95,8 +124,18 @@ void main() {
     await _tap(tester, 'tutorial_skip');
   });
 
+  testWidgets('legacy completed progress opens first new practice stage', (
+    tester,
+  ) async {
+    SharedPreferences.setMockInitialValues({'tutorial_step_v2': 10});
+    await tester.pumpWidget(_app());
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('practice_dictate')), findsOneWidget);
+  });
+
   for (final locale in const [Locale('en'), Locale('tr')]) {
-    testWidgets('all ten practice stages in order (${locale.languageCode})', (
+    testWidgets('all fifteen practice stages in order (${locale.languageCode})',
+        (
       tester,
     ) async {
       if (locale.languageCode == 'tr') {
@@ -124,6 +163,28 @@ void main() {
           ('practice_text', false),
           ('practice_save', false),
         ],
+        [
+          ('practice_dictate', false),
+          ('practice_tools', false),
+          ('practice_checklist', false),
+          ('practice_check', false)
+        ],
+        [('practice_pin', false), ('practice_extras_done', false)],
+        [
+          ('practice_alarm', false),
+          ('practice_hour', false),
+          ('practice_repeat', false),
+          ('practice_daily', false),
+          ('practice_delivery', false),
+          ('practice_schedule_save', false)
+        ],
+        [
+          ('practice_attach', false),
+          ('practice_record_source', false),
+          ('practice_record_stop', false),
+          ('practice_attach_save', false)
+        ],
+        [('practice_answer', false), ('practice_end', false)],
         [('practice_delete', false), ('practice_confirm', false)],
         [
           ('practice_selection', true),
@@ -166,8 +227,8 @@ void main() {
                 : 'Settings → Learn by doing'),
             findsOneWidget);
         expect(find.byKey(const Key('tutorial_next')), findsNothing);
-        if (i == 1) expect(find.text('Test note'), findsOneWidget);
-        if (i == 6) {
+        if (i == 6) expect(find.text('Test note'), findsOneWidget);
+        if (i == 11) {
           final preview = tester.widget<Image>(find.descendant(
               of: find.byKey(const Key('practice_main')),
               matching: find.byType(Image)));
@@ -179,7 +240,7 @@ void main() {
                   ? 'drawable-tr-nodpi/widget_preview_image.png'
                   : 'drawable-nodpi/widget_preview_image.png'));
         }
-        if (i == 7) {
+        if (i == 12) {
           await _tap(tester, 'practice_card_0');
           await _tap(tester, 'practice_close_card');
           await tester.drag(find.byType(GridView), const Offset(0, -110));
@@ -203,7 +264,7 @@ void main() {
         await _tap(tester, 'tutorial_next');
         expect(
           await SharedPreferences.getInstance().then(
-            (p) => p.getInt('tutorial_step_v2'),
+            (p) => p.getInt('tutorial_step_v3'),
           ),
           i + 1,
         );
@@ -214,7 +275,7 @@ void main() {
       await _tap(tester, 'tutorial_restart');
       expect(
         await SharedPreferences.getInstance().then(
-          (p) => p.getInt('tutorial_step_v2'),
+          (p) => p.getInt('tutorial_step_v3'),
         ),
         0,
       );
@@ -233,10 +294,81 @@ void main() {
     expect(find.byKey(const Key('practice_selection')), findsOneWidget);
     expect(
       await SharedPreferences.getInstance().then(
-        (p) => p.getInt('tutorial_step_v2'),
+        (p) => p.getInt('tutorial_step_v3'),
       ),
-      2,
+      7,
     );
     expect(tester.takeException(), isNull);
+  });
+
+  testWidgets(
+      'answer reads the note, checks for recordings and plays the example',
+      (tester) async {
+    final speech = _Speech();
+    var completed = false;
+    await tester.pumpWidget(_app(
+        home: Scaffold(
+            body: CallPractice(
+      speech: speech,
+      onComplete: () => completed = true,
+    ))));
+    await tester.pumpAndSettle();
+    await _tap(tester, 'practice_decline');
+    expect(speech.spoken, isEmpty);
+    await _tap(tester, 'practice_retry');
+    await _tap(tester, 'practice_answer');
+    final expected = [
+      'tutorial.sample',
+      'call.checkingVoiceNotes',
+      'call.playingVoiceNotes',
+      'tutorial.demoClip'
+    ].map((key) => key.tr()).toList();
+    expect(speech.spoken, expected);
+    await _tap(tester, 'practice_replay');
+    expect(speech.spoken, [...expected, ...expected]);
+    await _tap(tester, 'practice_snooze');
+    expect(completed, isFalse);
+    await _tap(tester, 'practice_snooze_5');
+    expect(completed, isTrue);
+  });
+
+  testWidgets('call without an attachment announces no recordings',
+      (tester) async {
+    final speech = _Speech();
+    await tester.pumpWidget(_app(
+        home: Scaffold(
+            body: CallPractice(
+      speech: speech,
+      onComplete: () {},
+    ))));
+    await tester.pumpAndSettle();
+    await _tap(tester, 'practice_voice_toggle');
+    await _tap(tester, 'practice_answer');
+    expect(speech.spoken, [
+      'tutorial.sample'.tr(),
+      'call.checkingVoiceNotes'.tr(),
+      'call.noVoiceNotes'.tr()
+    ]);
+  });
+
+  testWidgets('leaving or pausing stops the current preview and its next lines',
+      (tester) async {
+    final speech = _Speech()..pending = Completer<bool>();
+    await tester.pumpWidget(_app(
+        home: Scaffold(
+            body: CallPractice(
+      speech: speech,
+      onComplete: () {},
+    ))));
+    await tester.pumpAndSettle();
+    await _tap(tester, 'practice_answer');
+    await _tap(tester, 'practice_pause');
+    expect(speech.stops, 1);
+    speech.pending = Completer<bool>();
+    await _tap(tester, 'practice_pause');
+    await tester.pumpWidget(const SizedBox.shrink());
+    await tester.pumpAndSettle();
+    expect(speech.stops, 2);
+    expect(speech.spoken, hasLength(2));
   });
 }
