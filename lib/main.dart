@@ -29,12 +29,12 @@ import 'package:clock_analog/services/sound_settings_service.dart';
 import 'package:clock_analog/services/widget_navigation_queue.dart';
 import 'package:clock_analog/view/call_view/active_call_screen.dart';
 import 'package:clock_analog/view/call_view/incoming_call_screen.dart';
+import 'package:clock_analog/view/first_run_setup.dart';
 import 'package:clock_analog/view/home_view/home_view.dart';
 import 'package:clock_analog/view/note_view/note_editor_view.dart';
 import 'package:clock_analog/view/note_view/natural_quick_note_view.dart';
 import 'package:clock_analog/view/note_view/quick_voice_note_view.dart';
 import 'package:clock_analog/view/settings_view/premium_page.dart';
-import 'package:clock_analog/view/settings_view/reminder_setup_page.dart';
 import 'package:clock_analog/view_model/bloc/note_bloc/note_cubit.dart';
 import 'package:clock_analog/core/logger.dart';
 import 'package:clock_analog/core/performance_trace.dart';
@@ -48,7 +48,6 @@ import 'package:clock_analog/view_model/bloc/theme_bloc/theme_cubit.dart';
 import 'package:flutter_neumorphic_plus/flutter_neumorphic.dart';
 import 'package:intl/date_symbol_data_local.dart';
 import 'package:easy_localization/easy_localization.dart';
-import 'package:shared_preferences/shared_preferences.dart';
 
 @pragma('vm:entry-point')
 void main() async {
@@ -195,28 +194,20 @@ class _MyAppState extends State<MyApp> with WidgetsBindingObserver {
         widgetNavigationReady,
         _navigatorReady.future,
       ]);
-      final preferences = await SharedPreferences.getInstance();
-      if (preferences.getBool(ReminderSetupPage.dismissedPreference) == true ||
-          _coldStartNavigationHandled ||
-          await Alarm.isRinging()) {
-        return;
-      }
       final navigator = _navigatorKey.currentState;
-      if (!mounted ||
-          navigator == null ||
-          navigator.canPop() ||
-          _coldStartNavigationHandled ||
-          _widgetNavigationQueue.hasPending ||
-          _activeRingingAlarms.isNotEmpty ||
-          WidgetsBinding.instance.lifecycleState != AppLifecycleState.resumed) {
-        return;
-      }
-      await navigator.push<void>(
-        MaterialPageRoute(builder: (_) => const ReminderSetupPage()),
+      if (navigator == null) return;
+      await showFirstRunSetup(
+        navigator: navigator,
+        isRinging: Alarm.isRinging,
+        canShow: () =>
+            mounted &&
+            !_coldStartNavigationHandled &&
+            !_widgetNavigationQueue.hasPending &&
+            _activeRingingAlarms.isEmpty &&
+            WidgetsBinding.instance.lifecycleState == AppLifecycleState.resumed,
       );
-      await preferences.setBool(ReminderSetupPage.dismissedPreference, true);
     } catch (error, stackTrace) {
-      AppLogger.error('Reminder setup could not open', error, stackTrace);
+      AppLogger.error('First-run setup failed', error, stackTrace);
     }
   }
 

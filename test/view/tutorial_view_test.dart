@@ -18,7 +18,11 @@ class _JsonLoader extends AssetLoader {
       ) as Map<String, dynamic>);
 }
 
-Widget _app({Locale locale = const Locale('en')}) => EasyLocalization(
+Widget _app({
+  Locale locale = const Locale('en'),
+  Widget home = const TutorialView(),
+}) =>
+    EasyLocalization(
       supportedLocales: const [Locale('en'), Locale('tr')],
       path: 'assets/translations',
       fallbackLocale: const Locale('en'),
@@ -32,7 +36,7 @@ Widget _app({Locale locale = const Locale('en')}) => EasyLocalization(
             localizationsDelegates: context.localizationDelegates,
             supportedLocales: context.supportedLocales,
             locale: context.locale,
-            home: const TutorialView(),
+            home: home,
           ),
         ),
       ),
@@ -61,6 +65,35 @@ void main() {
   });
 
   setUp(() => SharedPreferences.setMockInitialValues({}));
+
+  testWidgets('skipping mid-exercise returns home and preserves progress',
+      (tester) async {
+    SharedPreferences.setMockInitialValues({'tutorial_step_v2': 3});
+    await tester.pumpWidget(_app(
+      locale: const Locale('tr'),
+      home: const Scaffold(key: Key('home')),
+    ));
+    await tester.pumpAndSettle();
+    final navigator = tester.state<NavigatorState>(find.byType(Navigator));
+    void openTutorial() {
+      navigator
+          .push<void>(MaterialPageRoute(builder: (_) => const TutorialView()));
+    }
+
+    openTutorial();
+    await tester.pumpAndSettle();
+    await _tap(tester, 'practice_share');
+    expect(find.byKey(const Key('practice_target')), findsOneWidget);
+    expect(find.text('Atla'), findsOneWidget);
+    await _tap(tester, 'tutorial_skip');
+    expect(find.byKey(const Key('home')), findsOneWidget);
+    expect(find.byType(TutorialView), findsNothing);
+
+    openTutorial();
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('practice_share')), findsOneWidget);
+    await _tap(tester, 'tutorial_skip');
+  });
 
   for (final locale in const [Locale('en'), Locale('tr')]) {
     testWidgets('all ten practice stages in order (${locale.languageCode})', (
@@ -125,6 +158,13 @@ void main() {
         ],
       ];
       for (var i = 0; i < stages.length; i++) {
+        expect(find.text(locale.languageCode == 'tr' ? 'Atla' : 'Skip'),
+            findsOneWidget);
+        expect(
+            find.textContaining(locale.languageCode == 'tr'
+                ? 'Ayarlar → Uygulayarak öğren'
+                : 'Settings → Learn by doing'),
+            findsOneWidget);
         expect(find.byKey(const Key('tutorial_next')), findsNothing);
         if (i == 1) expect(find.text('Test note'), findsOneWidget);
         if (i == 6) {
@@ -158,6 +198,8 @@ void main() {
           }
         }
         expect(find.byKey(const Key('tutorial_next')), findsOneWidget);
+        expect(find.byKey(const Key('tutorial_skip')).hitTestable(),
+            findsOneWidget);
         await _tap(tester, 'tutorial_next');
         expect(
           await SharedPreferences.getInstance().then(
@@ -167,6 +209,8 @@ void main() {
         );
       }
       expect(find.byKey(const Key('tutorial_restart')), findsOneWidget);
+      expect(find.text(locale.languageCode == 'tr' ? 'Kapat' : 'Close'),
+          findsOneWidget);
       await _tap(tester, 'tutorial_restart');
       expect(
         await SharedPreferences.getInstance().then(

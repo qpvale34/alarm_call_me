@@ -98,8 +98,27 @@ class _TutorialViewState extends State<TutorialView> {
     final done = _index == count;
     final step = done ? null : _Step.values[_index];
     final theme = Theme.of(context);
+    final title = 'tutorial.settingsTitle'.tr();
     return Scaffold(
-      appBar: AppBar(title: Text('tutorial.settingsTitle'.tr())),
+      appBar: AppBar(
+        title: Text(title, maxLines: 1, overflow: TextOverflow.ellipsis),
+        actions: [
+          TextButton(
+            key: const Key('tutorial_skip'),
+            onPressed: () => Navigator.of(context).maybePop(),
+            child: Text((done ? 'tutorial.close' : 'tutorial.skip').tr()),
+          ),
+        ],
+      ),
+      bottomNavigationBar: SafeArea(
+        top: false,
+        minimum: const EdgeInsets.fromLTRB(16, 8, 16, 12),
+        child: Text(
+          'tutorial.resumeHint'.tr(namedArgs: {'title': title}),
+          textAlign: TextAlign.center,
+          style: theme.textTheme.bodySmall,
+        ),
+      ),
       body: _prefs == null
           ? const Center(child: CircularProgressIndicator())
           : SafeArea(

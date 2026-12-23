@@ -855,6 +855,9 @@
   "tutorial": {
     "settingsTitle": "Learn by doing",
     "settingsSubtitle": "Try sample notes one step at a time",
+    "skip": "Skip",
+    "close": "Close",
+    "resumeHint": "Continue later from Settings → {title}.",
     "practice": "Practice only · No real notes are created.",
     "premium": "Practice only · Premium required in the app.",
     "next": "Continue",

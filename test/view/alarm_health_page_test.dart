@@ -8,6 +8,8 @@ import 'package:clock_analog/model/note_model.dart';
 import 'package:clock_analog/services/alarm_health_service.dart';
 import 'package:clock_analog/services/permission_service.dart';
 import 'package:clock_analog/view/settings_view/reminder_setup_page.dart';
+import 'package:clock_analog/view/first_run_setup.dart';
+import 'package:clock_analog/view/tutorial_view/tutorial_view.dart';
 import 'package:clock_analog/view/settings_view/settings_subpages.dart';
 import 'package:clock_analog/view/settings_view/widgets/permission_status_card.dart';
 import 'package:clock_analog/view/settings_view/alarm_health_page.dart';
@@ -128,17 +130,8 @@ void main() {
   setUp(PerformanceTrace.reset);
   tearDown(PerformanceTrace.reset);
 
-  testWidgets('reminder setup opens Android settings and refreshes on return',
-      (tester) async {
-    final permissions = _Permissions()
-      ..callChannelStatus = ReminderCallChannelStatus.notCreated;
-    const keys = [
-      'notification',
-      'exactAlarm',
-      'fullScreenIntent',
-      'batteryOptimization',
-    ];
-    permissions.statuses.addEntries(keys.map((key) => MapEntry(key, false)));
+  Future<NavigatorState> mountHome(WidgetTester tester) async {
+    SharedPreferences.setMockInitialValues({});
     const locale = Locale('en');
     final translations = jsonDecode(
       File('assets/translations/en.json').readAsStringSync(),
@@ -161,9 +154,31 @@ void main() {
       }),
     ));
     await tester.pumpAndSettle();
-    navigator.currentState!.push<void>(MaterialPageRoute(
-      builder: (_) => ReminderSetupPage(permissionService: permissions),
-    ));
+    return navigator.currentState!;
+  }
+
+  Future<void> startSetup(NavigatorState navigator, _Permissions permissions,
+          {Future<bool> Function()? isRinging}) =>
+      showFirstRunSetup(
+        navigator: navigator,
+        canShow: () => true,
+        isRinging: isRinging ?? () async => false,
+        permissionService: permissions,
+      );
+
+  testWidgets('reminder setup opens Android settings and refreshes on return',
+      (tester) async {
+    final permissions = _Permissions()
+      ..callChannelStatus = ReminderCallChannelStatus.notCreated;
+    const keys = [
+      'notification',
+      'exactAlarm',
+      'fullScreenIntent',
+      'batteryOptimization',
+    ];
+    permissions.statuses.addEntries(keys.map((key) => MapEntry(key, false)));
+    final navigator = await mountHome(tester);
+    final finished = startSetup(navigator, permissions);
     await tester.pumpAndSettle();
     expect(permissions.opened, isEmpty);
     expect(
@@ -223,6 +238,59 @@ void main() {
     await tester.tap(find.text('Continue'));
     await tester.pumpAndSettle();
     expect(find.byType(ReminderSetupPage), findsNothing);
+    expect(find.byType(TutorialView), findsOneWidget);
+    await tester.tap(find.byKey(const Key('tutorial_skip')));
+    await tester.pumpAndSettle();
+    await finished;
+    expect(navigator.canPop(), isFalse);
+  });
+
+  testWidgets('setting permissions up later offers the tutorial only once',
+      (tester) async {
+    final navigator = await mountHome(tester);
+    final permissions = _Permissions();
+    final finished = startSetup(navigator, permissions);
+    await tester.pumpAndSettle();
+    expect(find.byType(TutorialView), findsNothing);
+    await tester.tap(find.text('Set up later'));
+    await tester.pumpAndSettle();
+    expect(find.byType(TutorialView), findsOneWidget);
+    final prefs = await SharedPreferences.getInstance();
+    expect(prefs.getBool(ReminderSetupPage.dismissedPreference), isTrue);
+    await tester.tap(find.text('Skip'));
+    await tester.pumpAndSettle();
+    await finished;
+
+    unawaited(startSetup(navigator, permissions));
+    await tester.pumpAndSettle();
+    expect(navigator.canPop(), isFalse);
+
+    navigator.push<void>(MaterialPageRoute(
+      builder: (_) => ReminderSetupPage(
+        firstRun: false,
+        permissionService: permissions,
+      ),
+    ));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Close'));
+    await tester.pumpAndSettle();
+    expect(navigator.canPop(), isFalse);
+    expect(find.byType(TutorialView), findsNothing);
+  });
+
+  testWidgets('a ringing alarm takes priority over the tutorial',
+      (tester) async {
+    final navigator = await mountHome(tester);
+    var ringing = false;
+    final finished =
+        startSetup(navigator, _Permissions(), isRinging: () async => ringing);
+    await tester.pumpAndSettle();
+    ringing = true;
+    await tester.tap(find.text('Set up later'));
+    await tester.pumpAndSettle();
+    expect(find.byType(TutorialView), findsNothing);
+    expect(navigator.canPop(), isFalse);
+    await finished;
   });
 
   Future<void> openPage(

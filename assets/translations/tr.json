@@ -855,6 +855,9 @@
   "tutorial": {
     "settingsTitle": "Uygulayarak öğren",
     "settingsSubtitle": "Örnek notlarla adım adım dene",
+    "skip": "Atla",
+    "close": "Kapat",
+    "resumeHint": "Ayarlar → {title} bölümünden devam edebilirsin.",
     "practice": "Deneme alanı · Gerçek not oluşturulmaz.",
     "premium": "Deneme alanı · Uygulamada Premium gerekir.",
     "next": "Devam",
