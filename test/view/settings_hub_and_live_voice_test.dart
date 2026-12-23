@@ -323,6 +323,10 @@ void main() {
 
     await tester.binding.setSurfaceSize(const Size(400, 900));
     await tester.pumpAndSettle();
+    final largeScrollable =
+        tester.state<ScrollableState>(find.byType(Scrollable).first);
+    largeScrollable.position.jumpTo(largeScrollable.position.maxScrollExtent);
+    await tester.pumpAndSettle();
     final lastGroup = tester.getRect(_group('support'));
     expect(lastGroup.bottom,
         closeTo(tester.getRect(find.byType(Scrollable)).bottom - 14, 1));
