@@ -485,7 +485,6 @@ class _MyAppState extends State<MyApp> with WidgetsBindingObserver {
           : NaturalQuickNoteView(
               initialText: initialText,
               initialImagePaths: imagePaths,
-              onDeleted: () => _homeKey.currentState?.showActiveTab(),
             ),
     );
     if (note == null || !mounted) return;

@@ -87,3 +87,7 @@ flutter:
     - assets/audio/
     - assets/images/
     - assets/translations/
+    - android/app/src/main/res/drawable-nodpi/quick_note_art_tr.png
+    - android/app/src/main/res/drawable-nodpi/quick_note_art_en.png
+    - android/app/src/main/res/drawable-nodpi/quick_voice_art_tr.webp
+    - android/app/src/main/res/drawable-nodpi/quick_voice_art_en.webp

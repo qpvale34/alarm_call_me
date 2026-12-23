@@ -375,7 +375,7 @@ void main() {
   );
 
   testWidgets(
-    'NaturalQuickNoteView: delete button visible, empty pops, non-empty asks confirm and pops on confirm',
+    'NaturalQuickNoteView: has no delete action and close dismisses draft',
     (tester) async {
       final db = _FakeNoteDb();
       final cubit = _TrackingNoteCubit(
@@ -396,70 +396,25 @@ void main() {
       );
       await tester.pumpAndSettle();
 
-      var deletedCalls = 0;
-
-      // 1. Empty quick note pops directly
       showDialog<NoteModel>(
         context: navKey.currentContext!,
         builder: (_) => NaturalQuickNoteView(
           premiumService: premium,
-          onDeleted: () => deletedCalls++,
+          initialText: 'Test draft',
         ),
       );
       await tester.pumpAndSettle();
 
-      final quickDeleteBtn = find.byKey(
-        const Key('natural_quick_note_delete_btn'),
-      );
-      expect(quickDeleteBtn, findsOneWidget);
       expect(
-        find.descendant(of: quickDeleteBtn, matching: find.byType(Text)),
+        find.byKey(const Key('natural_quick_note_delete_btn')),
         findsNothing,
       );
-      final quickSurfaceFinder = find.descendant(
-        of: quickDeleteBtn,
-        matching: find.byKey(const Key('natural_quick_note_delete_surface')),
-      );
-      expect(quickSurfaceFinder, findsOneWidget);
-      final quickSurface = tester.widget<Neumorphic>(quickSurfaceFinder);
-      expect(quickSurface.style?.boxShape, const NeumorphicBoxShape.circle());
-
-      await tester.tap(quickDeleteBtn);
-      await tester.pumpAndSettle();
-
-      expect(find.byType(AlertDialog), findsNothing);
-      expect(find.byType(NaturalQuickNoteView), findsNothing);
-      expect(deletedCalls, 1);
-
-      // 2. Non-empty quick note shows confirmation dialog and pops on confirm
-      showDialog<NoteModel>(
-        context: navKey.currentContext!,
-        builder: (_) => NaturalQuickNoteView(
-          premiumService: premium,
-          initialText: 'yarın saat 10 su iç',
-          onDeleted: () => deletedCalls++,
-        ),
-      );
-      await tester.pumpAndSettle();
-
-      expect(quickDeleteBtn, findsOneWidget);
-      await tester.tap(quickDeleteBtn);
-      await tester.pumpAndSettle();
-
-      expect(find.byType(AlertDialog), findsOneWidget);
-      expect(
-        find.byKey(const Key('natural_quick_note_delete_confirm')),
-        findsOneWidget,
-      );
-
-      await tester.tap(
-        find.byKey(const Key('natural_quick_note_delete_confirm')),
-      );
+      expect(find.byKey(const Key('natural_quick_note_close')), findsOneWidget);
+      await tester.tap(find.byKey(const Key('natural_quick_note_close')));
       await tester.pumpAndSettle();
 
       expect(find.byType(NaturalQuickNoteView), findsNothing);
       expect(cubit.deleteNoteCalls, isEmpty);
-      expect(deletedCalls, 2);
     },
   );
 
@@ -528,8 +483,10 @@ void main() {
         (_) async => {'status': 'unavailable'},
       );
       addTearDown(
-        () => tester.binding.defaultBinaryMessenger
-            .setMockMethodCallHandler(updates, null),
+        () => tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+          updates,
+          null,
+        ),
       );
 
       final db = _FakeNoteDb();
