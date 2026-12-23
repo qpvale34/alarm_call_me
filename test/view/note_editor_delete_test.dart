@@ -186,10 +186,7 @@ void main() {
     SharedPreferences.setMockInitialValues(<String, Object>{
       'premium_unlocked': true,
     });
-    final voicePrefs = VoiceCustomizationService()..resetForTesting();
-    await voicePrefs.update(
-      voicePrefs.current.copyWith(autoFocusContentOnNewNote: false),
-    );
+    VoiceCustomizationService().resetForTesting();
   });
 
   testWidgets(
