@@ -27,12 +27,14 @@ class NaturalQuickNoteView extends StatefulWidget {
   final String? initialText;
   final List<String> initialImagePaths;
   final PremiumService? premiumService;
+  final VoidCallback? onDeleted;
 
   const NaturalQuickNoteView({
     super.key,
     this.initialText,
     this.initialImagePaths = const [],
     this.premiumService,
+    this.onDeleted,
   });
 
   @override
@@ -46,6 +48,7 @@ class _NaturalQuickNoteGateState extends State<NaturalQuickNoteView> {
     builder: (_) => _NaturalQuickNoteContent(
       initialText: widget.initialText,
       initialImagePaths: widget.initialImagePaths,
+      onDeleted: widget.onDeleted,
     ),
   );
 }
@@ -54,9 +57,11 @@ class _NaturalQuickNoteContent extends StatefulWidget {
   const _NaturalQuickNoteContent({
     this.initialText,
     required this.initialImagePaths,
+    this.onDeleted,
   });
   final String? initialText;
   final List<String> initialImagePaths;
+  final VoidCallback? onDeleted;
   @override
   State<_NaturalQuickNoteContent> createState() => _NaturalQuickNoteViewState();
 }
@@ -198,6 +203,7 @@ class _NaturalQuickNoteViewState extends State<_NaturalQuickNoteContent> {
 
   Future<void> _confirmAndDiscard() async {
     if (_textController.text.trim().isEmpty && _imagePaths.isEmpty) {
+      widget.onDeleted?.call();
       Navigator.of(context).pop();
       return;
     }
@@ -221,6 +227,7 @@ class _NaturalQuickNoteViewState extends State<_NaturalQuickNoteContent> {
       ),
     );
     if (confirmed == true && mounted) {
+      widget.onDeleted?.call();
       Navigator.of(context).pop();
     }
   }
@@ -362,12 +369,33 @@ class _NaturalQuickNoteViewState extends State<_NaturalQuickNoteContent> {
                     ),
                     IconButton(
                       key: const Key('natural_quick_note_delete_btn'),
+                      padding: const EdgeInsets.all(3),
+                      iconSize: 34,
+                      constraints: const BoxConstraints.tightFor(
+                        width: 40,
+                        height: 40,
+                      ),
+                      visualDensity: VisualDensity.compact,
                       onPressed: _saving ? null : _confirmAndDiscard,
                       tooltip: 'note.delete'.tr(),
-                      visualDensity: VisualDensity.compact,
-                      icon: Icon(
-                        Icons.delete_outline_rounded,
-                        color: Colors.red.shade600,
+                      icon: Neumorphic(
+                        key: const Key('natural_quick_note_delete_surface'),
+                        style: NeumorphicStyle(
+                          depth: _saving ? -1.5 : 3,
+                          intensity: 0.75,
+                          color: surface,
+                          boxShape: const NeumorphicBoxShape.circle(),
+                        ),
+                        child: SizedBox.square(
+                          dimension: 34,
+                          child: Icon(
+                            Icons.delete_outline_rounded,
+                            size: 19,
+                            color: _saving
+                                ? Colors.red.shade600.withValues(alpha: 0.4)
+                                : Colors.red.shade600,
+                          ),
+                        ),
                       ),
                     ),
                     IconButton(

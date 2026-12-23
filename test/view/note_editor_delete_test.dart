@@ -6,9 +6,13 @@ import 'package:clock_analog/services/alarm_coordinator.dart';
 import 'package:clock_analog/services/home_widget_sync_helper.dart';
 import 'package:clock_analog/services/premium_service.dart';
 import 'package:clock_analog/services/voice_customization_service.dart';
+import 'package:clock_analog/view/home_view/home_view.dart';
+import 'package:clock_analog/view/note_view/active_notes_view.dart';
 import 'package:clock_analog/view/note_view/natural_quick_note_view.dart';
 import 'package:clock_analog/view/note_view/note_editor_view.dart';
+import 'package:clock_analog/view/note_view/past_notes_view.dart';
 import 'package:clock_analog/view_model/bloc/note_bloc/note_cubit.dart';
+import 'package:clock_analog/view_model/bloc/theme_bloc/theme_cubit.dart';
 import 'package:clock_analog/view_model/database_helper/note_db_helper.dart';
 import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/services.dart';
@@ -217,6 +221,17 @@ void main() {
 
       final deleteBtn = find.byKey(const Key('note_editor_delete_btn'));
       expect(deleteBtn, findsOneWidget);
+      expect(
+        find.descendant(of: deleteBtn, matching: find.byType(Text)),
+        findsNothing,
+      );
+      final deleteSurfaceFinder = find.descendant(
+        of: deleteBtn,
+        matching: find.byKey(const Key('note_editor_delete_surface')),
+      );
+      expect(deleteSurfaceFinder, findsOneWidget);
+      final deleteSurface = tester.widget<Neumorphic>(deleteSurfaceFinder);
+      expect(deleteSurface.style?.boxShape, const NeumorphicBoxShape.circle());
 
       await tester.tap(deleteBtn);
       await tester.pumpAndSettle();
@@ -381,10 +396,15 @@ void main() {
       );
       await tester.pumpAndSettle();
 
+      var deletedCalls = 0;
+
       // 1. Empty quick note pops directly
       showDialog<NoteModel>(
         context: navKey.currentContext!,
-        builder: (_) => NaturalQuickNoteView(premiumService: premium),
+        builder: (_) => NaturalQuickNoteView(
+          premiumService: premium,
+          onDeleted: () => deletedCalls++,
+        ),
       );
       await tester.pumpAndSettle();
 
@@ -392,12 +412,24 @@ void main() {
         const Key('natural_quick_note_delete_btn'),
       );
       expect(quickDeleteBtn, findsOneWidget);
+      expect(
+        find.descendant(of: quickDeleteBtn, matching: find.byType(Text)),
+        findsNothing,
+      );
+      final quickSurfaceFinder = find.descendant(
+        of: quickDeleteBtn,
+        matching: find.byKey(const Key('natural_quick_note_delete_surface')),
+      );
+      expect(quickSurfaceFinder, findsOneWidget);
+      final quickSurface = tester.widget<Neumorphic>(quickSurfaceFinder);
+      expect(quickSurface.style?.boxShape, const NeumorphicBoxShape.circle());
 
       await tester.tap(quickDeleteBtn);
       await tester.pumpAndSettle();
 
       expect(find.byType(AlertDialog), findsNothing);
       expect(find.byType(NaturalQuickNoteView), findsNothing);
+      expect(deletedCalls, 1);
 
       // 2. Non-empty quick note shows confirmation dialog and pops on confirm
       showDialog<NoteModel>(
@@ -405,6 +437,7 @@ void main() {
         builder: (_) => NaturalQuickNoteView(
           premiumService: premium,
           initialText: 'yarın saat 10 su iç',
+          onDeleted: () => deletedCalls++,
         ),
       );
       await tester.pumpAndSettle();
@@ -426,6 +459,154 @@ void main() {
 
       expect(find.byType(NaturalQuickNoteView), findsNothing);
       expect(cubit.deleteNoteCalls, isEmpty);
+      expect(deletedCalls, 2);
+    },
+  );
+
+  testWidgets(
+    'NoteEditorView.open: delete via MaterialPageRoute<String> succeeds without TypeError, calls onDeleted, and returns null',
+    (tester) async {
+      final db = _FakeNoteDb();
+      final existing = NoteModel(
+        id: 'open-delete-1',
+        title: 'MaterialPageRoute<String> Notu',
+        textContent: 'Detaylar',
+        contactId: 'assistant',
+        contactName: 'Dijital Asistan',
+        alarmTime: DateTime(2099, 8, 12, 11, 0),
+        alarmId: 55,
+      );
+      db.store[existing.id] = existing;
+
+      final cubit = _TrackingNoteCubit(
+        dbHelper: db,
+        alarmCoordinator: _FakeAlarmCoordinator(),
+        widgetSyncHelper: _NoOpWidgetSync(),
+      );
+      addTearDown(cubit.close);
+      await cubit.loadNotes();
+      final navKey = GlobalKey<NavigatorState>();
+
+      await tester.pumpWidget(
+        _buildLocalizedApp(
+          cubit: cubit,
+          navKey: navKey,
+          home: const Scaffold(body: Text('Root')),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      var onDeletedCount = 0;
+      final openFuture = NoteEditorView.open(
+        navKey.currentState!,
+        existingNote: existing,
+        onDeleted: () => onDeletedCount++,
+      );
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.byKey(const Key('note_editor_delete_btn')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('note_editor_delete_confirm')));
+      await tester.pumpAndSettle();
+
+      final result = await openFuture;
+      expect(tester.takeException(), isNull);
+      expect(result, isNull);
+      expect(onDeletedCount, 1);
+      expect(cubit.deleteNoteCalls, [existing.id]);
+      expect(db.store.containsKey(existing.id), isFalse);
+      expect(find.byType(NoteEditorView), findsNothing);
+    },
+  );
+
+  testWidgets(
+    'HomeScreen switches to Active tab (0) when deleting a note from Past tab',
+    (tester) async {
+      const updates = MethodChannel('com.notecaller.app/app_updates');
+      tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+        updates,
+        (_) async => {'status': 'unavailable'},
+      );
+      addTearDown(
+        () => tester.binding.defaultBinaryMessenger
+            .setMockMethodCallHandler(updates, null),
+      );
+
+      final db = _FakeNoteDb();
+      final pastNote = NoteModel(
+        id: 'past-delete-1',
+        title: 'Geçmiş Silinecek Not',
+        textContent: 'Eski detay',
+        contactId: 'assistant',
+        contactName: 'Dijital Asistan',
+        alarmTime: DateTime.now().subtract(const Duration(days: 1)),
+        isEnabled: false,
+        alarmId: 77,
+      );
+      db.store[pastNote.id] = pastNote;
+
+      final cubit = _TrackingNoteCubit(
+        dbHelper: db,
+        alarmCoordinator: _FakeAlarmCoordinator(),
+        widgetSyncHelper: _NoOpWidgetSync(),
+      );
+      addTearDown(cubit.close);
+      await cubit.loadNotes(showLoading: false);
+
+      const surface = Color(0xFFE0E5EC);
+      await tester.pumpWidget(
+        EasyLocalization(
+          supportedLocales: const [Locale('tr'), Locale('en'), Locale('ar')],
+          path: 'assets/translations',
+          fallbackLocale: const Locale('tr'),
+          startLocale: const Locale('tr'),
+          assetLoader: _MemoryAssetLoader(_trTranslations),
+          saveLocale: false,
+          child: MultiBlocProvider(
+            providers: [
+              BlocProvider<NoteCubit>.value(value: cubit),
+              BlocProvider(create: (_) => ThemeCubit()),
+            ],
+            child: NeumorphicTheme(
+              theme: const NeumorphicThemeData(baseColor: surface),
+              child: Builder(
+                builder: (context) => MaterialApp(
+                  localizationsDelegates: context.localizationDelegates,
+                  supportedLocales: context.supportedLocales,
+                  locale: context.locale,
+                  theme: ThemeData(
+                    useMaterial3: true,
+                    scaffoldBackgroundColor: surface,
+                    colorScheme: ColorScheme.fromSeed(seedColor: Colors.pink),
+                  ),
+                  home: const HomeScreen(initialIndex: 1),
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(tester.widget<IndexedStack>(find.byType(IndexedStack)).index, 1);
+      final pastNoteTitle = find.byKey(const Key('note_title_past-delete-1'));
+      expect(pastNoteTitle.hitTestable(), findsOneWidget);
+
+      await tester.tap(pastNoteTitle);
+      await tester.pumpAndSettle();
+      expect(find.byType(NoteEditorView), findsOneWidget);
+
+      await tester.tap(find.byKey(const Key('note_editor_delete_btn')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('note_editor_delete_confirm')));
+      await tester.pumpAndSettle();
+
+      expect(tester.takeException(), isNull);
+      expect(cubit.deleteNoteCalls, [pastNote.id]);
+      expect(find.byType(NoteEditorView), findsNothing);
+      expect(tester.widget<IndexedStack>(find.byType(IndexedStack)).index, 0);
+      expect(find.byType(ActiveNotesView).hitTestable(), findsOneWidget);
+      expect(find.byType(PastNotesView).hitTestable(), findsNothing);
     },
   );
 }

@@ -14,18 +14,22 @@ class NoteRevealScope extends InheritedWidget {
     super.key,
     required this.request,
     required this.onReveal,
+    this.onShowActiveTab,
     required super.child,
   });
 
   final NoteReveal? request;
   final ValueChanged<String> onReveal;
+  final VoidCallback? onShowActiveTab;
 
   static NoteRevealScope? maybeOf(BuildContext context) =>
       context.dependOnInheritedWidgetOfExactType<NoteRevealScope>();
 
   @override
   bool updateShouldNotify(NoteRevealScope oldWidget) =>
-      request != oldWidget.request || onReveal != oldWidget.onReveal;
+      request != oldWidget.request ||
+      onReveal != oldWidget.onReveal ||
+      onShowActiveTab != oldWidget.onShowActiveTab;
 }
 
 /// Locate an item without creating a GlobalKey or measuring every note.

@@ -485,6 +485,7 @@ class _MyAppState extends State<MyApp> with WidgetsBindingObserver {
           : NaturalQuickNoteView(
               initialText: initialText,
               initialImagePaths: imagePaths,
+              onDeleted: () => _homeKey.currentState?.showActiveTab(),
             ),
     );
     if (note == null || !mounted) return;
@@ -524,8 +525,16 @@ class _MyAppState extends State<MyApp> with WidgetsBindingObserver {
     if (!mounted) return;
     final navigator = _navigatorKey.currentState;
     if (navigator == null) return;
-    final id =
-        await NoteEditorView.open(navigator, initialAction: initialAction);
+    var deleted = false;
+    final id = await NoteEditorView.open(
+      navigator,
+      initialAction: initialAction,
+      onDeleted: () => deleted = true,
+    );
+    if (deleted) {
+      _homeKey.currentState?.showActiveTab();
+      return;
+    }
     if (id != null) _homeKey.currentState?.revealNote(id);
   }
 
@@ -568,7 +577,16 @@ class _MyAppState extends State<MyApp> with WidgetsBindingObserver {
     }
     final navigator = _navigatorKey.currentState;
     if (navigator == null) return;
-    final id = await NoteEditorView.open(navigator, existingNote: targetNote);
+    var deleted = false;
+    final id = await NoteEditorView.open(
+      navigator,
+      existingNote: targetNote,
+      onDeleted: () => deleted = true,
+    );
+    if (deleted) {
+      _homeKey.currentState?.showActiveTab();
+      return;
+    }
     if (id != null) _homeKey.currentState?.revealNote(id);
   }
 

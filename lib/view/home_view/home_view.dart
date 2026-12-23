@@ -25,6 +25,16 @@ class HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
   late int _currentIndex;
   NoteReveal? _reveal;
 
+  void showActiveTab() {
+    if (!mounted) return;
+    if (_currentIndex == 0 && _reveal == null) return;
+    setState(() {
+      _reveal = null;
+      _currentIndex = 0;
+      _builtTabIndexes.add(0);
+    });
+  }
+
   void revealNote(String id) {
     if (!mounted) return;
     final notes = context.read<NoteCubit>();
@@ -173,6 +183,7 @@ class HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
                       (index) => NoteRevealScope(
                         request: index == _currentIndex ? _reveal : null,
                         onReveal: revealNote,
+                        onShowActiveTab: showActiveTab,
                         child: _buildTab(index),
                       ),
                     ),
@@ -211,8 +222,15 @@ class HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
                           key: const Key('home_add_note_fab'),
                           customBorder: const CircleBorder(),
                           onTap: () async {
+                            var deleted = false;
                             final id = await NoteEditorView.open(
-                                Navigator.of(context));
+                              Navigator.of(context),
+                              onDeleted: () => deleted = true,
+                            );
+                            if (deleted) {
+                              showActiveTab();
+                              return;
+                            }
                             if (id != null) revealNote(id);
                           },
                           child: Container(

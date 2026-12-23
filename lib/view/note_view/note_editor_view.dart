@@ -43,12 +43,14 @@ class NoteEditorView extends StatefulWidget {
   final NoteModel? existingNote;
   final String? initialAction;
   final PremiumService? premiumService;
+  final VoidCallback? onDeleted;
 
   const NoteEditorView({
     super.key,
     this.existingNote,
     this.initialAction,
     this.premiumService,
+    this.onDeleted,
   });
 
   /// Return the saved ID, or the viewed note's ID on back. Wait for the
@@ -57,15 +59,22 @@ class NoteEditorView extends StatefulWidget {
     NavigatorState navigator, {
     NoteModel? existingNote,
     String? initialAction,
+    VoidCallback? onDeleted,
   }) async {
+    var deleted = false;
     final route = MaterialPageRoute<String>(
       builder: (_) => NoteEditorView(
         existingNote: existingNote,
         initialAction: initialAction,
+        onDeleted: () {
+          deleted = true;
+          onDeleted?.call();
+        },
       ),
     );
     final savedId = await navigator.push(route);
     await route.completed;
+    if (deleted) return null;
     return savedId ?? existingNote?.id;
   }
 
@@ -682,13 +691,15 @@ class _NoteEditorViewState extends State<NoteEditorView> {
         );
       }
       if (mounted) {
-        await navigator.maybePop(false);
+        widget.onDeleted?.call();
+        navigator.popUntil((route) => route.isFirst);
       }
       return;
     }
 
     if (!_hasDraftContent()) {
-      await Navigator.of(context).maybePop(false);
+      widget.onDeleted?.call();
+      Navigator.of(context).popUntil((route) => route.isFirst);
       return;
     }
 
@@ -714,7 +725,10 @@ class _NoteEditorViewState extends State<NoteEditorView> {
     if (confirmed == true && mounted) {
       setState(() => _isDeleting = true);
       await _stopActiveAudio();
-      if (mounted) Navigator.of(context).pop(false);
+      if (mounted) {
+        widget.onDeleted?.call();
+        Navigator.of(context).popUntil((route) => route.isFirst);
+      }
     }
   }
 
@@ -2586,32 +2600,35 @@ class _NoteEditorViewState extends State<NoteEditorView> {
         actions: [
           Padding(
             padding: const EdgeInsetsDirectional.only(end: 8),
-            child: Tooltip(
-              message: 'note.deleteTitle'.tr(),
-              child: TextButton.icon(
+            child: Center(
+              child: IconButton(
                 key: const Key('note_editor_delete_btn'),
+                padding: EdgeInsets.zero,
+                constraints: const BoxConstraints.tightFor(
+                  width: 40,
+                  height: 40,
+                ),
                 onPressed: (_isSaving || _isDeleting)
                     ? null
                     : _confirmAndDeleteNote,
-                style: TextButton.styleFrom(
-                  foregroundColor: Colors.red.shade600,
-                  backgroundColor: Colors.red.shade600.withValues(alpha: 0.1),
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 10,
-                    vertical: 6,
+                tooltip: 'note.deleteTitle'.tr(),
+                icon: Neumorphic(
+                  key: const Key('note_editor_delete_surface'),
+                  style: NeumorphicStyle(
+                    depth: (_isSaving || _isDeleting) ? -1.5 : 3,
+                    intensity: 0.75,
+                    color: Theme.of(context).scaffoldBackgroundColor,
+                    boxShape: const NeumorphicBoxShape.circle(),
                   ),
-                  minimumSize: const Size(0, 36),
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(20),
-                  ),
-                ),
-                icon: const Icon(Icons.delete_outline_rounded, size: 20),
-                label: ConstrainedBox(
-                  constraints: const BoxConstraints(maxWidth: 96),
-                  child: Text(
-                    'note.delete'.tr(),
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
+                  child: SizedBox.square(
+                    dimension: 34,
+                    child: Icon(
+                      Icons.delete_outline_rounded,
+                      size: 19,
+                      color: (_isSaving || _isDeleting)
+                          ? Colors.red.shade600.withValues(alpha: 0.4)
+                          : Colors.red.shade600,
+                    ),
                   ),
                 ),
               ),

@@ -15,12 +15,14 @@ class TutorialLessonPage extends StatefulWidget {
     required this.allLessons,
     required this.preferences,
     this.initialCompleted = false,
+    this.onShowActiveTab,
   });
 
   final TutorialLessonSpec lesson;
   final List<TutorialLessonSpec> allLessons;
   final TutorialPreferences preferences;
   final bool initialCompleted;
+  final VoidCallback? onShowActiveTab;
 
   @override
   State<TutorialLessonPage> createState() => _TutorialLessonPageState();
@@ -81,6 +83,7 @@ class _TutorialLessonPageState extends State<TutorialLessonPage> {
           lesson: next,
           allLessons: widget.allLessons,
           preferences: widget.preferences,
+          onShowActiveTab: widget.onShowActiveTab,
         ),
       ),
     );
@@ -106,10 +109,9 @@ class _TutorialLessonPageState extends State<TutorialLessonPage> {
       return;
     }
 
-    Navigator.of(context).push(
-      MaterialPageRoute<void>(
-        builder: (_) => const NoteEditorView(),
-      ),
+    NoteEditorView.open(
+      Navigator.of(context),
+      onDeleted: widget.onShowActiveTab,
     );
   }
 

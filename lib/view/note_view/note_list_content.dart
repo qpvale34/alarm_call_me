@@ -87,12 +87,20 @@ class _NoteListContentState extends State<NoteListContent>
   }
 
   Future<void> _openEditor(NoteModel note) async {
-    final reveal = NoteRevealScope.maybeOf(context)?.onReveal;
-    final id =
-        await NoteEditorView.open(Navigator.of(context), existingNote: note);
+    final scope = NoteRevealScope.maybeOf(context);
+    var deleted = false;
+    final id = await NoteEditorView.open(
+      Navigator.of(context),
+      existingNote: note,
+      onDeleted: () => deleted = true,
+    );
+    if (deleted) {
+      scope?.onShowActiveTab?.call();
+      return;
+    }
     // Saving can replace the source list (for example a filtered search).
     // The home screen owns this callback and checks its own lifecycle.
-    if (id != null) reveal?.call(id);
+    if (id != null) scope?.onReveal(id);
   }
 
   static const _layoutKey = 'note_list_grid';

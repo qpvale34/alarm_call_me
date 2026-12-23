@@ -11,9 +11,11 @@ class TutorialView extends StatefulWidget {
   const TutorialView({
     super.key,
     this.preferences,
+    this.onShowActiveTab,
   });
 
   final TutorialPreferences? preferences;
+  final VoidCallback? onShowActiveTab;
 
   @override
   State<TutorialView> createState() => _TutorialViewState();
@@ -54,6 +56,7 @@ class _TutorialViewState extends State<TutorialView> {
           allLessons: kTutorialLessons,
           preferences: _preferences,
           initialCompleted: _completedIds.contains(lesson.id),
+          onShowActiveTab: widget.onShowActiveTab,
         ),
       ),
     );

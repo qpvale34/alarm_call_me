@@ -17,6 +17,7 @@ import 'package:clock_analog/view/settings_view/app_support_page.dart';
 import 'package:clock_analog/view/settings_view/trash_page.dart';
 import 'package:clock_analog/view/settings_view/sound_settings_page.dart';
 import 'package:clock_analog/view/settings_view/notification_settings_page.dart';
+import 'package:clock_analog/view/note_view/note_reveal.dart';
 import 'package:clock_analog/view/tutorial_view/tutorial_view.dart';
 import 'package:clock_analog/view_model/bloc/note_bloc/note_cubit.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
@@ -488,7 +489,11 @@ class _SettingsViewState extends State<SettingsView> {
           accentColor: Colors.teal,
           title: 'tutorial.settingsTitle'.tr(),
           subtitle: 'tutorial.settingsSubtitle'.tr(),
-          onTap: () => _openSubpage(const TutorialView()),
+          onTap: () => _openSubpage(
+            TutorialView(
+              onShowActiveTab: NoteRevealScope.maybeOf(context)?.onShowActiveTab,
+            ),
+          ),
         ),
       ],
     ),
