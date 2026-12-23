@@ -1,7 +1,7 @@
 import 'package:clock_analog/services/tutorial_preferences.dart';
 import 'package:clock_analog/view/tutorial_view/tutorial_catalog.dart';
 import 'package:clock_analog/view/tutorial_view/tutorial_view.dart';
-import 'package:easy_localization/easy_localization.dart';
+import 'package:easy_localization/easy_localization.dart' hide TextDirection;
 import 'package:flutter_neumorphic_plus/flutter_neumorphic.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';

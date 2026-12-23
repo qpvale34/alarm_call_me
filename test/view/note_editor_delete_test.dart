@@ -62,7 +62,7 @@ class _FakeNoteDb extends NoteDbHelper {
   }
 
   @override
-  Future<bool> moveToTrash(NoteModel note) async {
+  Future<bool> moveToTrash(NoteModel note, {DateTime? deletedAt}) async {
     store.remove(note.id);
     trashedIds.add(note.id);
     return true;
@@ -304,7 +304,7 @@ void main() {
       final existing = NoteModel(
         id: 'edit-delete-1',
         title: 'Silinecek Not',
-        content: 'Detaylar',
+        textContent: 'Detaylar',
         contactId: 'assistant',
         contactName: 'Dijital Asistan',
         alarmTime: DateTime(2099, 7, 10, 9, 30),

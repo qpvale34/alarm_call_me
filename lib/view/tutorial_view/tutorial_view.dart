@@ -197,7 +197,7 @@ class _TutorialViewState extends State<TutorialView> {
                   BorderRadius.circular(18),
                 ),
               ),
-              padding: const EdgeInsetsDirectional.all(16),
+              padding: const EdgeInsets.all(16),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
@@ -337,7 +337,7 @@ class _TutorialLessonCard extends StatelessWidget {
             color: bg,
             boxShape: NeumorphicBoxShape.roundRect(BorderRadius.circular(18)),
           ),
-          padding: const EdgeInsetsDirectional.all(16),
+          padding: const EdgeInsets.all(16),
           child: Row(
             children: [
               Neumorphic(

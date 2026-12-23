@@ -25,7 +25,7 @@ class TutorialVisualMockup extends StatelessWidget {
         color: bg,
         boxShape: NeumorphicBoxShape.roundRect(BorderRadius.circular(18)),
       ),
-      padding: const EdgeInsetsDirectional.all(14),
+      padding: const EdgeInsets.all(14),
       child: switch (kind) {
         TutorialVisualKind.firstNote => _FirstNoteMockup(
             stepIndex: stepIndex,

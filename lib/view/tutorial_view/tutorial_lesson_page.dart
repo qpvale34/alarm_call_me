@@ -267,7 +267,7 @@ class _TutorialLessonPageState extends State<TutorialLessonPage> {
                               BorderRadius.circular(18),
                             ),
                           ),
-                          padding: const EdgeInsetsDirectional.all(18),
+                          padding: const EdgeInsets.all(18),
                           child: Column(
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
