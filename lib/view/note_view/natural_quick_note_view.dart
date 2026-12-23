@@ -1,8 +1,11 @@
 import 'package:clock_analog/view/common_widget/premium_badge.dart';
 import 'package:clock_analog/services/premium_service.dart';
 import 'package:clock_analog/view/common_widget/premium_feature_gate.dart';
+
 import 'dart:async';
+
 import 'package:flutter/services.dart';
+
 import 'dart:io';
 
 import 'package:clock_analog/model/note_model.dart';
@@ -25,11 +28,12 @@ class NaturalQuickNoteView extends StatefulWidget {
   final List<String> initialImagePaths;
   final PremiumService? premiumService;
 
-  const NaturalQuickNoteView(
-      {super.key,
-      this.initialText,
-      this.initialImagePaths = const [],
-      this.premiumService});
+  const NaturalQuickNoteView({
+    super.key,
+    this.initialText,
+    this.initialImagePaths = const [],
+    this.premiumService,
+  });
 
   @override
   State<NaturalQuickNoteView> createState() => _NaturalQuickNoteGateState();
@@ -38,17 +42,19 @@ class NaturalQuickNoteView extends StatefulWidget {
 class _NaturalQuickNoteGateState extends State<NaturalQuickNoteView> {
   @override
   Widget build(BuildContext context) => PremiumFeatureGate(
-        service: widget.premiumService,
-        builder: (_) => _NaturalQuickNoteContent(
-          initialText: widget.initialText,
-          initialImagePaths: widget.initialImagePaths,
-        ),
-      );
+    service: widget.premiumService,
+    builder: (_) => _NaturalQuickNoteContent(
+      initialText: widget.initialText,
+      initialImagePaths: widget.initialImagePaths,
+    ),
+  );
 }
 
 class _NaturalQuickNoteContent extends StatefulWidget {
-  const _NaturalQuickNoteContent(
-      {this.initialText, required this.initialImagePaths});
+  const _NaturalQuickNoteContent({
+    this.initialText,
+    required this.initialImagePaths,
+  });
   final String? initialText;
   final List<String> initialImagePaths;
   @override
@@ -76,23 +82,26 @@ class _NaturalQuickNoteViewState extends State<_NaturalQuickNoteContent> {
       final selection = previous.selection;
       final start = selection.isValid ? selection.start : previous.text.length;
       final end = selection.isValid ? selection.end : start;
-      final prefix =
-          start > 0 && previous.text[start - 1].trim().isNotEmpty ? ' ' : '';
+      final prefix = start > 0 && previous.text[start - 1].trim().isNotEmpty
+          ? ' '
+          : '';
       final suffix =
           end < previous.text.length && previous.text[end].trim().isNotEmpty
-              ? ' '
-              : '';
+          ? ' '
+          : '';
       final insertion = '$prefix${words.trim()}$suffix';
       final value = previous.text.replaceRange(start, end, insertion);
       _textController.value = TextEditingValue(
-          text: value,
-          selection: TextSelection.collapsed(offset: start + insertion.length));
+        text: value,
+        selection: TextSelection.collapsed(offset: start + insertion.length),
+      );
       _parseDebounce?.cancel();
       setState(() => _setParsed(value));
     } catch (_) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(content: Text('quickNote.speechUnavailable'.tr())));
+          SnackBar(content: Text('quickNote.speechUnavailable'.tr())),
+        );
       }
     } finally {
       if (mounted) setState(() => _dictating = false);
@@ -149,8 +158,9 @@ class _NaturalQuickNoteViewState extends State<_NaturalQuickNoteContent> {
     final parsed = _parseDraft(raw);
     _parsed = parsed;
     _parsedRaw = raw;
-    _effectiveAlarmTime =
-        parsed == null ? null : parsed.date ?? _nextDailyReminder();
+    _effectiveAlarmTime = parsed == null
+        ? null
+        : parsed.date ?? _nextDailyReminder();
   }
 
   String? _repeatPreview(ChronoParsingResult parsed, BuildContext context) {
@@ -186,6 +196,35 @@ class _NaturalQuickNoteViewState extends State<_NaturalQuickNoteContent> {
     super.dispose();
   }
 
+  Future<void> _confirmAndDiscard() async {
+    if (_textController.text.trim().isEmpty && _imagePaths.isEmpty) {
+      Navigator.of(context).pop();
+      return;
+    }
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: Text('note.discardDraftTitle'.tr()),
+        content: Text('note.discardDraftConfirm'.tr()),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext, false),
+            child: Text('picker.cancel'.tr()),
+          ),
+          TextButton(
+            key: const Key('natural_quick_note_delete_confirm'),
+            onPressed: () => Navigator.pop(dialogContext, true),
+            style: TextButton.styleFrom(foregroundColor: Colors.red.shade600),
+            child: Text('note.delete'.tr()),
+          ),
+        ],
+      ),
+    );
+    if (confirmed == true && mounted) {
+      Navigator.of(context).pop();
+    }
+  }
+
   List<int>? _repeatDaysFor(ChronoParsingResult parsed) =>
       parsed.repeatDays ??
       (parsed.status == ParseStatus.plain || parsed.isDaily
@@ -197,15 +236,17 @@ class _NaturalQuickNoteViewState extends State<_NaturalQuickNoteContent> {
     if ((raw.isEmpty && _imagePaths.isEmpty) || _saving) return;
     // Save always parses current controller text synchronously, even if the
     // debounced preview has not caught up yet.
-    final parsed = _parseDraft(raw) ??
+    final parsed =
+        _parseDraft(raw) ??
         ChronoTurkishParser('quickNote.imageOnlyFallback'.tr()).parse();
     if (parsed.status == ParseStatus.review) return;
     final alarmTime = raw == _parsedRaw && _effectiveAlarmTime != null
         ? _effectiveAlarmTime!
         : parsed.date ?? _nextDailyReminder();
     setState(() => _saving = true);
-    final content =
-        parsed.status == ParseStatus.scheduled ? parsed.cleanContent : raw;
+    final content = parsed.status == ParseStatus.scheduled
+        ? parsed.cleanContent
+        : raw;
     final titleSource = content
         .replaceAll(RegExp(r'(?:https?://|www\.)\S+', caseSensitive: false), '')
         .trim();
@@ -219,18 +260,18 @@ class _NaturalQuickNoteViewState extends State<_NaturalQuickNoteContent> {
         .toSet()
         .toList();
     final note = await context.read<NoteCubit>().createNote(
-          title: title,
-          textContent: raw.isEmpty ? null : (content.isEmpty ? raw : content),
-          links: links,
-          contactId: 'assistant',
-          contactName: 'contact.assistant'.tr(),
-          alarmTime: alarmTime,
-          repeatDays: repeatDays,
-          monthlyDay: parsed.monthlyDay,
-          deliveryMode: _delivery,
-          colorPalette: _palette.storageValue,
-          imagePaths: _imagePaths,
-        );
+      title: title,
+      textContent: raw.isEmpty ? null : (content.isEmpty ? raw : content),
+      links: links,
+      contactId: 'assistant',
+      contactName: 'contact.assistant'.tr(),
+      alarmTime: alarmTime,
+      repeatDays: repeatDays,
+      monthlyDay: parsed.monthlyDay,
+      deliveryMode: _delivery,
+      colorPalette: _palette.storageValue,
+      imagePaths: _imagePaths,
+    );
     if (!mounted) return;
     setState(() => _saving = false);
     if (note != null) {
@@ -255,8 +296,9 @@ class _NaturalQuickNoteViewState extends State<_NaturalQuickNoteContent> {
       color: surface,
       boxShape: NeumorphicBoxShape.roundRect(BorderRadius.circular(14)),
     );
-    final repeatPreview =
-        _parsed == null ? null : _repeatPreview(_parsed!, context);
+    final repeatPreview = _parsed == null
+        ? null
+        : _repeatPreview(_parsed!, context);
     return Dialog(
       insetPadding: const EdgeInsets.symmetric(horizontal: 18, vertical: 20),
       backgroundColor: Colors.transparent,
@@ -283,8 +325,11 @@ class _NaturalQuickNoteViewState extends State<_NaturalQuickNoteContent> {
                   children: [
                     const SizedBox(
                       key: Key('quick_note_speed'),
-                      child: Icon(Icons.speed_rounded,
-                          color: Colors.pinkAccent, size: 23),
+                      child: Icon(
+                        Icons.speed_rounded,
+                        color: Colors.pinkAccent,
+                        size: 23,
+                      ),
                     ),
                     const SizedBox(width: 10),
                     Expanded(
@@ -305,6 +350,7 @@ class _NaturalQuickNoteViewState extends State<_NaturalQuickNoteContent> {
                         tooltip: _showHint
                             ? 'quickNote.hideHint'.tr()
                             : 'quickNote.showHint'.tr(),
+                        visualDensity: VisualDensity.compact,
                         icon: Icon(
                           _showHint
                               ? Icons.info_rounded
@@ -314,7 +360,16 @@ class _NaturalQuickNoteViewState extends State<_NaturalQuickNoteContent> {
                         ),
                       ),
                     ),
-                    const SizedBox(width: 4),
+                    IconButton(
+                      key: const Key('natural_quick_note_delete_btn'),
+                      onPressed: _saving ? null : _confirmAndDiscard,
+                      tooltip: 'note.delete'.tr(),
+                      visualDensity: VisualDensity.compact,
+                      icon: Icon(
+                        Icons.delete_outline_rounded,
+                        color: Colors.red.shade600,
+                      ),
+                    ),
                     IconButton(
                       key: const Key('natural_quick_note_close'),
                       padding: const EdgeInsets.all(5),
@@ -323,9 +378,10 @@ class _NaturalQuickNoteViewState extends State<_NaturalQuickNoteContent> {
                         width: 48,
                         height: 48,
                       ),
+                      visualDensity: VisualDensity.compact,
                       onPressed: () => Navigator.maybePop(context),
-                      tooltip:
-                          MaterialLocalizations.of(context).closeButtonTooltip,
+                      tooltip: MaterialLocalizations.of(context)
+                          .closeButtonTooltip,
                       icon: Neumorphic(
                         key: const Key('natural_quick_note_close_surface'),
                         style: NeumorphicStyle(
@@ -380,8 +436,10 @@ class _NaturalQuickNoteViewState extends State<_NaturalQuickNoteContent> {
                             height: 76,
                             color: bg,
                             alignment: Alignment.center,
-                            child: Icon(Icons.broken_image_outlined,
-                                color: accent),
+                            child: Icon(
+                              Icons.broken_image_outlined,
+                              color: accent,
+                            ),
                           ),
                         ),
                       ),
@@ -410,11 +468,13 @@ class _NaturalQuickNoteViewState extends State<_NaturalQuickNoteContent> {
                         _parsedRaw = null;
                         _effectiveAlarmTime = null;
                       });
-                      _parseDebounce =
-                          Timer(const Duration(milliseconds: 250), () {
-                        if (!mounted) return;
-                        setState(() => _setParsed(text));
-                      });
+                      _parseDebounce = Timer(
+                        const Duration(milliseconds: 250),
+                        () {
+                          if (!mounted) return;
+                          setState(() => _setParsed(text));
+                        },
+                      );
                     },
                     autofocus: true,
                     minLines: 4,
@@ -425,9 +485,11 @@ class _NaturalQuickNoteViewState extends State<_NaturalQuickNoteContent> {
                         key: const Key('quick_note_dictate'),
                         tooltip: 'quickNote.dictateHint'.tr(),
                         onPressed: _dictating ? null : _dictate,
-                        icon: Icon(Icons.mic_rounded,
-                            color: actionAccent,
-                            semanticLabel: 'quickNote.dictate'.tr()),
+                        icon: Icon(
+                          Icons.mic_rounded,
+                          color: actionAccent,
+                          semanticLabel: 'quickNote.dictate'.tr(),
+                        ),
                       ),
                       border: InputBorder.none,
                     ),
@@ -445,8 +507,10 @@ class _NaturalQuickNoteViewState extends State<_NaturalQuickNoteContent> {
                         BorderRadius.circular(16),
                       ),
                     ),
-                    padding:
-                        const EdgeInsets.symmetric(horizontal: 10, vertical: 9),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 10,
+                      vertical: 9,
+                    ),
                     child: Row(
                       children: [
                         Neumorphic(
@@ -492,9 +556,9 @@ class _NaturalQuickNoteViewState extends State<_NaturalQuickNoteContent> {
                                           'quickNote.missingTime'.tr(),
                                         if (_effectiveAlarmTime != null)
                                           DateFormat.yMMMd(
-                                            Localizations.localeOf(context)
-                                                .toString(),
-                                          )
+                                                Localizations.localeOf(context)
+                                                    .toString(),
+                                              )
                                               .add_Hm()
                                               .format(_effectiveAlarmTime!),
                                         if (_effectiveAlarmTime == null &&
@@ -574,7 +638,8 @@ class _NaturalQuickNoteViewState extends State<_NaturalQuickNoteContent> {
                 const SizedBox(height: 14),
                 NeumorphicButton(
                   key: const Key('natural_quick_note_save'),
-                  onPressed: _defaultTime == null ||
+                  onPressed:
+                      _defaultTime == null ||
                           _saving ||
                           (_textController.text.trim().isEmpty &&
                               _imagePaths.isEmpty)
