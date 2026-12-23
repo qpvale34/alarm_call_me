@@ -1,5 +1,3 @@
-import 'dart:collection';
-
 import 'package:flutter/widgets.dart';
 
 enum NoteBlockType {
@@ -90,23 +88,10 @@ class InteractiveNoteParser {
 
   static final RegExp _trailingUrlPunctRe = RegExp(r'[.,!?;:)\]]+$');
 
-  static const int _maxBlockCacheEntries = 64;
-  static const int _maxInlineCacheEntries = 128;
-  static final LinkedHashMap<String, List<NoteBlock>> _blockCache =
-      LinkedHashMap<String, List<NoteBlock>>();
-  static final LinkedHashMap<String, List<NoteInlineToken>> _inlineCache =
-      LinkedHashMap<String, List<NoteInlineToken>>();
-
   /// Parses [content] into structured non-empty visual blocks while retaining
   /// each block's exact original line index for lossless mutation.
   static List<NoteBlock> parseBlocks(String content) {
     if (content.isEmpty) return const <NoteBlock>[];
-    final cached = _blockCache.remove(content);
-    if (cached != null) {
-      _blockCache[content] = cached;
-      return cached;
-    }
-
     final rawLines = content.split('\n');
     final blocks = <NoteBlock>[];
 
@@ -164,12 +149,7 @@ class InteractiveNoteParser {
       ));
     }
 
-    final result = List<NoteBlock>.unmodifiable(blocks);
-    if (_blockCache.length >= _maxBlockCacheEntries) {
-      _blockCache.remove(_blockCache.keys.first);
-    }
-    _blockCache[content] = result;
-    return result;
+    return blocks;
   }
 
   /// Counts total and completed checklist items in [content].
@@ -243,11 +223,6 @@ class InteractiveNoteParser {
   /// (URLs, emails, phone numbers, and `#hashtags`).
   static List<NoteInlineToken> parseInlineTokens(String text) {
     if (text.isEmpty) return const <NoteInlineToken>[];
-    final cached = _inlineCache.remove(text);
-    if (cached != null) {
-      _inlineCache[text] = cached;
-      return cached;
-    }
 
     final tokens = <NoteInlineToken>[];
     var cursor = 0;
@@ -311,12 +286,7 @@ class InteractiveNoteParser {
       ));
     }
 
-    final result = List<NoteInlineToken>.unmodifiable(tokens);
-    if (_inlineCache.length >= _maxInlineCacheEntries) {
-      _inlineCache.remove(_inlineCache.keys.first);
-    }
-    _inlineCache[text] = result;
-    return result;
+    return tokens;
   }
 
   static bool _isValidPhoneNumber(String candidate) {

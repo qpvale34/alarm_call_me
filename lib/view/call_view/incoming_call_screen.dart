@@ -130,7 +130,7 @@ class _IncomingCallScreenState extends State<IncomingCallScreen>
     super.dispose();
   }
 
-  // Mute this occurrence while keeping answer and decline available.
+  // Stop this occurrence through the serialized per-note alarm queue.
   Future<void> _muteAlarm() async {
     if (_muteInFlight || _muted || _navigationActionInFlight) return;
     _muteInFlight = true;
@@ -138,8 +138,13 @@ class _IncomingCallScreenState extends State<IncomingCallScreen>
       HapticFeedback.lightImpact();
     }
     try {
-      _muted = await _silenceKeys.silenceRingingAlarm(widget.alarmSettings.id);
-      if (_muted) unawaited(_silenceKeys.stop());
+      unawaited(CallNotificationService.cleanupLegacyForAlarm(
+          widget.alarmSettings.id));
+      await context
+          .read<NoteCubit>()
+          .stopAlarmForUserAction(widget.note, widget.alarmSettings.id);
+      _muted = true;
+      unawaited(_silenceKeys.stop());
     } catch (error, stack) {
       AppLogger.error('Unable to silence incoming call', error, stack);
     } finally {

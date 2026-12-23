@@ -324,7 +324,6 @@ class _NeumorphicTimePickerDialogState
   @override
   Widget build(BuildContext context) {
     return Dialog(
-      insetPadding: const EdgeInsets.symmetric(horizontal: 20, vertical: 24),
       backgroundColor: Colors.transparent,
       child: Neumorphic(
         style: NeumorphicStyle(
@@ -333,8 +332,8 @@ class _NeumorphicTimePickerDialogState
           color: Theme.of(context).scaffoldBackgroundColor,
           boxShape: NeumorphicBoxShape.roundRect(BorderRadius.circular(20)),
         ),
-        child: SingleChildScrollView(
-          padding: const EdgeInsets.all(20),
+        child: Padding(
+          padding: const EdgeInsets.all(24),
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
@@ -349,126 +348,109 @@ class _NeumorphicTimePickerDialogState
               const SizedBox(height: 24),
 
               // Time display with 3D effect
-              FittedBox(
-                  fit: BoxFit.scaleDown,
-                  child: Neumorphic(
-                    style: NeumorphicStyle(
-                      depth: -6,
-                      intensity: 0.7,
-                      color: Theme.of(context).scaffoldBackgroundColor,
-                      boxShape: NeumorphicBoxShape.roundRect(
-                          BorderRadius.circular(16)),
-                    ),
-                    padding: const EdgeInsets.symmetric(
-                        horizontal: 24, vertical: 16),
-                    child: Row(
-                      mainAxisSize: MainAxisSize.min,
+              Neumorphic(
+                style: NeumorphicStyle(
+                  depth: -6,
+                  intensity: 0.7,
+                  color: Theme.of(context).scaffoldBackgroundColor,
+                  boxShape:
+                      NeumorphicBoxShape.roundRect(BorderRadius.circular(16)),
+                ),
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 24, vertical: 16),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    // Hours
+                    Column(
                       children: [
-                        // Hours
-                        Column(
-                          children: [
-                            GestureDetector(
-                              onTap: () => setState(() =>
-                                  _selectedHour = (_selectedHour + 1) % 24),
-                              child: const Icon(Icons.keyboard_arrow_up,
-                                  color: Colors.pinkAccent, size: 28),
-                            ),
-                            Text(
-                              _selectedHour.toString().padLeft(2, '0'),
-                              style: TextStyle(
-                                fontSize: 48,
-                                fontWeight: FontWeight.bold,
-                                color: Theme.of(context)
-                                    .textTheme
-                                    .bodyLarge
-                                    ?.color,
-                              ),
-                            ),
-                            GestureDetector(
-                              onTap: () => setState(() => _selectedHour =
-                                  (_selectedHour - 1 + 24) % 24),
-                              child: const Icon(Icons.keyboard_arrow_down,
-                                  color: Colors.pinkAccent, size: 28),
-                            ),
-                          ],
+                        GestureDetector(
+                          onTap: () => setState(
+                              () => _selectedHour = (_selectedHour + 1) % 24),
+                          child: const Icon(Icons.keyboard_arrow_up,
+                              color: Colors.pinkAccent, size: 28),
                         ),
                         Text(
-                          ':',
+                          _selectedHour.toString().padLeft(2, '0'),
                           style: TextStyle(
                             fontSize: 48,
                             fontWeight: FontWeight.bold,
                             color: Theme.of(context).textTheme.bodyLarge?.color,
                           ),
                         ),
-                        // Minutes
-                        Column(
-                          children: [
-                            GestureDetector(
-                              onTap: () => setState(() {
-                                if (_selectedMinute == 59) {
-                                  _selectedHour = (_selectedHour + 1) % 24;
-                                  _selectedMinute = 0;
-                                } else {
-                                  _selectedMinute++;
-                                }
-                              }),
-                              child: const Icon(Icons.keyboard_arrow_up,
-                                  color: Colors.pinkAccent, size: 28),
-                            ),
-                            Text(
-                              _selectedMinute.toString().padLeft(2, '0'),
-                              style: TextStyle(
-                                fontSize: 48,
-                                fontWeight: FontWeight.bold,
-                                color: Theme.of(context)
-                                    .textTheme
-                                    .bodyLarge
-                                    ?.color,
-                              ),
-                            ),
-                            GestureDetector(
-                              onTap: () => setState(() {
-                                if (_selectedMinute == 0) {
-                                  _selectedHour = (_selectedHour - 1 + 24) % 24;
-                                  _selectedMinute = 59;
-                                } else {
-                                  _selectedMinute--;
-                                }
-                              }),
-                              child: const Icon(Icons.keyboard_arrow_down,
-                                  color: Colors.pinkAccent, size: 28),
-                            ),
-                          ],
+                        GestureDetector(
+                          onTap: () => setState(() =>
+                              _selectedHour = (_selectedHour - 1 + 24) % 24),
+                          child: const Icon(Icons.keyboard_arrow_down,
+                              color: Colors.pinkAccent, size: 28),
                         ),
                       ],
                     ),
-                  )),
-              const SizedBox(height: 20),
+                    Text(
+                      ':',
+                      style: TextStyle(
+                        fontSize: 48,
+                        fontWeight: FontWeight.bold,
+                        color: Theme.of(context).textTheme.bodyLarge?.color,
+                      ),
+                    ),
+                    // Minutes
+                    Column(
+                      children: [
+                        GestureDetector(
+                          onTap: () => setState(() {
+                            if (_selectedMinute == 59) {
+                              _selectedHour = (_selectedHour + 1) % 24;
+                              _selectedMinute = 0;
+                            } else {
+                              _selectedMinute++;
+                            }
+                          }),
+                          child: const Icon(Icons.keyboard_arrow_up,
+                              color: Colors.pinkAccent, size: 28),
+                        ),
+                        Text(
+                          _selectedMinute.toString().padLeft(2, '0'),
+                          style: TextStyle(
+                            fontSize: 48,
+                            fontWeight: FontWeight.bold,
+                            color: Theme.of(context).textTheme.bodyLarge?.color,
+                          ),
+                        ),
+                        GestureDetector(
+                          onTap: () => setState(() {
+                            if (_selectedMinute == 0) {
+                              _selectedHour = (_selectedHour - 1 + 24) % 24;
+                              _selectedMinute = 59;
+                            } else {
+                              _selectedMinute--;
+                            }
+                          }),
+                          child: const Icon(Icons.keyboard_arrow_down,
+                              color: Colors.pinkAccent, size: 28),
+                        ),
+                      ],
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(height: 24),
 
-              Row(children: [
-                for (final (label, minutes) in [
-                  ('picker.plus1min'.tr(), 1),
-                  ('picker.plus5min'.tr(), 5),
-                  ('picker.plus30min'.tr(), 30),
-                  ('picker.plus1hour'.tr(), 60),
-                ])
-                  _shortcut(label, () {
-                    final time = DateTime.now().add(Duration(minutes: minutes));
-                    _selectTime(time.hour, time.minute);
-                  }),
-              ]),
-              Row(children: [
-                for (final hour in const [8, 10, 20, 22])
-                  _shortcut(
-                    "${hour.toString().padLeft(2, '0')}:00",
-                    () => _selectTime(hour, 0),
-                  ),
-              ]),
-              const SizedBox(height: 16),
-              OverflowBar(
-                alignment: MainAxisAlignment.end,
-                spacing: 16,
-                overflowAlignment: OverflowBarAlignment.end,
+              // Quick select buttons
+              Row(
+                mainAxisAlignment: MainAxisAlignment.spaceEvenly,
+                children: [
+                  _buildQuickTimeButton('picker.plus1min'.tr(), 1),
+                  _buildQuickTimeButton('picker.plus5min'.tr(), 5),
+                  _buildQuickTimeButton('picker.plus30min'.tr(), 30),
+                  _buildQuickTimeButton('picker.plus1hour'.tr(), 60),
+                ],
+              ),
+              const SizedBox(height: 24),
+
+              // Buttons
+              Row(
+                mainAxisAlignment: MainAxisAlignment.end,
                 children: [
                   TextButton(
                     onPressed: () => Navigator.pop(context),
@@ -477,8 +459,8 @@ class _NeumorphicTimePickerDialogState
                       style: TextStyle(color: Colors.grey.shade600),
                     ),
                   ),
+                  const SizedBox(width: 16),
                   NeumorphicButton(
-                    key: const Key('time-picker-confirm'),
                     onPressed: () => Navigator.pop(
                       context,
                       TimeOfDay(hour: _selectedHour, minute: _selectedMinute),
@@ -503,40 +485,31 @@ class _NeumorphicTimePickerDialogState
     );
   }
 
-  void _selectTime(int hour, int minute) {
-    setState(() {
-      _selectedHour = hour;
-      _selectedMinute = minute;
-    });
-  }
-
-  Widget _shortcut(String label, VoidCallback onTap) => Expanded(
-        child: Semantics(
-          button: true,
-          child: GestureDetector(
-            behavior: HitTestBehavior.opaque,
-            onTap: onTap,
-            child: Container(
-              height: 48,
-              padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 6),
-              child: Neumorphic(
-                style: NeumorphicStyle(
-                  depth: 3,
-                  intensity: 0.6,
-                  color: Theme.of(context).scaffoldBackgroundColor,
-                  boxShape:
-                      NeumorphicBoxShape.roundRect(BorderRadius.circular(8)),
-                ),
-                padding: const EdgeInsets.symmetric(horizontal: 4),
-                child: FittedBox(
-                  fit: BoxFit.scaleDown,
-                  child: Text(label,
-                      style:
-                          TextStyle(fontSize: 13, color: Colors.grey.shade700)),
-                ),
-              ),
-            ),
+  Widget _buildQuickTimeButton(String label, int minutesToAdd) {
+    return GestureDetector(
+      onTap: () {
+        final now = DateTime.now().add(Duration(minutes: minutesToAdd));
+        setState(() {
+          _selectedHour = now.hour;
+          _selectedMinute = now.minute;
+        });
+      },
+      child: Neumorphic(
+        style: NeumorphicStyle(
+          depth: 3,
+          intensity: 0.6,
+          color: Theme.of(context).scaffoldBackgroundColor,
+          boxShape: NeumorphicBoxShape.roundRect(BorderRadius.circular(8)),
+        ),
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+        child: Text(
+          label,
+          style: TextStyle(
+            fontSize: 12,
+            color: Colors.grey.shade700,
           ),
         ),
-      );
+      ),
+    );
+  }
 }

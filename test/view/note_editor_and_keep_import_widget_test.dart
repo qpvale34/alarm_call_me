@@ -1,5 +1,7 @@
+import 'package:clock_analog/services/voice_customization_service.dart';
 import 'package:clock_analog/view/common_widget/neumorphic_controls.dart';
 import 'package:clock_analog/services/premium_service.dart';
+import 'package:clock_analog/view/settings_view/premium_page.dart';
 import 'package:clock_analog/view/common_widget/note_content_info_banner.dart';
 import 'dart:convert';
 import 'dart:io';
@@ -87,7 +89,7 @@ Map<String, dynamic> _trTranslations = <String, dynamic>{};
 Widget _wrapWithApp(Widget child, {required NoteCubit cubit}) {
   const surface = Color(0xFFE0E5EC);
   return EasyLocalization(
-    supportedLocales: const [Locale('tr'), Locale('en')],
+    supportedLocales: const [Locale('tr'), Locale('en'), Locale('ar')],
     path: 'assets/translations',
     fallbackLocale: const Locale('tr'),
     startLocale: const Locale('tr'),
@@ -126,8 +128,6 @@ Uint8List _makeKeepZip(List<Map<String, dynamic>> notes) {
   return Uint8List.fromList(ZipEncoder().encode(archive));
 }
 
-const _testOwnerCode = 'owner-code-test-fixture';
-
 void main() {
   setUpAll(() async {
     TestWidgetsFlutterBinding.ensureInitialized();
@@ -140,130 +140,10 @@ void main() {
     await initializeDateFormatting('en');
   });
 
-  Future<void> openLongNote(WidgetTester tester, {double width = 360}) async {
-    tester.view.devicePixelRatio = 1;
-    tester.view.physicalSize = Size(width, 640);
-    addTearDown(tester.view.resetPhysicalSize);
-    addTearDown(tester.view.resetDevicePixelRatio);
-    final cubit = NoteCubit(
-        dbHelper: _FakeNoteDb(),
-        alarmCoordinator: _FakeAlarmCoordinator(),
-        widgetSyncHelper: _NoOpWidgetSync());
-    addTearDown(cubit.close);
-    final note = NoteModel(
-      id: 'long-note',
-      title: 'Test',
-      contactId: 'assistant',
-      contactName: 'Test',
-      textContent: List.generate(60, (i) => 'Line $i').join('\n'),
-      alarmTime: DateTime(2099, 6, 3, 13, 40),
-      alarmId: 7,
-    );
-    await tester.pumpWidget(
-        _wrapWithApp(NoteEditorView(existingNote: note), cubit: cubit));
-    await tester.pumpAndSettle();
-  }
-
-  testWidgets('editor tools fit two rows on phones and one on wide screens',
+  testWidgets('New note focuses content on the opening frame when enabled',
       (tester) async {
-    await openLongNote(tester, width: 320);
-    expect(find.byKey(const Key('note_editor_info_toggle')), findsNothing);
-    expect(find.byType(NoteContentInfoBanner), findsNothing);
-    final tools = find.descendant(
-        of: find.byKey(const Key('editor-tool-layout')),
-        matching: find.byType(NeumorphicToolButton));
-    for (final width in [320.0, 390.0, 800.0]) {
-      tester.view.physicalSize = Size(width, 640);
-      await tester.pumpAndSettle();
-      expect(tools, findsNWidgets(13));
-      final rows = <int, int>{};
-      for (var i = 0; i < 13; i++) {
-        final rect = tester.getRect(tools.at(i));
-        expect(rect.left, greaterThanOrEqualTo(0));
-        expect(rect.right, lessThanOrEqualTo(width));
-        expect(rect.width, greaterThanOrEqualTo(40));
-        rows.update(rect.center.dy.round(), (count) => count + 1,
-            ifAbsent: () => 1);
-      }
-      expect(rows.values, width < 800 ? [7, 6] : [13]);
-      expect(tester.takeException(), isNull);
-    }
-
-    final saveButtonFinder = find.byKey(const Key('note_editor_save_button'));
-    await tester.ensureVisible(saveButtonFinder);
-    await tester.pumpAndSettle();
-    expect(saveButtonFinder.hitTestable(), findsOneWidget);
-    expect(
-        tester.widget<NeumorphicButton>(saveButtonFinder).onPressed, isNotNull);
-  });
-
-  for (final down in [true, false]) {
-    testWidgets(
-        'one drag moves the text then the page at the ${down ? "end" : "start"}',
-        (tester) async {
-      await openLongNote(tester);
-      final field = find.byKey(const Key('note_editor_content_field'));
-      final page = tester
-          .widget<SingleChildScrollView>(
-              find.byKey(const Key('note-editor-page')))
-          .controller!
-          .position;
-      final inner = tester
-          .state<ScrollableState>(
-              find.descendant(of: field, matching: find.byType(Scrollable)))
-          .position;
-      expect(inner.maxScrollExtent, greaterThan(100));
-      expect(page.maxScrollExtent, greaterThan(200));
-      page.jumpTo(page.maxScrollExtent / 2);
-      final edge = down ? inner.maxScrollExtent : inner.minScrollExtent;
-      final direction = down ? 1.0 : -1.0;
-      inner.jumpTo(edge - direction * 75);
-      await tester.pumpAndSettle();
-      final pageStart = page.pixels;
-      final gesture = await tester.startGesture(tester.getCenter(field));
-      await gesture.moveBy(Offset(0, -direction * 40));
-      await tester.pump();
-      expect(page.pixels, pageStart);
-      await gesture.moveBy(Offset(0, -direction * 85));
-      await tester.pump();
-      expect(inner.pixels, closeTo(edge, 0.1));
-      final afterBoundary = page.pixels;
-      expect((afterBoundary - pageStart) * direction, greaterThan(0));
-      await gesture.moveBy(Offset(0, -direction * 35));
-      await tester.pump();
-      expect((page.pixels - afterBoundary) * direction, closeTo(35, 1));
-      await gesture.up();
-      await tester.pumpAndSettle();
-      expect(tester.takeException(), isNull);
-    });
-  }
-
-  testWidgets('link icon reveals input and retains the attached URL',
-      (tester) async {
-    await openLongNote(tester);
-    final link = find.byKey(const Key('editor-add-link'));
-    final input = find.byWidgetPredicate(
-        (w) => w is TextField && w.keyboardType == TextInputType.url);
-    expect(input, findsNothing);
-    await tester.ensureVisible(link);
-    await tester.pumpAndSettle();
-    await tester.tap(link);
-    await tester.pumpAndSettle();
-    expect(tester.testTextInput.isVisible, isFalse);
-    expect(tester.widget<TextField>(input).focusNode!.hasFocus, isFalse);
-    await tester.tap(input);
-    await tester.pump();
-    expect(tester.testTextInput.isVisible, isTrue);
-    await tester.enterText(input, 'https://example.com/page');
-    await tester.testTextInput.receiveAction(TextInputAction.done);
-    await tester.pumpAndSettle();
-    expect(input, findsNothing);
-    expect(find.text('https://example.com/page'), findsOneWidget);
-    expect(tester.widget<NeumorphicToolButton>(link).count, 1);
-  });
-
-  testWidgets('New note does not focus content on the opening frame',
-      (tester) async {
+    final prefs = VoiceCustomizationService()..resetForTesting();
+    await prefs.update(prefs.current.copyWith(autoFocusContentOnNewNote: true));
     final cubit = NoteCubit(
       dbHelper: _FakeNoteDb(),
       alarmCoordinator: _FakeAlarmCoordinator(),
@@ -277,60 +157,7 @@ void main() {
     final editable = tester.widget<EditableText>(
       find.descendant(of: content, matching: find.byType(EditableText)),
     );
-    expect(editable.focusNode.hasFocus, isFalse);
-  });
-
-  testWidgets('content tap then image action and system back closes keyboard',
-      (tester) async {
-    final cubit = NoteCubit(
-      dbHelper: _FakeNoteDb(),
-      alarmCoordinator: _FakeAlarmCoordinator(),
-      widgetSyncHelper: _NoOpWidgetSync(),
-    );
-    addTearDown(cubit.close);
-    await tester.pumpWidget(_wrapWithApp(const NoteEditorView(), cubit: cubit));
-    await tester.pumpAndSettle();
-    final content = find.byKey(const Key('note_editor_content_field'));
-    await Scrollable.ensureVisible(tester.element(content), alignment: 0.5);
-    await tester.pumpAndSettle();
-    await tester.tap(content);
-    await tester.pumpAndSettle();
-    expect(tester.testTextInput.isVisible, isTrue);
-    final image = find.byKey(const Key('editor-add-image'));
-    await tester.ensureVisible(image);
-    await tester.pumpAndSettle();
-    await tester.tap(image);
-    await tester.pumpAndSettle();
-    expect(tester.testTextInput.isVisible, isFalse);
-    await tester.binding.handlePopRoute();
-    await tester.pumpAndSettle();
-    expect(tester.testTextInput.isVisible, isFalse);
-  });
-
-  testWidgets('existing note does not focus content on open', (tester) async {
-    final cubit = NoteCubit(
-      dbHelper: _FakeNoteDb(),
-      alarmCoordinator: _FakeAlarmCoordinator(),
-      widgetSyncHelper: _NoOpWidgetSync(),
-    );
-    addTearDown(cubit.close);
-    final note = NoteModel(
-      id: 'edit-focus-test',
-      title: 'Test',
-      contactId: 'assistant',
-      contactName: 'Test',
-      textContent: 'Existing note',
-      alarmTime: DateTime(2099),
-      alarmId: 7,
-    );
-    await tester.pumpWidget(
-        _wrapWithApp(NoteEditorView(existingNote: note), cubit: cubit));
-    await tester.pumpAndSettle();
-    final content = find.byKey(const Key('note_editor_content_field'));
-    final editable = tester.widget<EditableText>(
-      find.descendant(of: content, matching: find.byType(EditableText)),
-    );
-    expect(editable.focusNode.hasFocus, isFalse);
+    expect(editable.focusNode.hasFocus, isTrue);
   });
 
   testWidgets(
@@ -378,11 +205,12 @@ void main() {
     expect(original, findsOneWidget);
   });
 
-  testWidgets(
-      'NoteEditorView save button is in form with check icon and Notu Kaydet text',
-      (
+  testWidgets('NoteEditorView save FAB is circular and aligned bottom-right', (
     tester,
   ) async {
+    final prefs = VoiceCustomizationService()..resetForTesting();
+    await prefs
+        .update(prefs.current.copyWith(autoFocusContentOnNewNote: false));
     final db = _FakeNoteDb();
     final cubit = NoteCubit(
       dbHelper: db,
@@ -398,7 +226,7 @@ void main() {
 
     await tester.pumpWidget(
       EasyLocalization(
-        supportedLocales: const [Locale('tr'), Locale('en')],
+        supportedLocales: const [Locale('tr'), Locale('en'), Locale('ar')],
         path: 'assets/translations',
         fallbackLocale: const Locale('tr'),
         startLocale: const Locale('tr'),
@@ -423,47 +251,38 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.byType(NoteContentInfoBanner), findsNothing);
-    expect(find.byKey(const Key('note_editor_info_toggle')), findsNothing);
+    final info = find.byKey(const Key('note_editor_info_toggle'));
+    expect(info, findsOneWidget);
+    FocusManager.instance.primaryFocus?.unfocus();
+    await tester.ensureVisible(info);
+    await tester.pumpAndSettle();
+    await tester.tap(info);
+    await tester.pumpAndSettle();
+    expect(find.byType(NoteContentInfoBanner), findsOneWidget);
+    await tester.ensureVisible(info);
+    await tester.pumpAndSettle();
+    await tester.tap(info);
+    await tester.pumpAndSettle();
+    expect(find.byType(NoteContentInfoBanner), findsNothing);
 
     final scaffold = tester.widget<Scaffold>(find.byType(Scaffold).first);
-    expect(scaffold.floatingActionButton, isNull);
-
-    final pageFinder = find.byKey(const Key('note-editor-page'));
-    final saveButtonFinder = find.descendant(
-      of: pageFinder,
-      matching: find.byKey(const Key('note_editor_save_button')),
-    );
-    await tester.ensureVisible(saveButtonFinder);
-    await tester.pumpAndSettle();
-
-    expect(saveButtonFinder.hitTestable(), findsOneWidget);
-    final saveButton = tester.widget<NeumorphicButton>(saveButtonFinder);
-    expect(saveButton.onPressed, isNotNull);
-    expect(saveButton.style?.color, scaffold.backgroundColor);
     expect(
-      find.descendant(
-        of: saveButtonFinder,
-        matching: find.byIcon(Icons.check_rounded),
-      ),
-      findsOneWidget,
-    );
-    expect(
-      find.descendant(
-        of: saveButtonFinder,
-        matching: find.text('Notu Kaydet'),
-      ),
-      findsOneWidget,
+      scaffold.floatingActionButtonLocation,
+      FloatingActionButtonLocation.endFloat,
     );
 
-    final saveRect = tester.getRect(saveButtonFinder);
-    expect(saveRect.left, closeTo(20, 1));
-    expect(saveRect.right, closeTo(380, 1));
-    expect(saveRect.height, greaterThanOrEqualTo(48));
-    expect(
-        saveRect.top,
-        greaterThan(tester
-            .getBottomLeft(find.byKey(const Key('editor-schedule-summary')))
-            .dy));
+    final fabFinder = find.byKey(const Key('note_editor_save_fab'));
+    expect(fabFinder, findsOneWidget);
+
+    final fabWidget = tester.widget<Neumorphic>(fabFinder);
+    expect(fabWidget.style?.boxShape, const NeumorphicBoxShape.circle());
+
+    final fabRect = tester.getRect(fabFinder);
+    expect(fabRect.width, 56);
+    expect(fabRect.height, 56);
+    // Must sit on the right half, not centered over note content
+    expect(fabRect.left, greaterThan(200));
+    expect(fabRect.right, lessThanOrEqualTo(400));
 
     final preview = find.byKey(const Key('note_editor_emoji_btn'));
     await tester.scrollUntilVisible(
@@ -472,12 +291,9 @@ void main() {
       scrollable: find.byType(Scrollable).first,
     );
     final toolbarCenter = tester.getCenter(preview).dy;
-    final toolbarRow = tester.widget<Row>(
-        find.ancestor(of: preview, matching: find.byType(Row)).first);
-    expect(toolbarRow.mainAxisAlignment, MainAxisAlignment.center);
     for (final key in [
       'note_editor_expand_toggle',
-      'editor_toolbar_bullet',
+      'editor_note_color_btn',
       'editor_toolbar_checklist',
     ]) {
       final button = find.byKey(Key(key));
@@ -489,10 +305,7 @@ void main() {
   testWidgets('editor color actions require Premium without changing draft',
       (tester) async {
     SharedPreferences.setMockInitialValues({});
-    final premium = PremiumService(
-      ownerCode: _testOwnerCode,
-      publishEntitlement: (_) async {},
-    );
+    final premium = PremiumService(publishEntitlement: (_) async {});
     await premium.initialize();
     addTearDown(premium.dispose);
     final cubit = NoteCubit(
@@ -508,49 +321,24 @@ void main() {
     await tester.ensureVisible(titleColor);
     await tester.tap(titleColor);
     await tester.pumpAndSettle();
-    expect(find.byKey(const Key('premium-reward-dialog')), findsOneWidget);
-    await tester.tap(find.byKey(const Key('premium-reward-decline')));
+    expect(find.byType(PremiumPage), findsOneWidget);
+    Navigator.of(tester.element(find.byType(PremiumPage))).pop();
     await tester.pumpAndSettle();
     expect(tester.widget<NeumorphicColorSwatch>(titleColor).selected, isFalse);
-    final contentColor = find.byKey(const Key('editor_content_color_amber'));
-    await tester.ensureVisible(contentColor);
+    final contentColor = find.byKey(const Key('editor_note_color_btn'));
+    await tester.scrollUntilVisible(contentColor, 250,
+        scrollable: find.byType(Scrollable).first);
     await tester.tap(contentColor);
     await tester.pumpAndSettle();
-    expect(find.byKey(const Key('premium-reward-dialog')), findsOneWidget);
-    await tester.tap(find.byKey(const Key('premium-reward-decline')));
+    expect(find.byType(PremiumPage), findsOneWidget);
+    expect(find.byKey(const Key('editor_color_default')), findsNothing);
+    Navigator.of(tester.element(find.byType(PremiumPage))).pop();
     await tester.pumpAndSettle();
-    await premium.unlockWithOwnerCode(_testOwnerCode);
+    await premium.unlockWithOwnerCode('123456');
     await tester.tap(contentColor);
     await tester.pumpAndSettle();
-    expect(find.byKey(const Key('premium-reward-dialog')), findsNothing);
-    expect(tester.widget<NeumorphicColorSwatch>(contentColor).selected, isTrue);
-  });
-
-  testWidgets('custom caller selection requires Premium', (tester) async {
-    SharedPreferences.setMockInitialValues({});
-    final premium = PremiumService(
-      ownerCode: _testOwnerCode,
-      publishEntitlement: (_) async {},
-    );
-    await premium.initialize();
-    addTearDown(premium.dispose);
-    final cubit = NoteCubit(
-      dbHelper: _FakeNoteDb(),
-      alarmCoordinator: _FakeAlarmCoordinator(),
-      widgetSyncHelper: _NoOpWidgetSync(),
-    );
-    addTearDown(cubit.close);
-    await tester.pumpWidget(
-        _wrapWithApp(NoteEditorView(premiumService: premium), cubit: cubit));
-    await tester.pumpAndSettle();
-    final custom = find.byKey(const Key('editor-custom-caller'));
-    await tester.ensureVisible(custom);
-    await tester.tap(custom);
-    await tester.pumpAndSettle();
-    expect(find.byKey(const Key('premium-reward-dialog')), findsOneWidget);
-    await tester.tap(find.byKey(const Key('premium-reward-decline')));
-    await tester.pumpAndSettle();
-    expect(find.byKey(const Key('premium-reward-dialog')), findsNothing);
+    expect(find.byType(PremiumPage), findsNothing);
+    expect(find.byKey(const Key('editor_color_default')), findsOneWidget);
   });
 
   testWidgets('NoteEditorView offers camera and gallery for image and video',
@@ -564,10 +352,9 @@ void main() {
     addTearDown(cubit.close);
     await tester.pumpWidget(_wrapWithApp(const NoteEditorView(), cubit: cubit));
     await tester.pumpAndSettle();
-    await tester.scrollUntilVisible(
-        find.byKey(const ValueKey('editor-add-image')), 300,
+    await tester.scrollUntilVisible(find.text('Resim'), 300,
         scrollable: find.byType(Scrollable).first);
-    await tester.tap(find.byKey(const ValueKey('editor-add-image')));
+    await tester.tap(find.text('Resim').first);
     await tester.pumpAndSettle();
     expect(find.text('Resim Çek'), findsOneWidget);
     expect(find.text('Galeriden Seç'), findsOneWidget);
@@ -596,7 +383,7 @@ void main() {
     final callerImage = find.byIcon(Icons.add_photo_alternate);
     expect(tester.widget<Icon>(callerImage).color, Colors.pinkAccent);
 
-    final voice = find.byKey(const ValueKey('editor-add-voice'));
+    final voice = find.text('Sesli Not Ekle');
     await tester.scrollUntilVisible(voice, 300,
         scrollable: find.byType(Scrollable).first);
     expect(find.text('Ses kaydet'), findsNothing);
@@ -615,14 +402,10 @@ void main() {
     Navigator.of(tester.element(sheet)).pop();
     await tester.pumpAndSettle();
 
-    final ringtone = find.byKey(const ValueKey('editor-ringtone'));
+    final ringtone = find.text('Zil Sesi');
     await tester.scrollUntilVisible(ringtone, 300,
         scrollable: find.byType(Scrollable).first);
-    expect(
-      find.descendant(
-          of: ringtone, matching: find.byTooltip(RegExp('Varsayılan'))),
-      findsOneWidget,
-    );
+    expect(find.text('Varsayılan'), findsOneWidget);
     await tester.tap(ringtone);
     await tester.pumpAndSettle();
     expect(

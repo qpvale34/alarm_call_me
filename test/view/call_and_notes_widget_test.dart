@@ -147,18 +147,6 @@ void main() {
           sound.current.copyWith(silenceKey: CallSilenceKey.volumeDown));
     });
     final coordinator = _TrackingAlarmCoordinator();
-    const channel = MethodChannel('com.notecaller.app/call_silence_keys');
-    final mutedIds = <int>[];
-    final messenger =
-        TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
-    messenger.setMockMethodCallHandler(channel, (call) async {
-      if (call.method == 'silenceRingingAlarm') {
-        mutedIds.add(call.arguments as int);
-        return true;
-      }
-      return null;
-    });
-    addTearDown(() => messenger.setMockMethodCallHandler(channel, null));
     final cubit = NoteCubit(
       dbHelper: _FakeNoteDbHelper(),
       alarmCoordinator: coordinator,
@@ -185,15 +173,13 @@ void main() {
     await tester.sendKeyEvent(LogicalKeyboardKey.audioVolumeUp);
     await tester.pump();
     expect(coordinator.stops, 0);
-    expect(mutedIds, isEmpty);
     expect(find.byKey(const Key('incoming_call_mute_button')), findsNothing);
     await tester.sendKeyEvent(LogicalKeyboardKey.audioVolumeDown);
     await tester.pump(const Duration(milliseconds: 100));
-    expect(coordinator.stops, 0);
-    expect(mutedIds, [note.alarmId]);
+    expect(coordinator.stops, 1);
     await tester.sendKeyEvent(LogicalKeyboardKey.audioVolumeDown);
     await tester.pump();
-    expect(mutedIds, [note.alarmId]);
+    expect(coordinator.stops, 1);
     await tester.pumpWidget(const SizedBox.shrink());
     await tester.runAsync(() =>
         sound.update(sound.current.copyWith(silenceKey: CallSilenceKey.none)));
@@ -201,7 +187,7 @@ void main() {
     await tester.pump(const Duration(milliseconds: 100));
     await tester.sendKeyEvent(LogicalKeyboardKey.audioVolumeDown);
     await tester.pump();
-    expect(mutedIds, [note.alarmId]);
+    expect(coordinator.stops, 1);
     expect(find.byKey(const Key('incoming_call_mute_button')), findsNothing);
     expect(tester.takeException(), isNull);
     await tester.pumpWidget(const SizedBox.shrink());

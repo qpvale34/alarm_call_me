@@ -144,27 +144,6 @@ void main() {
       expect(() => left.repeatDays!.add(4), throwsUnsupportedError);
     });
 
-    test(
-        'round-trips multiple voice recordings and deduplicates the legacy path',
-        () {
-      final note = NoteModel(
-        id: 'n-voices',
-        title: 'Recordings',
-        voiceNotePath: '/voice/first.m4a',
-        voiceNotePaths: const ['/voice/first.m4a', '/voice/second.m4a'],
-        contactId: 'contact',
-        contactName: 'Ada',
-        alarmTime: DateTime(2026, 5, 24, 9),
-        alarmId: 103,
-      );
-
-      final restored = NoteModel.fromMap(note.toMap());
-      expect(restored.allVoiceNotePaths,
-          ['/voice/first.m4a', '/voice/second.m4a']);
-      expect(restored.voiceNotePath, '/voice/first.m4a');
-      expect(restored.copyWith(clearVoiceNotePath: true).hasVoice, isFalse);
-    });
-
     test('round-trips independent title background palette', () {
       final note = NoteModel(
         id: 'n-title-color',

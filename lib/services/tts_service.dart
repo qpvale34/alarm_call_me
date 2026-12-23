@@ -3,7 +3,6 @@ import 'package:clock_analog/services/voice_customization_service.dart';
 import 'package:clock_analog/utils/interactive_note_parser.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
-import 'package:flutter/widgets.dart' show StringCharacters;
 import 'package:flutter_tts/flutter_tts.dart';
 
 /// Represents a single Android/iOS system TTS voice exposed by `flutter_tts`.
@@ -116,15 +115,15 @@ class TtsService {
     } catch (_) {}
   }
 
-  /// Resolves the target language code (`'tr'`, `'en'`) combining user
+  /// Resolves the target language code (`'tr'`, `'en'`, `'ar'`) combining user
   /// preference and active app locale.
   String resolveTargetLanguage(String? appLocaleCode) {
     final prefLang = _prefsService.current.readingLanguageMode;
-    if (prefLang == 'en' || prefLang == 'tr') return prefLang;
+    if (prefLang != 'auto') return prefLang;
     final normalized = (appLocaleCode ?? 'tr').toLowerCase().split(
           RegExp(r'[-_]'),
         )[0];
-    if (normalized == 'en' || normalized == 'tr') {
+    if (normalized == 'en' || normalized == 'ar' || normalized == 'tr') {
       return normalized;
     }
     return 'tr';
@@ -134,6 +133,8 @@ class TtsService {
     switch (langCode.toLowerCase()) {
       case 'en':
         return 'en-US';
+      case 'ar':
+        return 'ar-SA';
       default:
         return 'tr-TR';
     }
@@ -365,43 +366,10 @@ class TtsService {
     }
   }
 
-  Future<void> speak(String text,
-      {String? localeCode, (String, String)? noteVoice}) async {
-    final spoken = InteractiveNoteParser.toSpokenText(
-      removeEmojiSequences(text),
-    ).trim();
+  Future<void> speak(String text, {String? localeCode}) async {
+    final spoken = InteractiveNoteParser.toSpokenText(text).trim();
     if (spoken.isEmpty) return;
-    await _speakSegments(<String>[spoken], localeCode, noteVoice: noteVoice);
-  }
-
-  // Keep flags, skin tones, keycaps and joined family symbols together.
-  static bool _isEmoji(String character) {
-    final code = character.runes.first;
-    return character.contains('\uFE0F') ||
-        character.contains('\u20E3') ||
-        (code >= 0x1F000 && code <= 0x1FAFF) ||
-        (code >= 0x2600 && code <= 0x27BF) ||
-        (code >= 0x23E9 && code <= 0x23F3) ||
-        (code >= 0x25FB && code <= 0x25FE) ||
-        (code >= 0x2B1B && code <= 0x2B1C) ||
-        code == 0x231A ||
-        code == 0x231B ||
-        code == 0x2B50 ||
-        code == 0x2B55;
-  }
-
-  /// Preserve word and line boundaries for the checklist parser.
-  @visibleForTesting
-  static String removeEmojiSequences(String text) {
-    return text.characters
-        .map((character) => _isEmoji(character) ? ' ' : character)
-        .join()
-        .replaceAll('\r\n', '\n')
-        .replaceAll('\r', '\n')
-        .split('\n')
-        .map((line) => line.replaceAll(RegExp(r'[ \t]+'), ' ').trim())
-        .join('\n')
-        .trim();
+    await _speakSegments(<String>[spoken], localeCode);
   }
 
   /// Uses an explicit preview language without writing voice preferences.
@@ -411,8 +379,7 @@ class TtsService {
     required String languageCode,
     SystemTtsVoice? voice,
   }) async {
-    final spokenPreview = removeEmojiSequences(text).trim();
-    if (_isSpeaking || spokenPreview.isEmpty) return false;
+    if (_isSpeaking || text.trim().isEmpty) return false;
     final operation = ++_operation;
     _previewOperation = operation;
     _isSpeaking = true;
@@ -453,7 +420,7 @@ class TtsService {
         return true;
       });
       if (!configured || operation != _operation) return false;
-      return await _flutterTts.speak(spokenPreview) == 1 &&
+      return await _flutterTts.speak(text.trim()) == 1 &&
           operation == _operation;
     } catch (e) {
       AppLogger.log('TTS Service: Preview error: $e');
@@ -479,28 +446,23 @@ class TtsService {
     required String text,
     required String greeting,
     required String farewell,
-    bool includeFarewell = true,
     String? localeCode,
     (String, String)? noteVoice,
   }) async {
     final prefs = await _prefsService.load();
-    final spokenNote = InteractiveNoteParser.toSpokenText(
-      removeEmojiSequences(text),
-    ).trim();
+    final spokenNote = InteractiveNoteParser.toSpokenText(text).trim();
     final effectiveGreeting = prefs.speakGreetingEnabled
         ? (prefs.customGreeting.isNotEmpty ? prefs.customGreeting : greeting)
         : '';
-    final effectiveFarewell = includeFarewell && prefs.speakGreetingEnabled
+    final effectiveFarewell = prefs.speakGreetingEnabled
         ? (prefs.customFarewell.isNotEmpty ? prefs.customFarewell : farewell)
         : '';
-    final spokenGreeting = removeEmojiSequences(effectiveGreeting).trim();
-    final spokenFarewell = removeEmojiSequences(effectiveFarewell).trim();
 
     final segments = <String>[
-      if (spokenGreeting.isNotEmpty) spokenGreeting,
+      if (effectiveGreeting.trim().isNotEmpty) effectiveGreeting.trim(),
       if (spokenNote.isNotEmpty)
         for (var i = 0; i < prefs.autoRepeatCount; i++) spokenNote,
-      if (spokenFarewell.isNotEmpty) spokenFarewell,
+      if (effectiveFarewell.trim().isNotEmpty) effectiveFarewell.trim(),
     ];
     if (segments.isEmpty) {
       _completionHandler?.call();

@@ -48,7 +48,7 @@ void main() {
       ),
     ))));
     expect(calls, isEmpty);
-    await tester.tap(find.byKey(const ValueKey('editor-reader-voice')));
+    await tester.tap(find.byType(ListTile));
     await tester.pumpAndSettle();
     expect(find.textContaining('turkish-local'), findsNothing);
     await tester.tap(find
@@ -57,13 +57,13 @@ void main() {
     await tester.pumpAndSettle();
     expect((name, locale), ('reader-local', 'en-GB'));
     draft = 'Revised reminder';
-    await tester.tap(find.byKey(const ValueKey('editor-reader-preview')));
+    await tester.tap(find.byIcon(Icons.play_circle_outline));
     await tester.pumpAndSettle();
     expect(calls.firstWhere((c) => c.method == 'setVoice').arguments,
         {'name': 'reader-local', 'locale': 'en-GB'});
     expect(calls.firstWhere((c) => c.method == 'speak').arguments.toString(),
         contains(draft));
-    await tester.tap(find.byKey(const ValueKey('editor-reader-voice')));
+    await tester.tap(find.byType(ListTile));
     await tester.pumpAndSettle();
     await tester.tap(find
         .descendant(of: find.byType(Dialog), matching: find.byType(ListTile))
@@ -129,7 +129,7 @@ void main() {
       ),
     ));
 
-    await tester.tap(find.byKey(const ValueKey('editor-reader-voice')));
+    await tester.tap(find.byType(ListTile));
     await tester.pumpAndSettle();
 
     expect(find.textContaining('tr-engine-alpha'), findsOneWidget);

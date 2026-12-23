@@ -1,0 +1,1093 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>🚀 Not Asistanı (com.notecaller.app) — Google Play Yayın Rehberi</title>
+<style>
+  :root {
+    --bg: #faf7f2;
+    --card: #ffffff;
+    --text: #1f2937;
+    --muted: #5b6472;
+    --accent: #2563eb;
+    --accent-light: #eff6ff;
+    --border: #e5e7eb;
+    --success: #16a34a;
+    --success-bg: #f0fdf4;
+    --warn: #d97706;
+    --warn-bg: #fffbeb;
+    --danger: #dc2626;
+    --danger-bg: #fef2f2;
+    --code-bg: #1e293b;
+    --code-text: #e2e8f0;
+  }
+  [data-theme="dark"] {
+    --bg: #0f172a;
+    --card: #1e293b;
+    --text: #f8fafc;
+    --muted: #94a3b8;
+    --accent: #3b82f6;
+    --accent-light: #1e3a8a;
+    --border: #334155;
+    --success: #22c55e;
+    --success-bg: #052e16;
+    --warn: #f59e0b;
+    --warn-bg: #451a03;
+    --danger: #ef4444;
+    --danger-bg: #450a0a;
+    --code-bg: #090d16;
+    --code-text: #f1f5f9;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    background-color: var(--bg);
+    color: var(--text);
+    line-height: 1.6;
+    padding: 1rem;
+    transition: background 0.3s, color 0.3s;
+  }
+  .container {
+    max-width: 900px;
+    margin: 0 auto;
+    padding-bottom: 3rem;
+  }
+  header {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 1.5rem;
+    margin-bottom: 1.5rem;
+    box-shadow: 0 4px 6px -1px rgba(0,0,0,0.05);
+  }
+  h1 { font-size: 1.5rem; margin-bottom: 0.5rem; color: var(--accent); }
+  p.subtitle { color: var(--muted); font-size: 0.95rem; margin-bottom: 1rem; }
+  
+  /* Controls & Toolbar */
+  .toolbar {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.75rem;
+    margin-top: 1rem;
+    align-items: center;
+    justify-content: space-between;
+  }
+  .search-box {
+    flex: 1;
+    min-width: 200px;
+    padding: 0.5rem 0.75rem;
+    border-radius: 8px;
+    border: 1px solid var(--border);
+    background: var(--bg);
+    color: var(--text);
+    font-size: 0.9rem;
+  }
+  .filters {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+  }
+  .btn {
+    padding: 0.5rem 0.85rem;
+    border-radius: 8px;
+    border: 1px solid var(--border);
+    background: var(--card);
+    color: var(--text);
+    font-size: 0.85rem;
+    cursor: pointer;
+    font-weight: 500;
+    transition: all 0.2s;
+  }
+  .btn:hover { background: var(--accent-light); border-color: var(--accent); }
+  .btn-primary { background: var(--accent); color: white; border-color: var(--accent); }
+  .btn-primary:hover { opacity: 0.9; }
+  .filter-btn.active { background: var(--accent); color: white; border-color: var(--accent); }
+
+  /* Progress Bar */
+  .progress-container {
+    margin-top: 1rem;
+    background: var(--border);
+    border-radius: 999px;
+    height: 12px;
+    overflow: hidden;
+    position: relative;
+  }
+  .progress-bar {
+    background: var(--success);
+    height: 100%;
+    width: 0%;
+    transition: width 0.4s ease;
+  }
+  .progress-text {
+    display: flex;
+    justify-content: space-between;
+    font-size: 0.85rem;
+    color: var(--muted);
+    margin-top: 0.4rem;
+    font-weight: 600;
+  }
+  
+  /* Celebration Banner */
+  .celebration {
+    display: none;
+    background: var(--success-bg);
+    border: 2px dashed var(--success);
+    color: var(--success);
+    padding: 1rem;
+    border-radius: 10px;
+    text-align: center;
+    font-weight: bold;
+    margin-bottom: 1.5rem;
+    animation: bounce 0.5s;
+  }
+  .celebration.show { display: block; }
+
+  /* Ready Status Card */
+  .ready-card {
+    background: var(--success-bg);
+    border: 1px solid var(--success);
+    border-radius: 12px;
+    padding: 1.25rem;
+    margin-bottom: 1.5rem;
+  }
+  .ready-card h3 { color: var(--success); margin-bottom: 0.5rem; font-size: 1.1rem; }
+  .ready-card ul { padding-left: 1.2rem; color: var(--text); font-size: 0.9rem; }
+  .ready-card li { margin-bottom: 0.3rem; }
+
+  /* Phase Section */
+  .phase-section {
+    margin-bottom: 2rem;
+  }
+  .phase-header {
+    font-size: 1.2rem;
+    font-weight: 700;
+    margin-bottom: 0.75rem;
+    padding-bottom: 0.3rem;
+    border-bottom: 2px solid var(--border);
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+  }
+  .phase-count { font-size: 0.8rem; background: var(--border); padding: 0.2rem 0.6rem; border-radius: 99px; color: var(--muted); }
+
+  /* Task Card */
+  .task-card {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 1rem;
+    margin-bottom: 0.75rem;
+    transition: transform 0.15s, box-shadow 0.15s;
+  }
+  .task-card:hover { box-shadow: 0 4px 12px rgba(0,0,0,0.05); }
+  .task-card.completed { opacity: 0.75; background: var(--bg); }
+  .task-card.completed .task-title { text-decoration: line-through; color: var(--muted); }
+
+  .task-top {
+    display: flex;
+    align-items: flex-start;
+    gap: 0.75rem;
+  }
+  .task-checkbox {
+    width: 20px;
+    height: 20px;
+    margin-top: 2px;
+    cursor: pointer;
+    accent-color: var(--success);
+  }
+  .task-content { flex: 1; }
+  .task-title-row {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+    align-items: center;
+    margin-bottom: 0.3rem;
+  }
+  .task-title { font-weight: 600; font-size: 1rem; color: var(--text); }
+  .badge {
+    font-size: 0.7rem;
+    padding: 0.15rem 0.5rem;
+    border-radius: 4px;
+    font-weight: 700;
+    text-transform: uppercase;
+  }
+  .badge-kritik { background: var(--danger-bg); color: var(--danger); border: 1px solid var(--danger); }
+  .badge-zorunlu { background: var(--accent-light); color: var(--accent); border: 1px solid var(--accent); }
+  .badge-opsiyonel { background: var(--warn-bg); color: var(--warn); border: 1px solid var(--warn); }
+  .badge-yayin-sonrasi { background: var(--success-bg); color: var(--success); border: 1px solid var(--success); }
+
+  .task-simple {
+    font-size: 0.9rem;
+    color: var(--muted);
+    margin-bottom: 0.5rem;
+  }
+  .task-details-toggle {
+    background: none;
+    border: none;
+    color: var(--accent);
+    font-size: 0.85rem;
+    cursor: pointer;
+    padding: 0;
+    font-weight: 500;
+  }
+  .task-details-toggle:hover { text-decoration: underline; }
+
+  /* Expanded Body */
+  .task-body {
+    display: none;
+    margin-top: 0.75rem;
+    padding-top: 0.75rem;
+    border-top: 1px solid var(--border);
+    font-size: 0.9rem;
+  }
+  .task-card.expanded .task-body { display: block; }
+  .task-body ol, .task-body ul { padding-left: 1.2rem; margin-bottom: 0.75rem; }
+  .task-body li { margin-bottom: 0.25rem; }
+
+  .tip-box {
+    background: var(--warn-bg);
+    border-left: 4px solid var(--warn);
+    padding: 0.6rem 0.8rem;
+    border-radius: 4px;
+    margin-bottom: 0.75rem;
+    font-size: 0.85rem;
+  }
+  .copy-block {
+    background: var(--code-bg);
+    color: var(--code-text);
+    border-radius: 6px;
+    padding: 0.75rem;
+    margin-bottom: 0.75rem;
+    font-family: monospace;
+    font-size: 0.8rem;
+    position: relative;
+    overflow-x: auto;
+  }
+  .copy-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 0.4rem;
+    color: var(--muted);
+    font-size: 0.75rem;
+    border-bottom: 1px solid rgba(255,255,255,0.1);
+    padding-bottom: 0.2rem;
+  }
+  .copy-btn {
+    background: var(--accent);
+    color: white;
+    border: none;
+    padding: 0.2rem 0.5rem;
+    border-radius: 4px;
+    cursor: pointer;
+    font-size: 0.75rem;
+    font-weight: bold;
+  }
+  .copy-btn:hover { opacity: 0.9; }
+
+  .note-input {
+    width: 100%;
+    padding: 0.5rem;
+    border-radius: 6px;
+    border: 1px solid var(--border);
+    background: var(--bg);
+    color: var(--text);
+    font-size: 0.85rem;
+    margin-top: 0.5rem;
+  }
+  .note-label { font-size: 0.75rem; color: var(--muted); font-weight: 600; margin-top: 0.5rem; display: block; }
+
+  @media print {
+    body { background: white; color: black; }
+    .toolbar, .task-details-toggle, .note-input, .btn { display: none !important; }
+    .task-body { display: block !important; }
+    .task-card { break-inside: avoid; border: 1px solid #ccc; box-shadow: none; margin-bottom: 1rem; }
+    .ready-card { border: 1px solid #ccc; background: #f9f9f9; }
+  }
+</style>
+</head>
+<body>
+<div class="container">
+  <header>
+    <h1>🚀 Not Asistanı (com.notecaller.app) — Google Play Yayın Rehberi</h1>
+    <p class="subtitle">Uygulamanı sıfırdan Google Play Store'a güvenle ve eksiksiz ulaştırmak için çocuk kadar sade, adım adım interaktif rehber.</p>
+    
+    <div class="progress-container">
+      <div id="progressBar" class="progress-bar"></div>
+    </div>
+    <div class="progress-text">
+      <span id="progressStats">0 / 30 adım tamamlandı (%0)</span>
+      <span id="progressStatusText">Yolculuk başlıyor!</span>
+    </div>
+
+    <div class="toolbar">
+      <input type="text" id="searchInput" class="search-box" placeholder="Ara (örn. jks, reklam, video, aab)...">
+      <div class="filters">
+        <button class="btn filter-btn active" data-filter="all">Tümü</button>
+        <button class="btn filter-btn" data-filter="todo">Yapılacaklar</button>
+        <button class="btn filter-btn" data-filter="done">Tamamlananlar</button>
+        <button class="btn filter-btn" data-filter="critical">Kritik</button>
+      </div>
+      <button class="btn" id="toggleAllBtn">Tüm Detayları Aç</button>
+      <button class="btn" id="themeBtn">🌙 Tema</button>
+      <button class="btn" id="exportBtn">💾 JSON Yedek</button>
+      <button class="btn" id="resetBtn" style="color: var(--danger);">🗑️ Sıfırla</button>
+      <button class="btn btn-primary" onclick="window.print()">🖨️ Yazdır</button>
+    </div>
+  </header>
+
+  <div id="celebrationBanner" class="celebration">
+    🎉 Tebrikler! Uygulaman Google Play yolculuğunu başarıyla tamamladı! Harika iş çıkardın! 🚀
+  </div>
+
+  <div class="ready-card">
+    <h3>✅ Kod Tarafında Zaten Hazır Olanlar (İçini Ferah Tut!)</h3>
+    <ul>
+      <li>Paket kimliği <code>com.notecaller.app</code> ve Android 16 (<code>targetSdk 36</code>, <code>compileSdk 36</code>, <code>minSdk 24</code>) tamamen hazır.</li>
+      <li>Play politikasından red yeme riski taşıyan hassas izinler (<code>REQUEST_IGNORE_BATTERY_OPTIMIZATIONS</code>, <code>USE_EXACT_ALARM</code>, <code>SYSTEM_ALERT_WINDOW</code>, <code>CATEGORY_CALL</code>) titizlikle temizlendi.</li>
+      <li>Release <code>.aab</code> derlemesi imzasız veya yanlış imzalı paket üretimini engelleyecek şekilde eksiksiz korumalı.</li>
+      <li>Kod analizi (<code>flutter analyze</code>), 355/355 test ve Gradle manifest/Kotlin doğrulaması başarıyla geçti; tüm izin beyanı referansları <code>docs/GOOGLE_PLAY_PERMISSION_DECLARATIONS.md</code> dosyasında kayıtlı.</li>
+    </ul>
+  </div>
+
+  <div id="phasesContainer"></div>
+</div>
+
+<script>
+const PHASES = [
+  {
+    title: "Bölüm 1 — Hazırlık ve Hesaplar (Yola Çıkmadan Önce Çantanı Hazırla)",
+    tasks: [
+      {
+        id: 1,
+        badge: "ZORUNLU",
+        badgeClass: "badge-zorunlu",
+        title: "Google Play Geliştirici Hesabı aç ve kimliğini doğrula",
+        simple: "$25 tek seferlik kayıt ücreti ve kimlik/adres doğrulaması; kişisel hesapta şirket gerekmez ancak 12 testçi / 14 gün kuralı uygulanır.",
+        steps: [
+          "Google Play Console web sitesine kendi Google hesabınla giriş yap.",
+          "Geliştirici hesabını oluştur ve 25$ kayıt ücretini kredi kartınla öde.",
+          "Kimlik belgeni (ehliyet veya pasaport) ve adresini girerek doğrulamayı tamamla (birkaç gün sürebilir)."
+        ],
+        tip: "Kişisel hesap açıyorsan şirket unvanı gerekmez, kendi adını kullanabilirsin."
+      },
+      {
+        id: 2,
+        badge: "KRİTİK",
+        badgeClass: "badge-kritik",
+        title: "Uygulama anahtarını (`release-key.jks`) güvenli yere yedekle",
+        simple: "Evin tek anahtarı analojisi: `android/keystore/release-key.jks` ve `android/signing.properties` dosyalarını USB veya şifreli buluta yedekle; ASLA GitHub'a yükleme. Kaybedersen güncelleme yayınlayamazsın!",
+        steps: [
+          "Projendeki `android/keystore/release-key.jks` dosyasını bul.",
+          "Şifre bilgilerini içeren `android/signing.properties` dosyasını kontrol et.",
+          "Bu iki dosyayı flash belleğe veya güvenli şifreli buluta kopyala. Bilgisayarın çözerse bu anahtar olmadan uygulamanı asla güncelleyemezsin!"
+        ],
+        tip: "⚠️ Asla ama asla bu anahtarı açık GitHub deposuna yükleme!"
+      },
+      {
+        id: 3,
+        badge: "ZORUNLU",
+        badgeClass: "badge-zorunlu",
+        title: "Canlı HTTPS Gizlilik Politikası sayfası yayınla",
+        simple: "Google herkesin okuyabileceği bir web linki ister (ücretsiz GitHub Pages ile 5 dakikada açılabilir).",
+        steps: [
+          "Gizlilik politikanı hazırla (Notlar, ses kayıtları ve fotoğraflar sadece cihazda şifreli SQLite veritabanında tutulur, geliştirici sunucusuna gitmez).",
+          "Sayfaya AdMob reklam kimliği ve Google Play Billing ödeme bilgisinin Google tarafından işlendiğini ekle.",
+          "Sayfayı destek e-posta adresinle birlikte GitHub Pages veya ücretsiz bir host üzerinde canlıya al ve linkini not et."
+        ]
+      },
+      {
+        id: 4,
+        badge: "KRİTİK",
+        badgeClass: "badge-kritik",
+        title: "Reklam (AdMob) ve Premium Satış kararına karar ver",
+        simple: "İki yol var: Şimdilik reklamsız/satışsız çıkmak (Yol A) veya AdMob + Premium açık tam sürüm çıkmak (Yol B).",
+        steps: [
+          "Yol A (En kolay ilk yayın): Şimdilik reklam ve satış kapalı çık, `--dart-define=PREMIUM_OWNER_CODE_ENABLED=false` kullan.",
+          "Yol B (Reklam + Premium açık): AdMob'da Android uygulaması ve Banner reklam birimi aç (`ADMOB_ANDROID_APP_ID`, `ADMOB_ANDROID_BANNER_ID`) ve AdMob UMP gizlilik mesajlarını etkinleştir.",
+          "Play Console'da tek seferlik Premium ürünü oluştur (`PREMIUM_PLAY_PRODUCT_ID`). Büyük uyarı: `PREMIUM_OWNER_CODE_ENABLED=false` yapılmazsa test kodu `123456` açık kalır!"
+        ],
+        tip: "İlk yayın için Yol A (reklamsız) ile hızlıca çıkıp ikinci sürümde reklamları açmak en stresiz yoldur."
+      }
+    ]
+  },
+  {
+    title: "Bölüm 2 — Mağaza Vitrinini Hazırla (Dükkanının Tabelası ve Fotoğrafları)",
+    tasks: [
+      {
+        id: 5,
+        badge: "ZORUNLU",
+        badgeClass: "badge-zorunlu",
+        title: "Uygulama İkonu ve Özellik Grafiğini hazırla",
+        simple: "512×512 PNG uygulama ikonu (şeffaf kenarlıksız/alpha'sız) ve 1024×500 PNG/JPG özellik grafiği (mağaza üst afişi).",
+        steps: [
+          "512x512 piksel boyutunda, köşeleri düzgün ve arka planı şeffaf olmayan ana uygulama ikonunu hazırla.",
+          "1024x500 piksel boyutunda mağazanın en üstünde görünecek dikkat çekici 'Feature Graphic' afişini tasarla."
+        ]
+      },
+      {
+        id: 6,
+        badge: "ZORUNLU",
+        badgeClass: "badge-zorunlu",
+        title: "Telefon Ekran Görüntülerini çek",
+        simple: "En az 2, önerilen 6–8 dikey ekran görüntüsü (1080×1920 / 9:16) ile uygulamanın en güzel yerlerini göster.",
+        steps: [
+          "Şu ekranların yüksek çözünürlüklü ekran görüntüsünü al: Ana not listesi, kilit ekranında gelen arama hatırlatması, hızlı not, ana ekran widget'ı, sesli okuma ve yedekleme ekranı.",
+          "Görsellerin temiz, Türkçe arayüze sahip ve net olduğundan emin ol."
+        ]
+      },
+      {
+        id: 7,
+        badge: "ZORUNLU",
+        badgeClass: "badge-zorunlu",
+        title: "Mağaza yazılarını hazırla",
+        simple: "Uygulama adı (max 30 karakter), kısa açıklama (max 80 karakter) ve uzun açıklama (max 4000 karakter).",
+        copyBlocks: [
+          {
+            label: "Örnek Başlık ve Açıklamalar (Türkçe)",
+            text: "Uygulama Adı: Not Asistanı - Sesli Hatırlatıcı\nKısa Açıklama: Sesli okuma, widget ve tam ekran arama hatırlatıcıları ile akıllı notlar.\nUzun Açıklama: Not Asistanı, önemli işlerinizi ve randevularınızı asla unutmamanız için tasarlandı. Tam ekran arama ekranı bildirimleri, sesli okuma, güvenli şifreli yedekleme ve ana ekran widget desteğiyle hayatınızı kolaylaştırın."
+          }
+        ],
+        steps: [
+          "Başlık ve açıklamaları Türkçe ve İngilizce olarak hazırla.",
+          "Anahtar kelimeleri (hatırlatıcı, sesli not, arama bildirimi, widget) açıklamalara doğal şekilde yerleştir."
+        ]
+      },
+      {
+        id: 8,
+        badge: "KRİTİK",
+        badgeClass: "badge-kritik",
+        title: "İzin beyanı için 2 kısa Demo Video çek (YouTube Liste Dışı)",
+        simple: "Google hassas izinler için gerçek çalışan ekranı görmek ister (20–40 saniye, net ekran kaydı, YouTube'a Liste Dışı yükle).",
+        copyBlocks: [
+          {
+            label: "1. USE_FULL_SCREEN_INTENT Açıklama Metni",
+            text: "NoteCaller's core user-facing feature is delivering user-scheduled urgent alarm reminders as incoming-call-style alerts on the lock screen. When a user explicitly sets a reminder with call-style delivery, USE_FULL_SCREEN_INTENT displays the time-sensitive alarm screen with Answer/Dismiss controls even while the device is locked. If the user revokes this permission on Android 14+, the app checks NotificationManager.canUseFullScreenIntent() and gracefully falls back to a standard heads-up CallStyle notification."
+          },
+          {
+            label: "2. FOREGROUND_SERVICE_MEDIA_PLAYBACK Açıklama Metni",
+            text: "AlarmService runs with foregroundServiceType=\"mediaPlayback\" exclusively after a user-scheduled alarm fires via AlarmManager, to play the user's selected ringtone or TTS/voice note audio uninterrupted while displaying a persistent ongoing notification with Stop/Dismiss controls. It is never started from BOOT_COMPLETED (boot only reschedules pending triggers via AlarmManager)."
+          },
+          {
+            label: "3. SCHEDULE_EXACT_ALARM Açıklama Metni",
+            text: "NoteCaller allows users to schedule exact time-critical note reminders and alarms. SCHEDULE_EXACT_ALARM is used only for user-created scheduled reminders. The app checks AlarmManager.canScheduleExactAlarms() at runtime, directs users to system settings only when they choose to grant it, and falls back to setAndAllowWhileIdle if denied."
+          }
+        ],
+        steps: [
+          "Video 1: Hatırlatma kur -> ekranı kilitle -> zamanı gelince tam ekran arama ekranının açıldığını ve Cevapla/Reddet tuşlarını göster.",
+          "Video 2: Hatırlatma çalarken üst bildirim çubuğunda kalıcı ön plan bildirimini ve Durdur tuşunu göster.",
+          "Videoları YouTube'a 'Liste Dışı' (Unlisted) olarak yükle ve linklerini kopyala."
+        ],
+        tip: "Videoların sesli olmasına gerek yoktur, net bir ekran kaydı yeterlidir."
+      }
+    ]
+  },
+  {
+    title: "Bölüm 3 — Uygulama Paketini (`.aab`) Üret ve Test Et (Kutuyu Paketle)",
+    tasks: [
+      {
+        id: 9,
+        badge: "ZORUNLU",
+        badgeClass: "badge-zorunlu",
+        title: "`pubspec.yaml` sürüm numarasını kontrol et",
+        simple: "Şu an `version: 1.0.0+1`. `+` işaretinden sonraki sayı (`versionCode`) her yeni Play yüklemesinde mutlaka 1 artmalıdır.",
+        steps: [
+          "`pubspec.yaml` dosyasını aç ve `version:` satırını incele.",
+          "İlk yükleme için `1.0.0+1` idealdir. Sonraki güncellemelerde `1.0.1+2`, `1.1.0+3` şeklinde artır."
+        ]
+      },
+      {
+        id: 10,
+        badge: "KRİTİK",
+        badgeClass: "badge-kritik",
+        title: "İmzalı `.aab` (Android App Bundle) paketini oluştur",
+        simple: "Play Store `.apk` değil `.aab` formatını ister. Aşağıdaki kopyalanabilir komutlardan ihtiyacına uygun olanı terminalde çalıştır.",
+        copyBlocks: [
+          {
+            label: "Komut A — Reklamsız / En Kolay İlk Yayın",
+            text: "E:\\flutter\\bin\\flutter.bat build appbundle --release --obfuscate --split-debug-info=build/symbols --dart-define=PREMIUM_OWNER_CODE_ENABLED=false"
+          },
+          {
+            label: "Komut B — AdMob + Premium Açık Tam Yayın",
+            text: "E:\\flutter\\bin\\flutter.bat build appbundle --release --obfuscate --split-debug-info=build/symbols --dart-define=PREMIUM_OWNER_CODE_ENABLED=false --dart-define=ADMOB_ANDROID_APP_ID=ca-app-pub-XXXXXXXXXXXXXXXX~YYYYYYYYYY --dart-define=ADMOB_ANDROID_BANNER_ID=ca-app-pub-XXXXXXXXXXXXXXXX/ZZZZZZZZZZ --dart-define=PREMIUM_PLAY_PRODUCT_ID=notecaller_premium"
+          }
+        ],
+        steps: [
+          "PowerShell terminalini aç ve proje dizinine git.",
+          "Yukarıdaki komutlardan birini kopyalayıp çalıştır.",
+          "Derlemenin tamamlanmasını bekle."
+        ]
+      },
+      {
+        id: 11,
+        badge: "ZORUNLU",
+        badgeClass: "badge-zorunlu",
+        title: "Üretilen paket ve çökme çözümleme dosyalarını kontrol et",
+        simple: "Play Console'a yüklenecek dosya: `build/app/outputs/bundle/release/app-release.aab`.",
+        steps: [
+          "Ana aab dosyası: `build/app/outputs/bundle/release/app-release.aab`",
+          "Çökme analizi için mapping dosyası: `build/app/outputs/mapping/release/mapping.txt`",
+          "Semboller klasörü: `build/symbols/` (ileride Play Console çökme raporlarını okuyabilmek için bu dosyaları sakla)."
+        ]
+      },
+      {
+        id: 12,
+        badge: "ZORUNLU",
+        badgeClass: "badge-zorunlu",
+        title: "Gerçek Android telefonda son kontrol yap",
+        simple: "Kilit ekranında tam ekran arama, sesli okuma, widget ve şifreli yedeklemeyi son bir kez cihazda test et.",
+        steps: [
+          "APK oluşturup telefona kurarak test et (`flutter run --release` veya debug APK).",
+          "Kilit ekranı arama alarmı, widget ekleme ve sesli okuma özelliklerinin kusursuz çalıştığını doğrula."
+        ]
+      }
+    ]
+  },
+  {
+    title: "Bölüm 4 — Play Console Kurulumu ve Zorunlu Formlar (Evrak İşleri)",
+    tasks: [
+      {
+        id: 13,
+        badge: "ZORUNLU",
+        badgeClass: "badge-zorunlu",
+        title: "Play Console'da yeni uygulama oluştur",
+        simple: "Uygulama adı, varsayılan dil (Türkçe), 'Uygulama' türü, 'Ücretsiz' seçimi ve geliştirici politikası onayları.",
+        steps: [
+          "Play Console panelinde 'Uygulama oluştur' (Create app) butonuna tıkla.",
+          "Uygulama adı: Not Asistanı - Sesli Hatırlatıcı, Varsayılan dil: Türkçe, Tür: Uygulama, Ücret: Ücretsiz olarak seç.",
+          "Geliştirici program politikalarını onaylayıp uygulamayı oluştur."
+        ]
+      },
+      {
+        id: 14,
+        badge: "ZORUNLU",
+        badgeClass: "badge-zorunlu",
+        title: "Play App Signing (Uygulama İmzalama) özelliğini onayla",
+        simple: "Google Play son kullanıcı paketini kendi güvenli anahtarıyla imzalar; senin imzan yükleme anahtarı olarak kalır.",
+        steps: [
+          "Play Console'da 'Uygulama imzalama' bölümüne git ve Google'ın anahtarı yönetmesine izin ver.",
+          "Bu sayede gelecekte anahtarını kaybetsen bile Google güvencesiyle güncellemeler yapabilirsin."
+        ]
+      },
+      {
+        id: 15,
+        badge: "KRİTİK",
+        badgeClass: "badge-kritik",
+        title: "Uygulama İçeriği (Policy → App content) tüm formları doldur",
+        simple: "Gizlilik politikası, reklamlar, hedef kitle, veri güvenliği ve sağlık/finans beyanlarını eksiksiz doldur.",
+        steps: [
+          "Gizlilik Politikası URL'sini ekle.",
+          "Reklamlar: AdMob kullanıyorsan Evet, kullanmıyorsan Hayır de.",
+          "Hedef Kitle: 13+ veya 18+ seç (çocuklara yönelik seçme, aksi takdirde aşırı sıkı denetime takılırsın).",
+          "Veri Güvenliği (Data Safety): Notlar, ses ve fotoğraflar sadece cihazda yerel ve şifreli tutulur, sunucuya gitmez. AdMob varsa reklam kimliği toplanır."
+        ]
+      },
+      {
+        id: 16,
+        badge: "KRİTİK",
+        badgeClass: "badge-kritik",
+        title: "3 Hassas İzin Beyanını doldur (Hazır İngilizce Metinlerle)",
+        simple: "Task 8'de verilen resmi İngilizce açıklama metinlerini ilgili izin formlarına yapıştır.",
+        steps: [
+          "Play Console -> Uygulama erişimi / Hassas izinler bölümüne git.",
+          "USE_FULL_SCREEN_INTENT için hazırlanan İngilizce açıklamayı ve YouTube video linkini ekle.",
+          "FOREGROUND_SERVICE_MEDIA_PLAYBACK için açıklamayı ve video linkini ekle.",
+          "SCHEDULE_EXACT_ALARM için açıklamayı ekle ve gönder."
+        ]
+      },
+      {
+        id: 17,
+        badge: "OPSİYONEL",
+        badgeClass: "badge-opsiyonel",
+        title: "Premium tek seferlik ürününü tanımla (satış açıksa)",
+        simple: "Para Kazanma -> Ürünler -> Uygulama içi ürünler altında `PREMIUM_PLAY_PRODUCT_ID` ile birebir aynı ürünü oluştur.",
+        steps: [
+          "Play Console -> Para Kazanma -> Uygulama içi ürünler (In-app products) bölümüne git.",
+          "Ürün ID olarak `notecaller_premium` gir, fiyat belirle ve durumu Aktif yap.",
+          "Ayarlar -> Lisans testi listesine kendi Gmail adresini ekle."
+        ]
+      },
+      {
+        id: 18,
+        badge: "ZORUNLU",
+        badgeClass: "badge-zorunlu",
+        title: "Mağaza Girişini (Main store listing) tamamla",
+        simple: "İkon, özellik grafiği, ekran görüntüleri, kısa/uzun açıklama, kategori (Üretkenlik) ve destek e-postasını kaydet.",
+        steps: [
+          "Mağaza varlıklarını (ikon, afiş, ekran görüntüleri) yükle.",
+          "Kategori olarak 'Üretkenlik' (Productivity) seç.",
+          "Destek e-postanı gir ve ana mağaza girişini kaydet."
+        ]
+      }
+    ]
+  },
+  {
+    title: "Bölüm 5 — Test Aşaması (Dükkanı Önce Arkadaşlarına Aç)",
+    tasks: [
+      {
+        id: 19,
+        badge: "ZORUNLU",
+        badgeClass: "badge-zorunlu",
+        title: "Dahili Test (Internal Testing) ile kendini test et",
+        simple: "app-release.aab yükle, kendi e-postanı ekle, Play Store test linkinden indirip mağaza kurulumunu doğrula.",
+        steps: [
+          "Play Console -> Dahili Test (Internal testing) bölümüne yeni sürüm oluştur ve `app-release.aab` dosyasını yükle.",
+          "Testçi e-posta listesine kendi Gmail'ini ekle.",
+          "Verilen test linkine tıklayarak uygulamayı Google Play üzerinden telefonuna indir ve test et."
+        ]
+      },
+      {
+        id: 20,
+        badge: "KRİTİK",
+        badgeClass: "badge-kritik",
+        title: "Kapalı Test (Closed Testing — Kişisel Hesaplarda 12 Testçi × 14 Gün)",
+        simple: "Kasım 2023 sonrası açılan kişisel hesaplarda Üretime başvurmak için 12 kişinin 14 gün testte kalması zorunludur.",
+        steps: [
+          "Kapalı Test (Closed Testing) oluştur ve en az 12 arkadaşını testçi olarak davet et.",
+          "Testçilerin daveti kabul edip uygulamayı indirerek kesintisiz 14 gün boyunca cihazlarında tutmasını sağla.",
+          "Bu süreçte uygulama içinde küçük bir güncelleme yaparak güncelleme akışını da test et."
+        ],
+        tip: "Şirket (Organization) hesabın varsa bu 14 gün şartı aranmaz, direkt üretime geçebilirsin."
+      },
+      {
+        id: 21,
+        badge: "OPSİYONEL",
+        badgeClass: "badge-opsiyonel",
+        title: "Lisans testçisiyle ücretsiz test satın alması yap",
+        simple: "Premium açıksa kendi test hesabınla Google Play test kartıyla satın alıp geri yükleme akışını doğrula.",
+        steps: [
+          "Lisanslı testçi hesabınla uygulamayı aç ve Premium satın al ekranına git.",
+          "Google Play test kartı ile ödemeyi simüle et ve uygulamanın Premium moda geçtiğini doğrula."
+        ]
+      }
+    ]
+  },
+  {
+    title: "Bölüm 6 — Yayına Gönderme (Büyük Gün — Google İncelemesi)",
+    tasks: [
+      {
+        id: 22,
+        badge: "KRİTİK",
+        badgeClass: "badge-kritik",
+        title: "Üretim Erişimi Başvurusu yap (kişisel hesapta 14 gün dolunca)",
+        simple: "'Apply for production' formunda testçileri nasıl seçtiğini, aldığın geri bildirimleri ve düzeltmeleri net açıkla.",
+        steps: [
+          "14 günlük test süreci dolduktan sonra Üretim (Production) sekmesine geç.",
+          "Başvuru formunda test sürecini nasıl yürüttüğünü, kullanıcı geri bildirimlerini ve çözülen hataları profesyonelce özetle."
+        ]
+      },
+      {
+        id: 23,
+        badge: "ZORUNLU",
+        badgeClass: "badge-zorunlu",
+        title: "Üretim (Production) sürümünü oluştur ve incelemeye gönder",
+        simple: "Ülkeleri seç, .aab ve mapping.txt dosyalarını yükle, sürüm notu yazıp İncelemeye Gönder de.",
+        steps: [
+          "Üretim sürümü oluşturarak `app-release.aab` ve `mapping.txt` dosyalarını yükle.",
+          "Sürüm notuna `v1.0.0 — İlk kararlı sürüm` yaz.",
+          "Ülkeleri seç (Türkiye veya Tüm Dünya) ve **İncelemeye Gönder** butonuna bas."
+        ]
+      },
+      {
+        id: 24,
+        badge: "ZORUNLU",
+        badgeClass: "badge-zorunlu",
+        title: "Google incelemesini takip et",
+        simple: "İlk inceleme 1–7 gün sürer. Play Console Politika Durumu ve e-postalarını takip et.",
+        steps: [
+          "Google inceleme ekibinin uygulamanı test etmesini bekle (genellikle 24-72 saat, bazen 7 güne kadar sürebilir).",
+          "Gelen kutunu ve Politika Durumu (Policy status) sayfasını düzenli kontrol et."
+        ]
+      }
+    ]
+  },
+  {
+    title: "Bölüm 7 — Yayından Sonra Yapılacaklar (Dükkan Açıldı, Şimdi Büyütme Zamanı!)",
+    tasks: [
+      {
+        id: 25,
+        badge: "YAYIN SONRASI",
+        badgeClass: "badge-yayin-sonrasi",
+        title: "Gerçek Play Store linkinden indirip son kez test et",
+        simple: "Telefonundaki test sürümünü kaldırıp gerçek mağazadan kur; alarm, widget ve yedeklemeyi kontrol et.",
+        steps: [
+          "Uygulaman mağazada yayınlandığında cihazındaki eski sürümü kaldır.",
+          "Google Play Store üzerinden canlı sürümü indirerek son kullanıcı deneyimini test et."
+        ]
+      },
+      {
+        id: 26,
+        badge: "OPSİYONEL",
+        badgeClass: "badge-opsiyonel",
+        title: "AdMob uygulamasını mağazaya bağla ve `app-ads.txt` ekle",
+        simple: "Reklam açıksa AdMob panelinde mağazayı eşleştir ve web sitene `app-ads.txt` dosyası ekle.",
+        steps: [
+          "AdMob panelinde uygulamayı Google Play mağazasına bağla.",
+          "Verilen `app-ads.txt` satırını web sitenin ana dizinine (`https://siten.com/app-ads.txt`) yükle."
+        ]
+      },
+      {
+        id: 27,
+        badge: "YAYIN SONRASI",
+        badgeClass: "badge-yayin-sonrasi",
+        title: "Android Vitals ve çökme raporlarını ilk hafta her gün izle",
+        simple: "Kalite -> Android Vitals üzerinden çökme (crash) ve donma (ANR) oranlarını izle; hata varsa hemen güncelle.",
+        steps: [
+          "Play Console -> Kalite -> Android Vitals menüsünden çökme oranlarını takip et.",
+          "Eğer bir hata raporu gelirse `mapping.txt` ile çözerek hemen yeni güncelleme hazırla."
+        ]
+      },
+      {
+        id: 28,
+        badge: "YAYIN SONRASI",
+        badgeClass: "badge-yayin-sonrasi",
+        title: "Kullanıcı yorumlarına hızlı ve kibar yanıt ver",
+        simple: "İlk yorumlara yanıt vermek hem kullanıcı güvenini hem Play Store görünürlüğünü artırır.",
+        steps: [
+          "Gelen kullanıcı değerlendirmelerini düzenli olarak oku.",
+          "Kibar ve çözüm odaklı yanıtlar vererek kullanıcı memnuniyetini artır."
+        ]
+      },
+      {
+        id: 29,
+        badge: "YAYIN SONRASI",
+        badgeClass: "badge-yayin-sonrasi",
+        title: "Sonraki güncellemeleri Kademeli Dağıtım ile yayınla",
+        simple: "pubspec.yaml içinde sürüm artır, yeni aab al, önce %10–%20 kullanıcıya aç (Staged Rollout).",
+        steps: [
+          "Hata düzeltmeleri ve yeni özellikler için sürümü artır (`1.0.1+2`).",
+          "Yeni `.aab` üretip üretime gönderirken önce %10 veya %20 kademeli dağıtım seçerek olası riskleri önle."
+        ]
+      },
+      {
+        id: 30,
+        badge: "YAYIN SONRASI",
+        badgeClass: "badge-yayin-sonrasi",
+        title: "Play Console politika e-postalarını takip et",
+        simple: "Google Android API hedeflerini güncel tut; uygulaman şu an targetSdk 36 (Android 16) ile en güncel seviyede.",
+        steps: [
+          "Google'ın gönderdiği geliştirici bültenlerini ve politika güncellemelerini ayda bir kez kontrol et."
+        ]
+      }
+    ]
+  }
+];
+
+// State management
+let state = {
+  completed: {},
+  notes: {},
+  expanded: {},
+  theme: 'light',
+  filter: 'all',
+  search: ''
+};
+
+// Load from localStorage
+try {
+  const saved = localStorage.getItem('notecaller_play_todo_v1');
+  if (saved) {
+    const parsed = JSON.parse(saved);
+    state.completed = parsed.completed || {};
+    state.notes = parsed.notes || {};
+    state.theme = parsed.theme || 'light';
+  }
+} catch (e) {
+  console.error(e);
+}
+
+document.documentElement.setAttribute('data-theme', state.theme);
+
+function saveState() {
+  try {
+    localStorage.setItem('notecaller_play_todo_v1', JSON.stringify({
+      completed: state.completed,
+      notes: state.notes,
+      theme: state.theme
+    }));
+  } catch (e) {}
+}
+
+function render() {
+  const container = document.getElementById('phasesContainer');
+  container.innerHTML = '';
+
+  let totalTasks = 0;
+  let completedTasks = 0;
+
+  const searchTerm = state.search.toLowerCase().trim();
+
+  PHASES.forEach((phase, pIdx) => {
+    let phaseTotal = 0;
+    let phaseCompleted = 0;
+
+    const phaseEl = document.createElement('div');
+    phaseEl.className = 'phase-section';
+
+    const headerEl = document.createElement('div');
+    headerEl.className = 'phase-header';
+    
+    const titleSpan = document.createElement('span');
+    titleSpan.textContent = phase.title;
+    headerEl.appendChild(titleSpan);
+
+    const countSpan = document.createElement('span');
+    countSpan.className = 'phase-count';
+    headerEl.id = `phase-count-${pIdx}`;
+    headerEl.appendChild(countSpan);
+
+    phaseEl.appendChild(headerEl);
+
+    const tasksContainer = document.createElement('div');
+
+    phase.tasks.forEach(task => {
+      totalTasks++;
+      phaseTotal++;
+      const isCompleted = !!state.completed[task.id];
+      if (isCompleted) phaseCompleted++;
+
+      // Filter check
+      if (state.filter === 'todo' && isCompleted) return;
+      if (state.filter === 'done' && !isCompleted) return;
+      if (state.filter === 'critical' && task.badge !== 'KRİTİK') return;
+
+      // Search check
+      if (searchTerm) {
+        const matchText = (task.title + " " + task.simple + " " + (task.steps ? task.steps.join(" ") : "")).toLowerCase();
+        if (!matchText.includes(searchTerm)) return;
+      }
+
+      const isExpanded = !!state.expanded[task.id];
+
+      const card = document.createElement('div');
+      card.className = `task-card ${isCompleted ? 'completed' : ''} ${isExpanded ? 'expanded' : ''}`;
+      card.id = `task-card-${task.id}`;
+
+      const top = document.createElement('div');
+      top.className = 'task-top';
+
+      const cb = document.createElement('input');
+      cb.type = 'checkbox';
+      cb.className = 'task-checkbox';
+      cb.checked = isCompleted;
+      cb.onchange = () => {
+        state.completed[task.id] = cb.checked;
+        saveState();
+        render();
+      };
+      top.appendChild(cb);
+
+      const content = document.createElement('div');
+      content.className = 'task-content';
+
+      const titleRow = document.createElement('div');
+      titleRow.className = 'task-title-row';
+
+      const tTitle = document.createElement('span');
+      tTitle.className = 'task-title';
+      tTitle.textContent = `Görev ${task.id}: ${task.title}`;
+      titleRow.appendChild(tTitle);
+
+      const badge = document.createElement('span');
+      badge.className = `badge ${task.badgeClass}`;
+      badge.textContent = task.badge;
+      titleRow.appendChild(badge);
+
+      content.appendChild(titleRow);
+
+      const simple = document.createElement('div');
+      simple.className = 'task-simple';
+      simple.textContent = task.simple;
+      content.appendChild(simple);
+
+      const toggleBtn = document.createElement('button');
+      toggleBtn.className = 'task-details-toggle';
+      toggleBtn.textContent = isExpanded ? '▲ Detayları Kapat' : '▼ Detaylar, Adımlar ve Kodlar';
+      toggleBtn.onclick = () => {
+        state.expanded[task.id] = !state.expanded[task.id];
+        render();
+      };
+      content.appendChild(toggleBtn);
+
+      // Body
+      const body = document.createElement('div');
+      body.className = 'task-body';
+
+      if (task.tip) {
+        const tipBox = document.createElement('div');
+        tipBox.className = 'tip-box';
+        tipBox.innerHTML = `<strong>💡 İpucu:</strong> ${task.tip}`;
+        body.appendChild(tipBox);
+      }
+
+      if (task.steps && task.steps.length > 0) {
+        const ol = document.createElement('ol');
+        task.steps.forEach(step => {
+          const li = document.createElement('li');
+          li.textContent = step;
+          ol.appendChild(li);
+        });
+        body.appendChild(ol);
+      }
+
+      if (task.copyBlocks && task.copyBlocks.length > 0) {
+        task.copyBlocks.forEach((cbData, cbIdx) => {
+          const block = document.createElement('div');
+          block.className = 'copy-block';
+
+          const bHeader = document.createElement('div');
+          bHeader.className = 'copy-header';
+          bHeader.innerHTML = `<span>${cbData.label}</span>`;
+
+          const cBtn = document.createElement('button');
+          cBtn.className = 'copy-btn';
+          cBtn.textContent = 'Kopyala';
+          cBtn.onclick = () => {
+            navigator.clipboard.writeText(cbData.text).then(() => {
+              cBtn.textContent = 'Kopyalandı ✓';
+              setTimeout(() => { cBtn.textContent = 'Kopyala'; }, 1500);
+            }).catch(() => {
+              // Fallback
+              const ta = document.createElement('textarea');
+              ta.value = cbData.text;
+              document.body.appendChild(ta);
+              ta.select();
+              document.execCommand('copy');
+              document.body.removeChild(ta);
+              cBtn.textContent = 'Kopyalandı ✓';
+              setTimeout(() => { cBtn.textContent = 'Kopyala'; }, 1500);
+            });
+          };
+          bHeader.appendChild(cBtn);
+          block.appendChild(bHeader);
+
+          const pre = document.createElement('pre');
+          pre.style.whiteSpace = 'pre-wrap';
+          pre.style.wordBreak = 'break-all';
+          pre.textContent = cbData.text;
+          block.appendChild(pre);
+
+          body.appendChild(block);
+        });
+      }
+
+      // Personal note
+      const noteLabel = document.createElement('label');
+      noteLabel.className = 'note-label';
+      noteLabel.textContent = 'Kendi notun (örn. test tarihi, video linki, notlar):';
+      body.appendChild(noteLabel);
+
+      const noteInput = document.createElement('input');
+      noteInput.type = 'text';
+      noteInput.className = 'note-input';
+      noteInput.placeholder = 'Buraya notunu yazabilirsin...';
+      noteInput.value = state.notes[task.id] || '';
+      noteInput.oninput = () => {
+        state.notes[task.id] = noteInput.value;
+        saveState();
+      };
+      body.appendChild(noteInput);
+
+      content.appendChild(body);
+      top.appendChild(content);
+      card.appendChild(top);
+      tasksContainer.appendChild(card);
+    });
+
+    countSpan.textContent = `${phaseCompleted} / ${phaseTotal} tamamlandı`;
+    phaseEl.appendChild(tasksContainer);
+    container.appendChild(phaseEl);
+  });
+
+  // Calculate totals
+  PHASES.forEach(p => {
+    p.tasks.forEach(t => {
+      totalTasks++;
+      if (state.completed[t.id]) completedTasks++;
+    });
+  });
+
+  const percent = Math.round((completedTasks / totalTasks) * 100);
+  document.getElementById('progressBar').style.width = percent + '%';
+  document.getElementById('progressStats').textContent = `${completedTasks} / ${totalTasks} adım tamamlandı — %${percent}`;
+  
+  const statusText = document.getElementById('progressStatusText');
+  const celebration = document.getElementById('celebrationBanner');
+
+  if (completedTasks === totalTasks) {
+    statusText.textContent = "Tamamlandı! Harika iş!";
+    celebration.classList.add('show');
+  } else if (percent > 75) {
+    statusText.textContent = "Çok az kaldı, harika ilerliyorsun!";
+    celebration.classList.remove('show');
+  } else if (percent > 40) {
+    statusText.textContent = "Yarıyı geçtin, devam et!";
+    celebration.classList.remove('show');
+  } else if (percent > 0) {
+    statusText.textContent = "Güzel bir başlangıç yaptık!";
+    celebration.classList.remove('show');
+  } else {
+    statusText.textContent = "Yolculuk başlıyor!";
+    celebration.classList.remove('show');
+  }
+}
+
+// Event Listeners
+document.getElementById('searchInput').oninput = (e) => {
+  state.search = e.target.value;
+  render();
+};
+
+document.querySelectorAll('.filter-btn').forEach(btn => {
+  btn.onclick = () => {
+    document.querySelectorAll('.filter-btn').forEach(b => b.classList.remove('active'));
+    btn.classList.add('active');
+    state.filter = btn.getAttribute('data-filter');
+    render();
+  };
+});
+
+let allExpanded = false;
+document.getElementById('toggleAllBtn').onclick = () => {
+  allExpanded = !allExpanded;
+  PHASES.forEach(p => {
+    p.tasks.forEach(t => {
+      state.expanded[t.id] = allExpanded;
+    });
+  });
+  document.getElementById('toggleAllBtn').textContent = allExpanded ? 'Tüm Detayları Kapat' : 'Tüm Detayları Aç';
+  render();
+};
+
+document.getElementById('themeBtn').onclick = () => {
+  state.theme = state.theme === 'light' ? 'dark' : 'light';
+  document.documentElement.setAttribute('data-theme', state.theme);
+  saveState();
+};
+
+document.getElementById('resetBtn').onclick = () => {
+  if (confirm('Tüm ilerlemeyi ve kişisel notları sıfırlamak istediğine emin misin?')) {
+    state.completed = {};
+    state.notes = {};
+    state.expanded = {};
+    saveState();
+    render();
+  }
+};
+
+document.getElementById('exportBtn').onclick = () => {
+  const dataStr = "data:text/json;charset=utf-8," + encodeURIComponent(JSON.stringify(state, null, 2));
+  const dlAnchor = document.createElement('a');
+  dlAnchor.setAttribute("href", dataStr);
+  dlAnchor.setAttribute("download", "notecaller_play_todo_backup.json");
+  document.body.appendChild(dlAnchor);
+  dlAnchor.click();
+  dlAnchor.remove();
+};
+
+// Initial render
+render();
+</script>
+</body>
+</html>

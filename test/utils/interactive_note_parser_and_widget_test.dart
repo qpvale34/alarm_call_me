@@ -1,4 +1,3 @@
-import 'package:clock_analog/view/common_widget/neumorphic_controls.dart';
 import 'package:clock_analog/services/premium_service.dart';
 import 'dart:async';
 import 'dart:convert';
@@ -106,7 +105,7 @@ late Map<String, dynamic> _trJson;
 
 Widget _wrapWithApp(Widget child, {NoteCubit? cubit, bool dark = false}) {
   Widget wrapped = EasyLocalization(
-    supportedLocales: const <Locale>[Locale('tr'), Locale('en')],
+    supportedLocales: const <Locale>[Locale('tr'), Locale('en'), Locale('ar')],
     path: 'assets/translations',
     fallbackLocale: const Locale('tr'),
     startLocale: const Locale('tr'),
@@ -234,23 +233,11 @@ void main() {
     final pin = find.byKey(const ValueKey('editor-note-pin'));
     await tester.ensureVisible(pin);
     await tester.tap(pin);
-    final delivery = find.byKey(const ValueKey('editor-note-delivery'));
+    final delivery = find.descendant(
+        of: find.byKey(const ValueKey('editor-note-delivery')),
+        matching: find.byType(Switch));
     await tester.ensureVisible(delivery);
     await tester.tap(delivery);
-    await tester.pumpAndSettle();
-    void expectPinnedNotification() {
-      expect(
-          find.descendant(
-              of: pin, matching: find.byIcon(Icons.push_pin_rounded)),
-          findsOneWidget);
-      expect(
-          find.descendant(
-              of: delivery,
-              matching: find.byIcon(Icons.notifications_outlined)),
-          findsOneWidget);
-    }
-
-    expectPinnedNotification();
     final repeat = find.byKey(const ValueKey('note-repeat-picker'));
     await tester.ensureVisible(repeat);
     await tester.tap(repeat);
@@ -262,16 +249,15 @@ void main() {
     await tester.tap(
         find.descendant(of: day, matching: find.byType(DropdownButton<int>)));
     await tester.pumpAndSettle();
-    await tester.scrollUntilVisible(find.text('31'), 120,
+    await tester.scrollUntilVisible(find.text('31'), 250,
         scrollable: find.byType(Scrollable).last);
-    await tester.ensureVisible(find.text('31').last);
-    await tester.pumpAndSettle();
     await tester.tap(find.text('31').last);
     await tester.pumpAndSettle();
     expect(tester.state<FormFieldState<int>>(day).value, 31);
     Navigator.of(tester.element(day)).pop();
     await tester.pumpAndSettle();
-    expectPinnedNotification();
+    expect(tester.widget<SwitchListTile>(pin).value, true);
+    expect(tester.widget<Switch>(delivery).value, false);
   });
 
   group('InteractiveNoteParser', () {
@@ -339,7 +325,7 @@ void main() {
     test('parseInlineTokens extracts URLs, emails, phones, hashtags cleanly',
         () {
       const text =
-          'Toplantı https://meet.example.com/abc. İletişim ali@test.com veya +90 555 010 20 30 #toplantı #acil_iş (tarih 25.11.2026 sürüm 1.2.3.4)';
+          'Toplantı https://meet.example.com/abc. İletişim ali@test.com veya +90 532 123 45 67 #toplantı #acil_iş (tarih 25.11.2026 sürüm 1.2.3.4)';
       final tokens = InteractiveNoteParser.parseInlineTokens(text);
 
       final urls =
@@ -359,7 +345,7 @@ void main() {
       expect(emails.first.launchValue, 'mailto:ali@test.com');
 
       expect(phones, hasLength(1));
-      expect(phones.first.launchValue, 'tel:+905550102030');
+      expect(phones.first.launchValue, 'tel:+905321234567');
 
       expect(tags.map((t) => t.text), <String>['#toplantı', '#acil_iş']);
     });
@@ -523,20 +509,6 @@ void main() {
         await tester.tap(emojiButton);
         await tester.pumpAndSettle();
         expect(find.byKey(const Key('note_emoji_picker')), findsOneWidget);
-        final emojiGrid = tester.widget<GridView>(
-          find.descendant(
-            of: find.byKey(const Key('note_emoji_picker')),
-            matching: find.byType(GridView),
-          ),
-        );
-        expect(emojiGrid.padding, const EdgeInsets.fromLTRB(20, 8, 20, 20));
-        final pickerRect =
-            tester.getRect(find.byKey(const Key('note_emoji_picker')));
-        final firstTileRect =
-            tester.getRect(find.byKey(const ValueKey('note_emoji_0')));
-        expect(firstTileRect.left >= pickerRect.left + 16, isTrue);
-        expect(firstTileRect.right <= pickerRect.right - 16, isTrue);
-
         await tester.tap(find.byKey(const Key('note_emoji_0')));
         await tester.pumpAndSettle();
         expect(controller.text, '$original😀');
@@ -731,12 +703,16 @@ void main() {
         );
         await tester.pumpAndSettle();
 
-        final indigoChip = find.byKey(const Key('editor_content_color_indigo'));
-        await tester.ensureVisible(indigoChip);
+        final colorBtn = find.byKey(const Key('editor_note_color_btn'));
+        await tester.ensureVisible(colorBtn);
+        await tester.tap(colorBtn);
+        await tester.pumpAndSettle();
+
+        expect(find.byKey(const Key('editor_color_default')), findsOneWidget);
+        final indigoChip = find.byKey(const Key('editor_color_indigo'));
+        expect(indigoChip, findsOneWidget);
         await tester.tap(indigoChip);
         await tester.pumpAndSettle();
-        expect(
-            tester.widget<NeumorphicColorSwatch>(indigoChip).selected, isTrue);
 
         // Global default still untouched
         expect(

@@ -22,7 +22,7 @@ late Map<String, dynamic> _trJson;
 
 Widget _wrapPanel(Widget panel) {
   return EasyLocalization(
-    supportedLocales: const <Locale>[Locale('tr'), Locale('en')],
+    supportedLocales: const <Locale>[Locale('tr'), Locale('en'), Locale('ar')],
     path: 'assets/translations',
     fallbackLocale: const Locale('tr'),
     startLocale: const Locale('tr'),
@@ -157,16 +157,15 @@ void main() {
     expect(tts.spokenText,
         'Your train leaves at nine. Remember to take your ticket.');
 
-    expect(find.byKey(const Key('reading_lang_ar')), findsNothing);
-    expect(find.byKey(const Key('preview_lang_ar')), findsNothing);
+    await tapKey(tester, 'preview_lang_ar');
     await tapKey(tester, 'install_android_tts_data_btn');
-    expect(tts.installedLanguage, 'en');
+    expect(tts.installedLanguage, 'ar');
     await tapKey(tester, 'open_android_tts_settings_btn');
     expect(tts.settingsOpened, 1);
     await tapKey(tester, 'live_test_voice_button');
-    expect(tts.spokenLanguage, 'en');
-    expect(tts.spokenText,
-        'Your train leaves at nine. Remember to take your ticket.');
+    expect(tts.spokenLanguage, 'ar');
+    expect(
+        tts.spokenText, 'موعدك غدًا في المكتبة. تذكّر أن تحضر كتابك المفضّل.');
     expect(prefs.current.readingLanguageMode, 'en');
   });
 
@@ -256,7 +255,11 @@ void main() {
       await tapKey(tester, 'live_test_voice_button');
       expect(tts.spokenVoice?.name, 'local-en');
 
-      expect(find.byKey(const Key('preview_lang_ar')), findsNothing);
+      await tapKey(tester, 'preview_lang_ar');
+      expect(
+        find.text('Cihaz العربية için çevrimdışı kadın sesi bildirmedi.'),
+        findsOneWidget,
+      );
       expect(prefs.current.selectedSystemVoiceName, 'local-en');
     },
   );

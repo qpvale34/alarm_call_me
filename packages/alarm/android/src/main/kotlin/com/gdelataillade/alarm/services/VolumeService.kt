@@ -19,8 +19,7 @@ class VolumeService(context: Context) {
     private val audioManager = context.getSystemService(Context.AUDIO_SERVICE) as AudioManager
     private var focusRequest: AudioFocusRequest? = null
     private val handler = Handler(Looper.getMainLooper())
-    var targetVolume: Int = 0
-        private set
+    private var targetVolume: Int = 0
     private var volumeCheckRunnable: Runnable? = null
 
     fun setVolume(volume: Double, volumeEnforced: Boolean, showSystemUI: Boolean) {
@@ -29,8 +28,7 @@ class VolumeService(context: Context) {
         if (previousVolume == null) {
             previousVolume = audioManager.getStreamVolume(AudioManager.STREAM_ALARM)
         }
-        targetVolume = round(volume * maxVolume).toInt()
-            .coerceAtLeast(if (volume > 0.0 && maxVolume > 0) 1 else 0)
+        targetVolume = (round(volume * maxVolume)).toInt()
         audioManager.setStreamVolume(
             AudioManager.STREAM_ALARM,
             targetVolume,

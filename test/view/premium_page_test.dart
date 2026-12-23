@@ -2,7 +2,6 @@ import 'dart:convert';
 import 'dart:io';
 import 'dart:ui' as ui show TextDirection;
 
-import 'package:clock_analog/services/premium_reward_ad.dart';
 import 'package:clock_analog/view/settings_view/premium_page.dart';
 import 'package:clock_analog/view/settings_view/premium_unlock_celebration.dart';
 import 'package:clock_analog/services/premium_service.dart';
@@ -14,8 +13,8 @@ import 'package:flutter_neumorphic_plus/flutter_neumorphic.dart'
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
-class _TestTranslations extends AssetLoader {
-  const _TestTranslations(this.translations);
+class _ArabicTranslations extends AssetLoader {
+  const _ArabicTranslations(this.translations);
 
   final Map<String, dynamic> translations;
 
@@ -23,26 +22,6 @@ class _TestTranslations extends AssetLoader {
   Future<Map<String, dynamic>> load(String path, Locale locale) async =>
       translations;
 }
-
-class _EarnedRewardAd extends PremiumRewardAd {
-  int shows = 0;
-
-  @override
-  bool get available => true;
-
-  @override
-  Future<PremiumRewardAdResult> show({
-    required VoidCallback onEarned,
-    required bool Function() canShow,
-  }) async {
-    if (!canShow()) return PremiumRewardAdResult.unavailable;
-    shows++;
-    onEarned();
-    return PremiumRewardAdResult.dismissed;
-  }
-}
-
-const _testOwnerCode = 'owner-code-test-fixture';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -52,7 +31,7 @@ void main() {
     await EasyLocalization.ensureInitialized();
   });
 
-  testWidgets('narrow settings open Premium and apply the demo code', (
+  testWidgets('narrow RTL settings open Premium and apply the demo code', (
     tester,
   ) async {
     tester.view.physicalSize = const Size(320, 640);
@@ -60,28 +39,22 @@ void main() {
     addTearDown(tester.view.resetPhysicalSize);
     addTearDown(tester.view.resetDevicePixelRatio);
 
-    final premium = PremiumService(
-      ownerCode: _testOwnerCode,
-      publishEntitlement: (_) async {},
-    );
-    addTearDown(premium.dispose);
-
     final translations = jsonDecode(
-      File('assets/translations/en.json').readAsStringSync(),
+      File('assets/translations/ar.json').readAsStringSync(),
     ) as Map<String, dynamic>;
     await tester.pumpWidget(
       EasyLocalization(
-        supportedLocales: const [Locale('en')],
-        startLocale: const Locale('en'),
+        supportedLocales: const [Locale('ar')],
+        startLocale: const Locale('ar'),
         saveLocale: false,
         path: 'assets/translations',
-        assetLoader: _TestTranslations(translations),
+        assetLoader: _ArabicTranslations(translations),
         child: Builder(
           builder: (context) => MaterialApp(
             locale: context.locale,
             supportedLocales: context.supportedLocales,
             localizationsDelegates: context.localizationDelegates,
-            home: Scaffold(body: SettingsView(premiumService: premium)),
+            home: const Scaffold(body: SettingsView()),
           ),
         ),
       ),
@@ -95,19 +68,19 @@ void main() {
 
     final page = find.byType(PremiumPage);
     expect(page, findsOneWidget);
-    expect(Directionality.of(tester.element(page)), ui.TextDirection.ltr);
-    expect(find.text('Notes widget'), findsOneWidget);
-    expect(find.text('Natural quick note widget'), findsOneWidget);
-    expect(find.text('Ad-free browsing'), findsOneWidget);
+    expect(Directionality.of(tester.element(page)), ui.TextDirection.rtl);
+    expect(find.text('أداة الملاحظات'), findsOneWidget);
+    expect(find.text('أداة تدوين الملاحظات السريع'), findsOneWidget);
+    expect(find.text('تصفح بلا إعلانات'), findsOneWidget);
 
     final field = find.byType(TextField);
     await tester.scrollUntilVisible(field, 120);
     await tester.enterText(field, '000000');
     await tester.testTextInput.receiveAction(TextInputAction.done);
     await tester.pumpAndSettle();
-    expect(find.text('Invalid code.'), findsOneWidget);
+    expect(find.text('الرمز غير صالح.'), findsOneWidget);
 
-    await tester.enterText(field, _testOwnerCode);
+    await tester.enterText(field, '123456');
     await tester.testTextInput.receiveAction(TextInputAction.done);
     await tester.pumpAndSettle();
     expect(field, findsNothing);
@@ -118,7 +91,7 @@ void main() {
       find.byKey(const Key('premium_active_status')),
       -200,
     );
-    expect(find.text('Active'), findsOneWidget);
+    expect(find.text('مفعّل'), findsOneWidget);
     expect(tester.takeException(), isNull);
 
     final backLabel =
@@ -126,74 +99,14 @@ void main() {
     await tester.tap(find.byTooltip(backLabel));
     await tester.pumpAndSettle();
     expect(tile, findsOneWidget);
-    expect(find.text('Active'), findsOneWidget);
+    expect(find.text('مفعّل'), findsOneWidget);
   }, variant: TargetPlatformVariant.only(TargetPlatform.windows));
-
-  testWidgets('hides the owner code field when no code is configured',
-      (tester) async {
-    SharedPreferences.setMockInitialValues({});
-    final service = PremiumService(
-      purchaseProductId: '',
-      ownerCode: '',
-      publishEntitlement: (_) async {},
-    );
-    addTearDown(service.dispose);
-
-    await tester.pumpWidget(MaterialApp(home: PremiumPage(service: service)));
-    await tester.pumpAndSettle();
-
-    expect(find.byKey(const Key('premium_play_placeholder')), findsOneWidget);
-    expect(find.text('premium.playComingSoon'.tr()), findsOneWidget);
-    expect(find.text('premium.restore'.tr()), findsNothing);
-    expect(find.text('premium.retryPlay'.tr()), findsNothing);
-    expect(service.playConfigured, isFalse);
-    expect(find.byType(TextField, skipOffstage: false), findsNothing);
-  });
-
-  testWidgets('offers an opt-in ad and reopens the offer at reward expiry',
-      (tester) async {
-    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
-    SharedPreferences.setMockInitialValues({});
-    var now = DateTime.utc(2026, 12, 14);
-    final ad = _EarnedRewardAd();
-    final service = PremiumService(
-      purchaseProductId: '',
-      ownerCode: '',
-      rewardAd: ad,
-      now: () => now,
-      publishEntitlement: (_) async {},
-    );
-    addTearDown(service.dispose);
-    await tester.pumpWidget(MaterialApp(home: PremiumPage(service: service)));
-    await tester.pumpAndSettle();
-
-    final offer = find.text('premium.rewardAction'.tr());
-    final active = find.byKey(const Key('premium_active_status'));
-    expect(offer, findsOneWidget);
-    expect(ad.shows, 0);
-    await tester.tap(offer);
-    await tester.pumpAndSettle();
-    expect(ad.shows, 1);
-    await tester.tap(find.byKey(const Key('premium_unlock_celebration_close')));
-    await tester.pumpAndSettle();
-    expect(active, findsOneWidget);
-    expect(offer, findsNothing);
-
-    now = now.add(const Duration(minutes: 30));
-    await tester.pump(const Duration(minutes: 30));
-    expect(active, findsNothing);
-    expect(offer, findsOneWidget);
-    expect(ad.shows, 1);
-  });
 
   testWidgets(
     'shows unlock celebration only on a locked to unlocked transition',
     (tester) async {
       SharedPreferences.setMockInitialValues({});
-      final service = PremiumService(
-        ownerCode: _testOwnerCode,
-        publishEntitlement: (_) async {},
-      );
+      final service = PremiumService(publishEntitlement: (_) async {});
       addTearDown(service.dispose);
 
       await tester.pumpWidget(MaterialApp(home: PremiumPage(service: service)));
@@ -201,7 +114,7 @@ void main() {
       expect(find.byKey(const Key('premium_unlock_celebration')), findsNothing);
       expect(find.byKey(const Key('premium_active_status')), findsNothing);
 
-      await service.unlockWithOwnerCode(_testOwnerCode);
+      await service.unlockWithOwnerCode('123456');
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 100));
       expect(
@@ -256,10 +169,7 @@ void main() {
     'features have separate themed cards and unlocked cards lose badges',
     (tester) async {
       SharedPreferences.setMockInitialValues({});
-      final service = PremiumService(
-        ownerCode: _testOwnerCode,
-        publishEntitlement: (_) async {},
-      );
+      final service = PremiumService(publishEntitlement: (_) async {});
       addTearDown(service.dispose);
       tester.view.physicalSize = const Size(320, 640);
       tester.view.devicePixelRatio = 1;
@@ -274,10 +184,6 @@ void main() {
         ),
       );
       await tester.pumpAndSettle();
-      await tester.scrollUntilVisible(
-        find.byKey(const Key('premium_feature_notesWidget')),
-        100,
-      );
       const features = [
         'notesWidget',
         'quickWidget',
@@ -309,9 +215,7 @@ void main() {
         find.byIcon(Icons.workspace_premium_rounded),
         findsNWidgets(features.length),
       );
-      await tester.drag(find.byType(ListView), const Offset(0, 900));
-      await tester.pumpAndSettle();
-      await service.unlockWithOwnerCode(_testOwnerCode);
+      await service.unlockWithOwnerCode('123456');
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 100));
       await tester.tap(

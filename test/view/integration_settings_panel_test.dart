@@ -2,6 +2,7 @@ import 'package:clock_analog/services/backup_share_service.dart';
 import 'package:clock_analog/services/portable_backup_service.dart';
 import 'package:clock_analog/services/premium_service.dart';
 import 'package:clock_analog/view/settings_view/integration_settings_panel.dart';
+import 'package:clock_analog/view/settings_view/premium_page.dart';
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter_neumorphic_plus/flutter_neumorphic.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -90,18 +91,6 @@ void main() {
     addTearDown(() => FilePickerPlatform.instance = original);
   });
 
-  testWidgets('unencrypted backup appears between encrypted backup and restore',
-      (tester) async {
-    await _pumpPanel(tester, unlocked: true);
-    final encrypted = find.byKey(const Key('backup_encrypted_export_btn'));
-    final plain = find.byKey(const Key('backup_plain_export_btn'));
-    final restore = find.byKey(const Key('backup_restore_btn'));
-    expect(find.text('Şifresiz yedek oluştur'), findsOneWidget);
-    expect(
-        tester.getCenter(encrypted).dy, lessThan(tester.getCenter(plain).dy));
-    expect(tester.getCenter(plain).dy, lessThan(tester.getCenter(restore).dy));
-  });
-
   testWidgets('locked backup actions open Premium before starting',
       (tester) async {
     var keepPicks = 0;
@@ -121,10 +110,9 @@ void main() {
       'keep_import_guide_btn',
     ]) {
       await _tapAction(tester, key);
-      final rewardDialog = find.byKey(const Key('premium-reward-dialog'));
-      expect(rewardDialog, findsOneWidget);
-      await tester.tap(find.byKey(const Key('premium-reward-decline')));
-      await tester.pumpAndSettle();
+      final premiumPage = find.byType(PremiumPage);
+      expect(premiumPage, findsOneWidget);
+      Navigator.of(tester.element(premiumPage)).pop();
       await tester.pumpAndSettle();
       expect(find.byType(AlertDialog), findsNothing);
       expect(find.byType(BottomSheet), findsNothing);
@@ -160,7 +148,7 @@ void main() {
     await _tapAction(tester, 'keep_import_guide_btn');
     await _tapAction(tester, 'keep_sheet_pick_file_btn');
     expect(keepPicks, 1);
-    expect(find.byKey(const Key('premium-reward-dialog')), findsNothing);
+    expect(find.byType(PremiumPage), findsNothing);
   });
 
   testWidgets('Android restore accepts unknown MIME and validates extension',

@@ -1,6 +1,5 @@
 import 'package:clock_analog/core/logger.dart';
 import 'package:clock_analog/model/note_model.dart';
-import 'package:clock_analog/utils/localization_utils.dart';
 import 'package:flutter/services.dart';
 
 class CallNotificationAction {
@@ -50,9 +49,8 @@ class CallNotificationService {
       await _channel.invokeMethod<void>('setCallUiVisible', {
         'noteId': note.id,
         'alarmId': alarmId,
-        'callerName': snoozed
-            ? '${note.contactName} ${trOrFallback('call.snoozedSuffix', '(Ertelendi)')}'
-            : note.contactName,
+        'callerName':
+            snoozed ? '${note.contactName} (Ertelendi)' : note.contactName,
         'body': note.title,
         'contactImagePath': note.callerNotificationImagePath,
         'snoozed': snoozed,

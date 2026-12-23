@@ -69,86 +69,54 @@ class Alarm {
   /// Checks if some alarms were set on previous session.
   /// If it's the case then reschedules them.
   static Future<void> checkAlarm() async {
-    final alarms = await AlarmStorage.getSavedAlarms(forceReload: true);
+    final alarms = await getAlarms();
 
     if (iOS) await stopAll();
 
-    // Pass 1: restore any live native ringing alarms before rescheduling future
-    // backlog, regardless of clock skew around due time.
-    final liveRingingIds = <int>{};
-    for (final alarm in alarms) {
-      if (!alarm.notificationSettings.androidNotificationOnly &&
+    // Recover due calls before rescheduling the rest of the Android backlog.
+    final cutoff = DateTime.now().add(const Duration(seconds: 1));
+    bool dueCall(AlarmSettings alarm) =>
+        !alarm.notificationSettings.androidNotificationOnly &&
+        !alarm.dateTime.isAfter(cutoff);
+    final ordered = android
+        ? alarms.where(dueCall).followedBy(alarms.where((a) => !dueCall(a)))
+        : alarms;
+
+    for (final alarm in ordered) {
+      final now = DateTime.now();
+      // Older Android versions of this plugin rounded down the trigger delay
+      // to whole seconds. Preserve a live ring when opening slightly early.
+      final ringingCutoff = android ? now.add(const Duration(seconds: 1)) : now;
+      if (!alarm.dateTime.isAfter(ringingCutoff) &&
+          !alarm.notificationSettings.androidNotificationOnly &&
           await Alarm.isRinging(alarm.id)) {
-        liveRingingIds.add(alarm.id);
         _ringing.add(_ringing.value.add(alarm));
         ringStream.add(alarm);
-      }
-    }
-
-    // Pass 2: reschedule remaining future alarms and stop expired idle alarms.
-    for (final alarm in alarms) {
-      if (liveRingingIds.contains(alarm.id)) continue;
-      final now = DateTime.now();
-      final call = !iOS && !alarm.notificationSettings.androidNotificationOnly;
-      if (call && !alarm.dateTime.isAfter(now)) {
-        // Delivery may have started after pass 1, including while Android
-        // is still bringing up the foreground service.
-        if (await isRinging(alarm.id)) {
-          if (!_ringing.value.containsId(alarm.id)) alarmRang(alarm);
-          continue;
-        }
-        if (now.difference(alarm.dateTime) < const Duration(minutes: 2)) {
-          continue;
-        }
-      }
-      try {
-        if (alarm.dateTime.isAfter(now)) {
-          if (iOS) {
-            await set(alarmSettings: alarm);
-          } else {
-            // AlarmManager replaces matching PendingIntents atomically.
-            // Never send a stop command for a startup refresh.
-            final current = await AlarmStorage.getSavedAlarm(alarm.id);
-            if (current == null || current.dateTime != alarm.dateTime) continue;
-            if (await AndroidAlarm().setAlarm(current) &&
-                !_ringing.value.containsId(current.id)) {
-              _scheduled.add(_scheduled.value.add(current));
-            }
-          }
-        } else {
-          await stop(alarm.id);
-        }
-      } catch (error, stack) {
-        _log.severe('Could not refresh alarm ${alarm.id}', error, stack);
+      } else if (alarm.dateTime.isAfter(now)) {
+        await set(alarmSettings: alarm);
+      } else {
+        await stop(alarm.id);
       }
     }
   }
 
   /// Schedules an alarm with given [alarmSettings] with its notification.
   ///
-  /// Only replace the requested ID. Never cancel a different note's alarm.
+  /// Replaces a matching ID. Ringing alarms also replace another ringing
+  /// alarm in the same second. Notification-only reminders can coexist.
   static Future<bool> set({required AlarmSettings alarmSettings}) async {
     alarmSettingsValidation(alarmSettings);
 
-    if (iOS && await AlarmStorage.getSavedAlarm(alarmSettings.id) != null) {
-      await Alarm.stop(alarmSettings.id);
+    final conflicts = await AlarmStorage.getConflictingAlarmIds(alarmSettings);
+    for (final id in conflicts) {
+      await Alarm.stop(id);
     }
 
-    final previous = await AlarmStorage.saveAlarm(alarmSettings);
-    final sameSlot = previous != null &&
-        previous.dateTime.millisecondsSinceEpoch ==
-            alarmSettings.dateTime.millisecondsSinceEpoch &&
-        previous.notificationSettings.androidNoteId ==
-            alarmSettings.notificationSettings.androidNoteId &&
-        previous.notificationSettings.androidNotificationOnly ==
-            alarmSettings.notificationSettings.androidNotificationOnly;
+    await AlarmStorage.saveAlarm(alarmSettings);
 
     final success = iOS
         ? await IOSAlarm().setAlarm(alarmSettings)
-        : await AndroidAlarm().setAlarm(
-            alarmSettings,
-            preserveOnFailure: sameSlot,
-          );
+        : await AndroidAlarm().setAlarm(alarmSettings);
 
     if (success) {
       _scheduled.add(_scheduled.value.add(alarmSettings));

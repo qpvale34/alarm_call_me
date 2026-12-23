@@ -200,6 +200,7 @@ class UserCustomizationPreferences {
   // --- Note Editor Defaults ---
   final String defaultContactId;
   final String? defaultRingtonePath;
+  final bool autoFocusContentOnNewNote;
   final bool showInfoBannerInEditor;
   final bool showHomeInfoBanner;
   final NoteTextColorPalette noteTextColorPalette;
@@ -227,6 +228,7 @@ class UserCustomizationPreferences {
     this.confirmExitCall = true,
     this.defaultContactId = 'assistant',
     this.defaultRingtonePath,
+    this.autoFocusContentOnNewNote = true,
     this.showInfoBannerInEditor = true,
     this.showHomeInfoBanner = false,
     this.noteTextColorPalette = NoteTextColorPalette.turquoise,
@@ -257,6 +259,7 @@ class UserCustomizationPreferences {
     String? defaultContactId,
     String? defaultRingtonePath,
     bool clearDefaultRingtonePath = false,
+    bool? autoFocusContentOnNewNote,
     bool? showInfoBannerInEditor,
     bool? showHomeInfoBanner,
     NoteTextColorPalette? noteTextColorPalette,
@@ -292,6 +295,8 @@ class UserCustomizationPreferences {
       defaultRingtonePath: clearDefaultRingtonePath
           ? null
           : (defaultRingtonePath ?? this.defaultRingtonePath),
+      autoFocusContentOnNewNote:
+          autoFocusContentOnNewNote ?? this.autoFocusContentOnNewNote,
       showInfoBannerInEditor:
           showInfoBannerInEditor ?? this.showInfoBannerInEditor,
       showHomeInfoBanner: showHomeInfoBanner ?? this.showHomeInfoBanner,
@@ -306,7 +311,7 @@ class UserCustomizationPreferences {
     final safeSnooze =
         cleanedSnooze.isEmpty ? defaultSnoozePresets : cleanedSnooze;
     final safeLang =
-        const <String>{'auto', 'tr', 'en'}.contains(readingLanguageMode)
+        const <String>{'auto', 'tr', 'en', 'ar'}.contains(readingLanguageMode)
             ? readingLanguageMode
             : 'auto';
 
@@ -348,6 +353,7 @@ class VoiceCustomizationService {
   static const String _kConfirmExit = 'pref_call_confirm_exit';
   static const String _kDefaultContact = 'pref_editor_default_contact_id';
   static const String _kDefaultRingtone = 'pref_editor_default_ringtone';
+  static const String _kAutoFocusContent = 'pref_editor_auto_focus_content';
   static const String _kShowInfoBanner = 'pref_editor_show_info_banner';
   static const String _kShowHomeInfoBanner = 'pref_home_show_info_banner';
   static const String _kNoteTextColorPalette = 'pref_note_text_color_palette';
@@ -390,6 +396,7 @@ class VoiceCustomizationService {
         confirmExitCall: prefs.getBool(_kConfirmExit) ?? true,
         defaultContactId: prefs.getString(_kDefaultContact) ?? 'assistant',
         defaultRingtonePath: prefs.getString(_kDefaultRingtone),
+        autoFocusContentOnNewNote: prefs.getBool(_kAutoFocusContent) ?? true,
         showInfoBannerInEditor: prefs.getBool(_kShowInfoBanner) ?? true,
         showHomeInfoBanner: prefs.getBool(_kShowHomeInfoBanner) ?? false,
         noteTextColorPalette: NoteTextColorPalette.fromStorage(
@@ -446,6 +453,10 @@ class VoiceCustomizationService {
         prefs,
         _kDefaultRingtone,
         sanitized.defaultRingtonePath,
+      );
+      await prefs.setBool(
+        _kAutoFocusContent,
+        sanitized.autoFocusContentOnNewNote,
       );
       await prefs.setBool(_kShowInfoBanner, sanitized.showInfoBannerInEditor);
       await prefs.setBool(_kShowHomeInfoBanner, sanitized.showHomeInfoBanner);

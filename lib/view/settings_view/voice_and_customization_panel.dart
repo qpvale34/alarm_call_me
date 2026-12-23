@@ -46,6 +46,7 @@ class _VoiceAndCustomizationPanelState extends State<VoiceAndCustomizationPanel>
   static const _languageNames = {
     'tr': 'Türkçe',
     'en': 'English',
+    'ar': 'العربية',
   };
 
   late final VoiceCustomizationService _prefsService =
@@ -934,6 +935,21 @@ class _VoiceAndCustomizationPanelState extends State<VoiceAndCustomizationPanel>
             ),
             value: prefs.confirmExitCall,
             onChanged: (v) => _updatePrefs(prefs.copyWith(confirmExitCall: v)),
+          ),
+          SwitchListTile(
+            key: const Key('auto_focus_content_switch'),
+            contentPadding: EdgeInsets.zero,
+            dense: true,
+            title: Text(
+              trOrFallback(
+                'voiceStudio.autoFocusEditor',
+                'Yeni not açılınca klavyeyi otomatik göster',
+              ),
+              style: const TextStyle(fontSize: 13),
+            ),
+            value: prefs.autoFocusContentOnNewNote,
+            onChanged: (v) =>
+                _updatePrefs(prefs.copyWith(autoFocusContentOnNewNote: v)),
           ),
           SwitchListTile(
             key: const Key('show_info_banner_switch'),

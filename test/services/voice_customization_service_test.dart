@@ -5,29 +5,6 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 void main() {
   group('VoiceCustomizationService', () {
-    test('migrates legacy Arabic reading mode and keeps selected system voice',
-        () async {
-      SharedPreferences.setMockInitialValues(<String, Object>{
-        'pref_tts_reading_language': 'ar',
-        'pref_tts_system_voice_name': 'arabic-installed-voice',
-        'pref_tts_system_voice_locale': 'ar-SA',
-      });
-      final service = VoiceCustomizationService();
-      service.resetForTesting();
-
-      final migrated = await service.load(force: true);
-
-      expect(migrated.readingLanguageMode, 'auto');
-      expect(migrated.selectedSystemVoiceName, 'arabic-installed-voice');
-      expect(migrated.selectedSystemVoiceLocale, 'ar-SA');
-      expect(
-        UserCustomizationPreferences(readingLanguageMode: 'ar')
-            .sanitized()
-            .readingLanguageMode,
-        'auto',
-      );
-    });
-
     test('persists, clamps, and resets all voice & call preferences', () async {
       SharedPreferences.setMockInitialValues(<String, Object>{});
       final service = VoiceCustomizationService();
@@ -53,6 +30,7 @@ void main() {
           confirmExitCall: false,
           defaultContactId: 'doctor',
           defaultRingtonePath: 'assets/audio/tune.mp3',
+          autoFocusContentOnNewNote: false,
           showInfoBannerInEditor: false,
           titleColorPalette: NoteTextColorPalette.rose,
         ),
@@ -79,6 +57,7 @@ void main() {
       expect(reloaded.confirmExitCall, isFalse);
       expect(reloaded.defaultContactId, 'doctor');
       expect(reloaded.defaultRingtonePath, 'assets/audio/tune.mp3');
+      expect(reloaded.autoFocusContentOnNewNote, isFalse);
       expect(reloaded.showInfoBannerInEditor, isFalse);
       expect(reloaded.titleColorPalette, NoteTextColorPalette.rose);
       expect(reloaded.systemTtsRate, closeTo(0.8, 0.001));

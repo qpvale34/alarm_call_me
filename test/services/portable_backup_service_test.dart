@@ -257,10 +257,6 @@ void main() {
 
     expect(result.added, 4);
     expect(result.updated, 1);
-    expect(result.notificationFallbacks, 1);
-    expect(database.notes['future']!.deliveryMode, NoteDeliveryMode.call);
-    expect(database.notes['repeating']!.deliveryMode,
-        NoteDeliveryMode.notification);
     expect(alarms.operations, [
       'cancel elapsed',
       'schedule future',
@@ -291,11 +287,7 @@ void main() {
   test('round-trips encrypted media into private restore storage', () async {
     final voice = await File(p.join(temporaryDirectory.path, 'voice.aac'))
         .writeAsBytes([1, 2, 3]);
-    final secondVoice =
-        await File(p.join(temporaryDirectory.path, 'second.m4a'))
-            .writeAsBytes([4, 5, 6]);
     final original = _note('encrypted').copyWith(
-      voiceNotePaths: [secondVoice.path],
       isEnabled: true,
       voiceNotePath: voice.path,
       imagePaths: [p.join(temporaryDirectory.path, 'missing.png')],
@@ -319,8 +311,5 @@ void main() {
       p.join(temporaryDirectory.path, 'restored_media'),
     );
     expect(await File(restored.voiceNotePath!).readAsBytes(), [1, 2, 3]);
-    expect(restored.allVoiceNotePaths, hasLength(2));
-    expect(
-        await File(restored.allVoiceNotePaths.last).readAsBytes(), [4, 5, 6]);
   });
 }

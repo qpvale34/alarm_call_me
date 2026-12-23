@@ -8,16 +8,6 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
-  test(
-      'note TTS removes emoji sequences and preserves text, digits, punctuation',
-      () {
-    expect(
-      TtsService.removeEmojiSequences('Hi 👨‍👩‍👧‍👦! 🇹🇷 Call 123 😊'),
-      'Hi ! Call 123',
-    );
-    expect(TtsService.removeEmojiSequences('🎉👋🏽'), isEmpty);
-  });
-
   final messenger =
       TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
   const engineChannel = MethodChannel('flutter_tts');
@@ -292,7 +282,7 @@ void main() {
           return entry.key;
         });
         expect(
-          await TtsService().openAndroidInstallTtsData(languageCode: 'tr'),
+          await TtsService().openAndroidInstallTtsData(languageCode: 'ar'),
           entry.value,
         );
       }

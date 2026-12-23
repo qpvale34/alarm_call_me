@@ -255,11 +255,10 @@ class _IntegrationSettingsPanelState extends State<IntegrationSettingsPanel> {
           }
           _notify(
             trOrFallback('backup.restoreDone',
-                        '{added} not eklendi, {updated} güncellendi, {skipped} atlandı.')
-                    .replaceAll('{added}', '${restored.added}')
-                    .replaceAll('{updated}', '${restored.updated}')
-                    .replaceAll('{skipped}', '${restored.skipped}') +
-                _conflictNotice(restored.notificationFallbacks),
+                    '{added} not eklendi, {updated} güncellendi, {skipped} atlandı.')
+                .replaceAll('{added}', '${restored.added}')
+                .replaceAll('{updated}', '${restored.updated}')
+                .replaceAll('{skipped}', '${restored.skipped}'),
           );
         } on FormatException {
           _notify(
@@ -542,10 +541,9 @@ class _IntegrationSettingsPanelState extends State<IntegrationSettingsPanel> {
         );
         _notify(
           template
-                  .replaceAll('{added}', '${result.added}')
-                  .replaceAll('{updated}', '${result.updated}')
-                  .replaceAll('{media}', '${result.attachedMedia}') +
-              _conflictNotice(result.notificationFallbacks),
+              .replaceAll('{added}', '${result.added}')
+              .replaceAll('{updated}', '${result.updated}')
+              .replaceAll('{media}', '${result.attachedMedia}'),
         );
       } else {
         final template = trOrFallback(
@@ -554,10 +552,9 @@ class _IntegrationSettingsPanelState extends State<IntegrationSettingsPanel> {
         );
         _notify(
           template
-                  .replaceAll('{added}', '${result.added}')
-                  .replaceAll('{updated}', '${result.updated}')
-                  .replaceAll('{skipped}', '${result.skipped}') +
-              _conflictNotice(result.notificationFallbacks),
+              .replaceAll('{added}', '${result.added}')
+              .replaceAll('{updated}', '${result.updated}')
+              .replaceAll('{skipped}', '${result.skipped}'),
         );
       }
     } on KeepImportTooLargeException catch (error) {
@@ -700,10 +697,6 @@ class _IntegrationSettingsPanelState extends State<IntegrationSettingsPanel> {
     );
   }
 
-  String _conflictNotice(int count) => count == 0
-      ? ''
-      : ' ${trOrFallback('note.alarmImportConflict', 'Çakışan {count} alarm bildirim olarak ayarlandı.').replaceAll('{count}', '$count')}';
-
   @override
   Widget build(BuildContext context) {
     return Column(
@@ -734,21 +727,21 @@ class _IntegrationSettingsPanelState extends State<IntegrationSettingsPanel> {
               ),
               const SizedBox(height: 8),
               _neumorphicActionButton(
+                key: const Key('backup_restore_btn'),
+                onPressed: _busy ? null : _restoreBackup,
+                icon: const Icon(Icons.restore),
+                label: trOrFallback('backup.restore', 'Yedek Yükle'),
+                accent: Colors.pinkAccent,
+              ),
+              const SizedBox(height: 8),
+              _neumorphicActionButton(
                 key: const Key('backup_plain_export_btn'),
                 onPressed: _busy ? null : _sharePlainJson,
                 icon: const Icon(Icons.data_object),
                 label: trOrFallback(
                   'backup.plainExport',
-                  'Şifresiz yedek oluştur',
+                  'Düz JSON Yedek Oluştur',
                 ),
-                accent: Colors.pinkAccent,
-              ),
-              const SizedBox(height: 8),
-              _neumorphicActionButton(
-                key: const Key('backup_restore_btn'),
-                onPressed: _busy ? null : _restoreBackup,
-                icon: const Icon(Icons.restore),
-                label: trOrFallback('backup.restore', 'Yedek Yükle'),
                 accent: Colors.pinkAccent,
               ),
             ],

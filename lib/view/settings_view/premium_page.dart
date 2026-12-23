@@ -1,7 +1,6 @@
 import 'dart:async';
 
 import 'package:clock_analog/services/ad_consent_service.dart';
-import 'package:clock_analog/services/ad_policy.dart';
 import 'package:clock_analog/services/premium_service.dart';
 import 'package:clock_analog/view/common_widget/premium_badge.dart';
 import 'package:clock_analog/view/common_widget/neumorphic_controls.dart';
@@ -38,7 +37,6 @@ class _PremiumPageState extends State<PremiumPage> {
   bool _wasUnlocked = false;
   bool _celebrationOpen = false;
   String? _codeError;
-  String? _rewardMessage;
 
   @override
   void initState() {
@@ -46,9 +44,7 @@ class _PremiumPageState extends State<PremiumPage> {
     _premium = widget.service ?? PremiumService.instance;
     _premium.addListener(_onPremiumChanged);
     _onPremiumChanged();
-    unawaited(_premium.playConfigured
-        ? _premium.loadProduct()
-        : _premium.initialize());
+    unawaited(_premium.loadProduct());
     unawaited(_consent.refreshPrivacyOptions());
   }
 
@@ -92,27 +88,8 @@ class _PremiumPageState extends State<PremiumPage> {
     }
   }
 
-  Future<void> _watchRewardAd() async {
-    setState(() => _rewardMessage = null);
-    final status = await _premium.watchRewardAd(
-      canShow: () =>
-          mounted &&
-          WidgetsBinding.instance.lifecycleState == AppLifecycleState.resumed &&
-          ModalRoute.of(context)?.isCurrent == true,
-    );
-    if (!mounted) return;
-    setState(() {
-      _rewardMessage = switch (status) {
-        PremiumRewardStatus.unavailable => 'premium.rewardUnavailable',
-        PremiumRewardStatus.dismissed => 'premium.rewardDismissed',
-        PremiumRewardStatus.failed => 'premium.rewardFailed',
-        PremiumRewardStatus.granted || PremiumRewardStatus.ignored => null,
-      };
-    });
-  }
-
   void _onPremiumChanged() {
-    if (!_premium.ready || _premium.rewardAdBusy) return;
+    if (!_premium.ready) return;
     if (!_entitlementBaselineSet) {
       _entitlementBaselineSet = true;
       _wasUnlocked = _premium.unlocked;
@@ -126,10 +103,7 @@ class _PremiumPageState extends State<PremiumPage> {
     if (_celebrationOpen) return;
     _celebrationOpen = true;
     WidgetsBinding.instance.addPostFrameCallback((_) async {
-      if (!mounted || ModalRoute.of(context)?.isCurrent != true) {
-        _celebrationOpen = false;
-        return;
-      }
+      if (!mounted) return;
       await showDialog<void>(
         context: context,
         builder: (_) => const PremiumUnlockCelebration(),
@@ -227,9 +201,6 @@ class _PremiumPageState extends State<PremiumPage> {
           builder: (context, _) {
             final price = _premium.price;
             final billingMessage = _billingMessage;
-            final rewardExpiry = _premium.rewardExpiry;
-            final temporary =
-                !_premium.permanentlyUnlocked && rewardExpiry != null;
             return ListView(
               padding: const EdgeInsets.fromLTRB(20, 12, 20, 28),
               children: [
@@ -264,47 +235,7 @@ class _PremiumPageState extends State<PremiumPage> {
                           ],
                         ),
                         const SizedBox(height: 12),
-                        Text(temporary
-                            ? 'premium.rewardActive'.tr(args: [
-                                DateFormat.yMMMd(
-                                  Localizations.localeOf(context).toString(),
-                                ).add_jm().format(rewardExpiry.toLocal()),
-                              ])
-                            : 'premium.activeStatusMessage'.tr()),
-                      ],
-                    ),
-                  ),
-                  const SizedBox(height: 16),
-                ],
-                if (_premium.ready &&
-                    !_premium.unlocked &&
-                    _premium.rewardAdAvailable) ...[
-                  _card(
-                    Column(
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      children: [
-                        Text('premium.rewardDescription'.tr()),
-                        const SizedBox(height: 8),
-                        _action(
-                          'premium.rewardAction'.tr(),
-                          _premium.rewardAdBusy || _openingPrivacyOptions
-                              ? null
-                              : _watchRewardAd,
-                          primary: true,
-                        ),
-                        if (_premium.rewardAdBusy)
-                          const LinearProgressIndicator(),
-                        if (AdPolicy.usingTestAds)
-                          Text(
-                            'premium.testAdDescription'.tr(),
-                            textAlign: TextAlign.center,
-                            style: theme.bodySmall,
-                          ),
-                        if (_rewardMessage case final message?)
-                          Semantics(
-                            liveRegion: true,
-                            child: Text(message.tr()),
-                          ),
+                        Text('premium.activeStatusMessage'.tr()),
                       ],
                     ),
                   ),
@@ -313,21 +244,6 @@ class _PremiumPageState extends State<PremiumPage> {
                 Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    if (_premium.ready &&
-                        !_premium.permanentlyUnlocked &&
-                        !_premium.playConfigured)
-                      _featureCard(
-                        key: const Key('premium_play_placeholder'),
-                        contentPadding: EdgeInsets.zero,
-                        leading: NeumorphicIconBadge(
-                          icon: Icons.shop_outlined,
-                          iconColor: primary,
-                          size: 40,
-                          iconSize: 22,
-                        ),
-                        title: Text('premium.playPlaceholderTitle'.tr()),
-                        subtitle: Text('premium.playComingSoon'.tr()),
-                      ),
                     _featureCard(
                       key: const Key('premium_feature_notesWidget'),
                       contentPadding: EdgeInsets.zero,
@@ -438,46 +354,46 @@ class _PremiumPageState extends State<PremiumPage> {
                 if (!_premium.ready) ...[
                   const SizedBox(height: 20),
                   const Center(child: CircularProgressIndicator()),
-                ] else if (!_premium.permanentlyUnlocked) ...[
-                  if (_premium.playConfigured) ...[
-                    const SizedBox(height: 16),
-                    _card(
-                      Column(
-                        crossAxisAlignment: CrossAxisAlignment.stretch,
-                        children: [
-                          Text('premium.oneTime'.tr(),
-                              style: theme.titleMedium),
-                          const SizedBox(height: 8),
-                          if (_premium.busy) const LinearProgressIndicator(),
-                          if (price != null)
-                            _action(
-                              'premium.buy'.tr(args: [price]),
-                              _premium.busy ||
-                                      _premium.billingStatus ==
-                                          PremiumBillingStatus.pending
-                                  ? null
-                                  : _premium.buy,
-                              primary: true,
-                            )
-                          else if (!_premium.busy &&
-                              _premium.billingStatus !=
-                                  PremiumBillingStatus.pending)
-                            _action(
-                                'premium.retryPlay'.tr(), _premium.loadProduct),
+                ] else if (!_premium.unlocked) ...[
+                  const SizedBox(height: 16),
+                  _card(
+                    Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        Text('premium.oneTime'.tr(), style: theme.titleMedium),
+                        const SizedBox(height: 8),
+                        if (_premium.busy) const LinearProgressIndicator(),
+                        if (price != null)
+                          _action(
+                            'premium.buy'.tr(args: [price]),
+                            _premium.busy ||
+                                    _premium.billingStatus ==
+                                        PremiumBillingStatus.pending
+                                ? null
+                                : _premium.buy,
+                            primary: true,
+                          )
+                        else if (!_premium.playConfigured)
+                          Text('premium.playUnavailable'.tr())
+                        else if (!_premium.busy &&
+                            _premium.billingStatus !=
+                                PremiumBillingStatus.pending)
+                          _action(
+                              'premium.retryPlay'.tr(), _premium.loadProduct),
+                        if (_premium.playConfigured)
                           TextButton(
                             onPressed: _premium.busy ? null : _premium.restore,
                             child: Text('premium.restore'.tr()),
                           ),
-                          if (billingMessage != null)
-                            Semantics(
-                              liveRegion: true,
-                              child: Text(billingMessage.tr()),
-                            ),
-                        ],
-                      ),
+                        if (billingMessage != null)
+                          Semantics(
+                            liveRegion: true,
+                            child: Text(billingMessage.tr()),
+                          ),
+                      ],
                     ),
-                  ],
-                  if (_premium.ownerCodeAvailable) ...[
+                  ),
+                  if (PremiumService.ownerCodeEnabled) ...[
                     const SizedBox(height: 16),
                     _card(
                       Column(
@@ -509,9 +425,7 @@ class _PremiumPageState extends State<PremiumPage> {
                   const SizedBox(height: 16),
                   _action(
                     'premium.adPrivacy'.tr(),
-                    _openingPrivacyOptions || _premium.rewardAdBusy
-                        ? null
-                        : _openPrivacyOptions,
+                    _openingPrivacyOptions ? null : _openPrivacyOptions,
                   ),
                 ],
               ],

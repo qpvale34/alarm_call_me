@@ -1,10 +1,7 @@
 import 'dart:async';
 
 import 'package:clock_analog/core/logger.dart';
-import 'package:clock_analog/services/ad_policy.dart';
-import 'package:clock_analog/services/premium_reward_ad.dart';
 import 'package:flutter/foundation.dart';
-import 'package:flutter/widgets.dart';
 import 'package:home_widget/home_widget.dart';
 import 'package:in_app_purchase/in_app_purchase.dart';
 import 'package:in_app_purchase_android/billing_client_wrappers.dart';
@@ -13,40 +10,27 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 enum PremiumBillingStatus { idle, pending, canceled, failed, restoreRequested }
 
-enum PremiumRewardStatus { granted, unavailable, dismissed, failed, ignored }
-
-class PremiumService extends ChangeNotifier with WidgetsBindingObserver {
+class PremiumService extends ChangeNotifier {
   PremiumService({
     InAppPurchase? billing,
     String purchaseProductId = productId,
-    String ownerCode = _configuredOwnerCode,
     Future<void> Function(bool)? publishEntitlement,
-    PremiumRewardAd rewardAd = const PremiumRewardAd(),
-    DateTime Function()? now,
   })  : _billing = billing,
         _productId = purchaseProductId,
-        _ownerCode = ownerCode,
-        _publishEntitlement = publishEntitlement,
-        _rewardAd = rewardAd,
-        _now = now ?? DateTime.now;
+        _publishEntitlement = publishEntitlement ?? _publishToWidgets;
 
   static final PremiumService instance = PremiumService();
 
   static const productId = String.fromEnvironment('PREMIUM_PLAY_PRODUCT_ID');
-  static const _configuredOwnerCode =
+  static const _ownerCode =
       String.fromEnvironment('PREMIUM_OWNER_CODE', defaultValue: '123456');
   static const ownerCodeEnabled =
       bool.fromEnvironment('PREMIUM_OWNER_CODE_ENABLED', defaultValue: true);
   static const _key = 'premium_unlocked';
-  static const _rewardExpiryKey = 'premium_reward_expires_at';
-  static const _rewardDuration = Duration(minutes: 30);
 
   final InAppPurchase? _billing;
   final String _productId;
-  final String _ownerCode;
-  final Future<void> Function(bool)? _publishEntitlement;
-  final PremiumRewardAd _rewardAd;
-  final DateTime Function() _now;
+  final Future<void> Function(bool) _publishEntitlement;
   StreamSubscription<List<PurchaseDetails>>? _purchases;
   Future<void>? _initialization;
   Future<void> _purchaseUpdates = Future<void>.value();
@@ -54,33 +38,18 @@ class PremiumService extends ChangeNotifier with WidgetsBindingObserver {
   bool _disposed = false;
 
   bool _ready = false;
-  bool _permanentlyUnlocked = false;
-  bool _rewardAdBusy = false;
-  DateTime? _rewardExpiry;
-  Timer? _rewardExpiryTimer;
-  WidgetsBinding? _binding;
+  bool _unlocked = false;
   bool _busy = false;
   ProductDetails? _product;
   PremiumBillingStatus _billingStatus = PremiumBillingStatus.idle;
 
   bool get ready => _ready;
-  bool get unlocked => _permanentlyUnlocked || rewardExpiry != null;
-  bool get permanentlyUnlocked => _permanentlyUnlocked;
-  bool get rewardAdAvailable => _rewardAd.available;
-  bool get rewardAdBusy => _rewardAdBusy;
-  DateTime? get rewardExpiry {
-    final expiry = _rewardExpiry;
-    return expiry != null && expiry.isAfter(_now()) ? expiry : null;
-  }
-
+  bool get unlocked => _unlocked;
   bool get busy => _busy;
-  bool get ownerCodeAvailable =>
-      ownerCodeEnabled && _ownerCode.trim().isNotEmpty;
   String? get price => _product?.price;
   PremiumBillingStatus get billingStatus => _billingStatus;
   bool get playConfigured =>
       _productId.trim().isNotEmpty &&
-      (_billing != null || !AdPolicy.usingTestAds) &&
       !kIsWeb &&
       defaultTargetPlatform == TargetPlatform.android;
 
@@ -93,14 +62,7 @@ class PremiumService extends ChangeNotifier with WidgetsBindingObserver {
   Future<void> _load() async {
     try {
       final prefs = await SharedPreferences.getInstance();
-      if (_disposed) return;
-      _permanentlyUnlocked = prefs.getBool(_key) ?? false;
-      final expiry = prefs.getInt(_rewardExpiryKey);
-      if (expiry != null) {
-        _rewardExpiry =
-            DateTime.fromMillisecondsSinceEpoch(expiry, isUtc: true);
-        _scheduleRewardExpiry();
-      }
+      _unlocked = prefs.getBool(_key) ?? false;
       if (playConfigured && !_disposed) {
         _purchases = _store.purchaseStream.listen(
           (updates) {
@@ -122,7 +84,7 @@ class PremiumService extends ChangeNotifier with WidgetsBindingObserver {
   }
 
   Future<bool> unlockWithOwnerCode(String code) async {
-    if (!ownerCodeAvailable || code.trim() != _ownerCode) {
+    if (!ownerCodeEnabled || _ownerCode.isEmpty || code.trim() != _ownerCode) {
       return false;
     }
     await initialize();
@@ -130,87 +92,10 @@ class PremiumService extends ChangeNotifier with WidgetsBindingObserver {
     return true;
   }
 
-  Future<PremiumRewardStatus> watchRewardAd({bool Function()? canShow}) async {
-    await initialize();
-    if (_disposed || _rewardAdBusy || unlocked) {
-      return PremiumRewardStatus.ignored;
-    }
-    if (!rewardAdAvailable) return PremiumRewardStatus.unavailable;
-
-    _rewardAdBusy = true;
-    _notify();
-    Future<PremiumRewardStatus>? grant;
-    var acceptingReward = true;
-    try {
-      final result = await _rewardAd.show(
-        onEarned: () {
-          if (acceptingReward) grant ??= _grantReward();
-        },
-        canShow: () => !_disposed && !unlocked && (canShow?.call() ?? true),
-      );
-      acceptingReward = false;
-      return await grant ??
-          (result == PremiumRewardAdResult.dismissed
-              ? PremiumRewardStatus.dismissed
-              : PremiumRewardStatus.unavailable);
-    } catch (error, stackTrace) {
-      acceptingReward = false;
-      AppLogger.error('Could not show Premium rewarded ad', error, stackTrace);
-      return await grant ?? PremiumRewardStatus.unavailable;
-    } finally {
-      _rewardAdBusy = false;
-      _notify();
-    }
-  }
-
-  Future<PremiumRewardStatus> _grantReward() async {
-    if (_disposed || unlocked) return PremiumRewardStatus.ignored;
-    final expiry = _now().toUtc().add(_rewardDuration);
-    try {
-      final prefs = await SharedPreferences.getInstance();
-      if (!await prefs.setInt(
-          _rewardExpiryKey, expiry.millisecondsSinceEpoch)) {
-        throw StateError('Could not persist Premium reward expiry');
-      }
-      if (!_disposed) {
-        _rewardExpiry = expiry;
-        _scheduleRewardExpiry();
-        _notify();
-        await _refreshWidgets();
-      }
-      return PremiumRewardStatus.granted;
-    } catch (error, stackTrace) {
-      AppLogger.error('Could not save Premium reward', error, stackTrace);
-      return PremiumRewardStatus.failed;
-    }
-  }
-
-  void _scheduleRewardExpiry() {
-    _rewardExpiryTimer?.cancel();
-    final expiry = _rewardExpiry;
-    if (expiry == null) return;
-    final remaining = expiry.difference(_now());
-    if (remaining <= Duration.zero) {
-      _rewardExpiry = null;
-      if (_ready) {
-        _notify();
-        unawaited(_refreshWidgets());
-      }
-      return;
-    }
-    _binding ??= WidgetsBinding.instance..addObserver(this);
-    _rewardExpiryTimer = Timer(remaining, _scheduleRewardExpiry);
-  }
-
-  @override
-  void didChangeAppLifecycleState(AppLifecycleState state) {
-    if (state == AppLifecycleState.resumed) _scheduleRewardExpiry();
-  }
-
   Future<void> loadProduct() async {
     await initialize();
     if (!playConfigured ||
-        _permanentlyUnlocked ||
+        _unlocked ||
         _busy ||
         _disposed ||
         _billingStatus == PremiumBillingStatus.pending) {
@@ -235,7 +120,7 @@ class PremiumService extends ChangeNotifier with WidgetsBindingObserver {
   Future<void> buy() async {
     final product = _product;
     if (product == null ||
-        _permanentlyUnlocked ||
+        _unlocked ||
         _busy ||
         _disposed ||
         _billingStatus == PremiumBillingStatus.pending) {
@@ -322,12 +207,12 @@ class PremiumService extends ChangeNotifier with WidgetsBindingObserver {
   }
 
   Future<void> _grantEntitlement() async {
-    if (!_permanentlyUnlocked) {
+    if (!_unlocked) {
       final prefs = await SharedPreferences.getInstance();
       if (!await prefs.setBool(_key, true)) {
         throw StateError('Could not persist Premium entitlement');
       }
-      _permanentlyUnlocked = true;
+      _unlocked = true;
       _notify();
     }
     await _refreshWidgets();
@@ -336,7 +221,7 @@ class PremiumService extends ChangeNotifier with WidgetsBindingObserver {
   Future<void> _refreshWidgets() {
     _widgetUpdates = _widgetUpdates.then((_) async {
       try {
-        await (_publishEntitlement?.call(unlocked) ?? _publishToWidgets())
+        await _publishEntitlement(_unlocked)
             .timeout(const Duration(seconds: 5));
       } catch (error, stackTrace) {
         AppLogger.error('Premium widget sync failed', error, stackTrace);
@@ -345,28 +230,16 @@ class PremiumService extends ChangeNotifier with WidgetsBindingObserver {
     return _widgetUpdates;
   }
 
-  Future<void> _publishToWidgets() async {
+  static Future<void> _publishToWidgets(bool unlocked) async {
     if (kIsWeb || defaultTargetPlatform != TargetPlatform.android) return;
-    final saved = await Future.wait([
-      HomeWidget.saveWidgetData<bool>(_key, _permanentlyUnlocked),
-      HomeWidget.saveWidgetData<String>(
-        _rewardExpiryKey,
-        rewardExpiry?.millisecondsSinceEpoch.toString(),
-        deleteFile: false,
-      ),
-    ]);
-    if (saved.contains(false) || saved.contains(null)) {
-      throw StateError('Could not sync Premium entitlement');
-    }
+    final saved = await HomeWidget.saveWidgetData<bool>(_key, unlocked);
+    if (saved != true) throw StateError('Could not sync Premium entitlement');
     await Future.wait([
       HomeWidget.updateWidget(
         qualifiedAndroidName: 'com.notecaller.app.HomeNoteWidgetProvider',
       ),
       HomeWidget.updateWidget(
         qualifiedAndroidName: 'com.notecaller.app.NaturalNoteWidgetProvider',
-      ),
-      HomeWidget.updateWidget(
-        qualifiedAndroidName: 'com.notecaller.app.QuickVoiceWidgetProvider',
       ),
     ]);
   }
@@ -384,8 +257,6 @@ class PremiumService extends ChangeNotifier with WidgetsBindingObserver {
   @override
   void dispose() {
     _disposed = true;
-    _rewardExpiryTimer?.cancel();
-    _binding?.removeObserver(this);
     unawaited(_purchases?.cancel());
     super.dispose();
   }

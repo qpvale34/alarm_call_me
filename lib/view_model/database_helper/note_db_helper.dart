@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io';
 
 import 'package:clock_analog/core/logger.dart';
@@ -10,17 +11,16 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:sqflite_sqlcipher/sqflite.dart';
 import 'package:uuid/uuid.dart';
 
-import 'recoverable_cipher_options.dart';
-
 /// Database helper for notes
 class NoteDbHelper {
-  static const schemaVersion = 17;
+  static const schemaVersion = 16;
   static final NoteDbHelper _instance = NoteDbHelper._internal();
   factory NoteDbHelper() => _instance;
   NoteDbHelper._internal();
   NoteDbHelper.forTesting();
 
-  Future<Database>? _opening;
+  Database? _db;
+  Completer<Database>? _initCompleter;
 
   static String? _cachedPassword;
   final _secureStorage = const FlutterSecureStorage();
@@ -99,14 +99,22 @@ class NoteDbHelper {
     }
   }
 
-  // All callers observe the same result, including the first open failure.
-  Future<Database> get db => _opening ??= _openOnce();
+  Future<Database> get db async {
+    if (_db != null) return _db!;
 
-  Future<Database> _openOnce() async {
+    if (_initCompleter != null) {
+      AppLogger.log('⏳ [NoteDbHelper] Waiting for existing initialization...');
+      return _initCompleter!.future;
+    }
+
+    _initCompleter = Completer<Database>();
     try {
-      return await _initDb();
-    } catch (_) {
-      _opening = null;
+      _db = await _initDb();
+      _initCompleter!.complete(_db);
+      return _db!;
+    } catch (e, stack) {
+      _initCompleter!.completeError(e, stack);
+      _initCompleter = null;
       rethrow;
     }
   }
@@ -126,7 +134,8 @@ class NoteDbHelper {
       AppLogger.log('🚀 [NoteDbHelper] Opening database with password...');
       var migrationStarted = false;
       try {
-        final options = RecoverableCipherOptions(
+        final database = await openDatabase(
+          path,
           password: password,
           version: schemaVersion,
           onCreate: (db, version) async {
@@ -160,7 +169,6 @@ class NoteDbHelper {
                 alarmSyncError TEXT,
                 snoozeUntil TEXT,
                 snoozeAlarmId INTEGER,
-            snoozeAsNotification INTEGER NOT NULL DEFAULT 0,
                 colorPalette TEXT,
                 titleColorPalette TEXT,
                 readerVoiceName TEXT,
@@ -176,10 +184,6 @@ class NoteDbHelper {
           },
           onUpgrade: (db, oldVersion, newVersion) async {
             migrationStarted = true;
-            if (oldVersion < 17) {
-              await _addColumnIfMissing(db, 'notes', 'snoozeAsNotification',
-                  'INTEGER NOT NULL DEFAULT 0');
-            }
             if (oldVersion < 15) await createTrashTable(db);
             if (oldVersion < 16) {
               await _addColumnIfMissing(db, 'notes', 'readerVoiceName', 'TEXT');
@@ -281,8 +285,6 @@ class NoteDbHelper {
             }
           },
         );
-        final database =
-            await databaseFactory.openDatabase(path, options: options);
         _isRecovering = false;
         AppLogger.log('🏁 [NoteDbHelper] Database initialization complete.');
         return database;
@@ -553,31 +555,21 @@ class NoteDbHelper {
     );
   }
 
-  Future<int> updateAlarmState(NoteModel note) =>
-      _writeAlarmState(note, checkRevision: false);
-
-  /// Startup and the background worker must not overwrite a more recent edit.
-  Future<int> updateAlarmStateIfCurrent(NoteModel note) =>
-      _writeAlarmState(note, checkRevision: true);
-
-  Future<int> _writeAlarmState(NoteModel note,
-      {required bool checkRevision}) async {
+  Future<int> updateAlarmState(NoteModel note) async {
     final dbClient = await db;
     return dbClient.update(
       'notes',
       {
-        if (checkRevision) 'deliveryMode': note.deliveryMode.name,
         'alarmSyncState': note.alarmSyncState.storageValue,
         'alarmSyncUpdatedAt': note.alarmSyncUpdatedAt?.toIso8601String(),
         'alarmSyncError': note.alarmSyncError,
         'snoozeDuration': note.snoozeDuration,
         'snoozeUntil': note.snoozeUntil?.toIso8601String(),
         'snoozeAlarmId': note.snoozeAlarmId,
-        'snoozeAsNotification': note.snoozeAsNotification ? 1 : 0,
         'updatedAt': DateTime.now().toIso8601String(),
       },
-      where: checkRevision ? 'id = ? AND updatedAt = ?' : 'id = ?',
-      whereArgs: [note.id, if (checkRevision) note.updatedAt.toIso8601String()],
+      where: 'id = ?',
+      whereArgs: [note.id],
     );
   }
 
@@ -589,7 +581,6 @@ class NoteDbHelper {
         'snoozeDuration': null,
         'snoozeUntil': null,
         'snoozeAlarmId': null,
-        'snoozeAsNotification': 0,
         'updatedAt': DateTime.now().toIso8601String(),
       },
       where: 'id = ?',

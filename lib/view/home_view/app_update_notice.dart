@@ -6,12 +6,7 @@ import 'package:flutter_neumorphic_plus/flutter_neumorphic.dart';
 
 class AppUpdateNotice extends StatefulWidget {
   final AppUpdateService service;
-  final Widget fallback;
-  const AppUpdateNotice({
-    super.key,
-    required this.service,
-    this.fallback = const SizedBox.shrink(),
-  });
+  const AppUpdateNotice({super.key, required this.service});
   @override
   State<AppUpdateNotice> createState() => _AppUpdateNoticeState();
 }
@@ -42,7 +37,7 @@ class _AppUpdateNoticeState extends State<AppUpdateNotice> {
           if (status != AppUpdateStatus.available &&
               status != AppUpdateStatus.downloading &&
               status != AppUpdateStatus.downloaded) {
-            return widget.fallback;
+            return const SizedBox.shrink();
           }
           final downloaded = status == AppUpdateStatus.downloaded;
           return Padding(

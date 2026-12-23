@@ -69,15 +69,10 @@
             <action android:name="android.intent.action.INSERT" />
             <data android:mimeType="vnd.android.cursor.dir/event" />
         </intent>
-        <intent>
-            <action android:name="miui.intent.action.APP_PERM_EDITOR" />
-        </intent>
-        <package android:name="com.miui.securitycenter" />
-        <package android:name="com.miui.powerkeeper" />
     </queries>
 
     <application
-        android:label="@string/app_name"
+        android:label="Not Asistanı"
         android:name="${applicationName}"
         android:icon="@mipmap/launcher_icon"
         android:allowBackup="false"
@@ -108,13 +103,9 @@
             <meta-data
               android:name="flutter_deeplinking_enabled"
               android:value="false" />
-            <!-- Flutter's launch probe looks for an activity, not an alias.
-                 Restrict this stable entry to the app URI so the ordinary
-                 launcher query (which has no data) sees just one icon. -->
             <intent-filter>
-                <action android:name="android.intent.action.MAIN" />
-                <category android:name="android.intent.category.LAUNCHER" />
-                <data android:scheme="notecaller" android:host="open_app" />
+                <action android:name="android.intent.action.MAIN"/>
+                <category android:name="android.intent.category.LAUNCHER"/>
             </intent-filter>
             <!-- Deep Link Handler for notecaller:// scheme -->
             <intent-filter>
@@ -129,56 +120,13 @@
                 <data android:scheme="notecaller" android:host="premium" />
             </intent-filter>
         </activity>
-        <!-- Launchers can load labels in their own locale. Only one alias is
-             visible. Deep links and alarm intents always use MainActivity. -->
-        <activity-alias
-            android:name=".DefaultLauncher"
-            android:enabled="true"
-            android:exported="true"
-            android:label="@string/app_name"
-            android:targetActivity=".MainActivity">
-            <intent-filter>
-                <action android:name="android.intent.action.MAIN" />
-                <category android:name="android.intent.category.LAUNCHER" />
-            </intent-filter>
-        </activity-alias>
-        <activity-alias
-            android:name=".EnglishLauncher"
-            android:enabled="false"
-            android:exported="true"
-            android:label="@string/launcher_name_en"
-            android:targetActivity=".MainActivity">
-            <intent-filter>
-                <action android:name="android.intent.action.MAIN" />
-                <category android:name="android.intent.category.LAUNCHER" />
-            </intent-filter>
-        </activity-alias>
-        <activity-alias
-            android:name=".TurkishLauncher"
-            android:enabled="false"
-            android:exported="true"
-            android:label="@string/launcher_name_tr"
-            android:targetActivity=".MainActivity">
-            <intent-filter>
-                <action android:name="android.intent.action.MAIN" />
-                <category android:name="android.intent.category.LAUNCHER" />
-            </intent-filter>
-        </activity-alias>
         <meta-data
             android:name="flutterEmbedding"
             android:value="2" />
         <!-- Home Widget Provider -->
-        <activity android:name=".HomeWidgetSetupActivity"
-            android:exported="true"
-            android:excludeFromRecents="true"
-            android:theme="@android:style/Theme.NoDisplay">
-            <intent-filter>
-                <action android:name="android.appwidget.action.APPWIDGET_CONFIGURE" />
-            </intent-filter>
-        </activity>
         <receiver android:name=".HomeNoteWidgetProvider"
             android:exported="true"
-            android:label="@string/app_name">
+            android:label="Not Asistanı">
             <intent-filter>
                 <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
                 <action android:name="android.appwidget.action.APPWIDGET_ENABLED" />
@@ -191,6 +139,10 @@
                 <action android:name="android.intent.action.TIME_SET" />
                 <action android:name="android.intent.action.TIMEZONE_CHANGED" />
                 <action android:name="android.intent.action.QUICKBOOT_POWERON" />
+                <action android:name="com.notecaller.app.ACTION_TAB_ACTIVE" />
+                <action android:name="com.notecaller.app.ACTION_TAB_PAST" />
+                <action android:name="com.notecaller.app.ACTION_PAGE_PREV" />
+                <action android:name="com.notecaller.app.ACTION_PAGE_NEXT" />
                 <action android:name="com.notecaller.app.ACTION_REFRESH" />
             </intent-filter>
             <meta-data
@@ -203,27 +155,10 @@
             android:label="@string/natural_note_widget_label">
             <intent-filter>
                 <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
-                <action android:name="miui.appwidget.action.APPWIDGET_UPDATE" />
-                <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
-                <action android:name="android.intent.action.USER_UNLOCKED" />
             </intent-filter>
             <meta-data
                 android:name="android.appwidget.provider"
                 android:resource="@xml/natural_note_widget_info" />
-        </receiver>
-
-        <receiver android:name=".QuickVoiceWidgetProvider"
-            android:exported="true"
-            android:label="@string/quick_voice_widget_label">
-            <intent-filter>
-                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
-                <action android:name="miui.appwidget.action.APPWIDGET_UPDATE" />
-                <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
-                <action android:name="android.intent.action.USER_UNLOCKED" />
-            </intent-filter>
-            <meta-data
-                android:name="android.appwidget.provider"
-                android:resource="@xml/quick_voice_widget_info" />
         </receiver>
 
         <activity

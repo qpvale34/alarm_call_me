@@ -1,6 +1,6 @@
 import 'package:clock_analog/services/premium_service.dart';
 import 'package:easy_localization/easy_localization.dart';
-import 'package:flutter/material.dart';
+import 'package:flutter_neumorphic_plus/flutter_neumorphic.dart';
 
 /// A gold emblem identifying paid features until Premium is unlocked.
 class PremiumBadge extends StatelessWidget {
@@ -26,34 +26,22 @@ class PremiumBadge extends StatelessWidget {
       child: Tooltip(
         message: 'premium.badgeLabel'.tr(),
         child: ExcludeSemantics(
-          child: DecoratedBox(
-            decoration: BoxDecoration(
-              shape: BoxShape.circle,
-              gradient: LinearGradient(
-                begin: Alignment.topLeft,
-                end: Alignment.bottomRight,
-                colors: dark
-                    ? const [Color(0xFF695324), Color(0xFF473715)]
-                    : const [Color(0xFFFFF3C4), Color(0xFFFFDE82)],
-              ),
-              border: Border.all(
+          child: Neumorphic(
+            style: NeumorphicStyle(
+              color: dark ? const Color(0xFF59451D) : const Color(0xFFFFE8A3),
+              shape: NeumorphicShape.convex,
+              depth: 1.5,
+              intensity: 0.65,
+              surfaceIntensity: 0.25,
+              shadowLightColor:
+                  dark ? const Color(0xFF8A713D) : const Color(0xFFFFF9E6),
+              shadowDarkColor:
+                  dark ? const Color(0xFF302610) : const Color(0xFFBDA36B),
+              boxShape: const NeumorphicBoxShape.circle(),
+              border: NeumorphicBorder(
                 color: dark ? const Color(0xFFD5AF57) : const Color(0xFFD8B358),
                 width: 0.6,
               ),
-              boxShadow: [
-                BoxShadow(
-                  color:
-                      dark ? const Color(0xFF8A713D) : const Color(0xFFFFF9E6),
-                  offset: const Offset(-1, -1),
-                  blurRadius: 2,
-                ),
-                BoxShadow(
-                  color:
-                      dark ? const Color(0xFF302610) : const Color(0xFFBDA36B),
-                  offset: const Offset(1, 1),
-                  blurRadius: 2,
-                ),
-              ],
             ),
             child: SizedBox.square(
               dimension: size,

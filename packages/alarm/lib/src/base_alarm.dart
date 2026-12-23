@@ -22,10 +22,7 @@ abstract class BaseAlarm {
   ///
   /// Also sets periodic timer and listens for app state changes to trigger
   /// the alarm ring callback at the right time.
-  Future<bool> setAlarm(
-    AlarmSettings settings, {
-    bool preserveOnFailure = false,
-  }) async {
+  Future<bool> setAlarm(AlarmSettings settings) async {
     final id = settings.id;
     try {
       await api
@@ -36,17 +33,12 @@ abstract class BaseAlarm {
         'Alarm with id $id scheduled successfully at ${settings.dateTime}',
       );
     } on AlarmException catch (_) {
-      // A failed refresh of an existing slot must not cancel the working
-      // PendingIntent, or synthesize a stop event for a live reminder.
-      if (!preserveOnFailure) await Alarm.stop(id);
+      await Alarm.stop(id);
       rethrow;
     }
 
     if (!settings.notificationSettings.androidNotificationOnly) {
       PlatformTimers.setAlarm(settings);
-    } else {
-      // Replacing a call with a notification must also retire the Dart timer.
-      PlatformTimers.stopAlarm(id);
     }
 
     return true;

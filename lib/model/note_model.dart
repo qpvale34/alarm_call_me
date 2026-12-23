@@ -34,11 +34,6 @@ class NoteModel {
   final String title;
   final String? textContent;
   final String? voiceNotePath;
-  final List<String> voiceNotePaths;
-  List<String> get allVoiceNotePaths => List.unmodifiable(<String>{
-        if (voiceNotePath != null && voiceNotePath!.isNotEmpty) voiceNotePath!,
-        ...voiceNotePaths
-      }.toList());
   final String? audioFilePath;
   final List<String>? imagePaths;
   final List<String>? videoPaths;
@@ -63,7 +58,6 @@ class NoteModel {
   final String? alarmSyncError;
   final DateTime? snoozeUntil;
   final int? snoozeAlarmId;
-  final bool snoozeAsNotification;
   final String? colorPalette;
   final String? titleColorPalette;
   final String? readerVoiceName;
@@ -81,7 +75,6 @@ class NoteModel {
     required this.title,
     this.textContent,
     this.voiceNotePath,
-    List<String> voiceNotePaths = const [],
     this.audioFilePath,
     List<String>? imagePaths,
     List<String>? videoPaths,
@@ -106,15 +99,11 @@ class NoteModel {
     this.alarmSyncError,
     this.snoozeUntil,
     this.snoozeAlarmId,
-    this.snoozeAsNotification = false,
     this.colorPalette,
     this.titleColorPalette,
     this.readerVoiceName,
     this.readerVoiceLocale,
-  })  : voiceNotePaths = List.unmodifiable(voiceNotePaths
-            .where((e) => e.isNotEmpty && e != voiceNotePath)
-            .toSet()),
-        imagePaths =
+  })  : imagePaths =
             imagePaths == null ? null : List<String>.unmodifiable(imagePaths),
         videoPaths =
             videoPaths == null ? null : List<String>.unmodifiable(videoPaths),
@@ -127,14 +116,14 @@ class NoteModel {
   /// Check if note has any content
   bool get hasContent =>
       (textContent != null && textContent!.isNotEmpty) ||
-      hasVoice ||
+      voiceNotePath != null ||
       audioFilePath != null ||
       (imagePaths != null && imagePaths!.isNotEmpty) ||
       (videoPaths != null && videoPaths!.isNotEmpty) ||
       (links != null && links!.isNotEmpty);
 
   /// Check if note has voice recording
-  bool get hasVoice => allVoiceNotePaths.isNotEmpty;
+  bool get hasVoice => voiceNotePath != null && voiceNotePath!.isNotEmpty;
 
   /// Check if note has audio file (MP3, etc.)
   bool get hasAudioFile => audioFilePath != null && audioFilePath!.isNotEmpty;
@@ -206,36 +195,13 @@ class NoteModel {
     return alarmTime.isBefore(DateTime.now());
   }
 
-  static String? _legacyVoicePath(String? raw) {
-    if (raw == null || !raw.startsWith('notecaller:voices:')) return raw;
-    final paths = _decodeVoicePaths(raw);
-    return paths.isEmpty ? null : paths.first;
-  }
-
-  static List<String> _decodeVoicePaths(String? raw) {
-    if (raw == null) return const [];
-    if (!raw.startsWith('notecaller:voices:')) {
-      return raw.isEmpty ? const [] : [raw];
-    }
-    try {
-      final value = jsonDecode(raw.substring('notecaller:voices:'.length));
-      return value is List
-          ? value.whereType<String>().where((path) => path.isNotEmpty).toList()
-          : const [];
-    } on FormatException {
-      return const [];
-    }
-  }
-
   /// Convert to Map for SQLite storage
   Map<String, dynamic> toMap() {
     return {
       'id': id,
       'title': title,
       'textContent': textContent,
-      'voiceNotePath': allVoiceNotePaths.length > 1
-          ? 'notecaller:voices:${jsonEncode(allVoiceNotePaths)}'
-          : (allVoiceNotePaths.isEmpty ? null : allVoiceNotePaths.first),
+      'voiceNotePath': voiceNotePath,
       'audioFilePath': audioFilePath,
       'imagePaths': imagePaths != null ? jsonEncode(imagePaths) : null,
       'videoPaths': videoPaths != null ? jsonEncode(videoPaths) : null,
@@ -260,7 +226,6 @@ class NoteModel {
       'alarmSyncError': alarmSyncError,
       'snoozeUntil': snoozeUntil?.toIso8601String(),
       'snoozeAlarmId': snoozeAlarmId,
-      'snoozeAsNotification': snoozeAsNotification ? 1 : 0,
       'colorPalette': colorPalette,
       'titleColorPalette': titleColorPalette,
       'readerVoiceName': readerVoiceName,
@@ -274,8 +239,7 @@ class NoteModel {
       id: map['id'] as String,
       title: map['title'] as String,
       textContent: map['textContent'] as String?,
-      voiceNotePath: _legacyVoicePath(map['voiceNotePath'] as String?),
-      voiceNotePaths: _decodeVoicePaths(map['voiceNotePath'] as String?),
+      voiceNotePath: map['voiceNotePath'] as String?,
       audioFilePath: map['audioFilePath'] as String?,
       imagePaths: map['imagePaths'] != null
           ? List<String>.from(jsonDecode(map['imagePaths'] as String))
@@ -317,7 +281,6 @@ class NoteModel {
           ? DateTime.tryParse(map['snoozeUntil'] as String)
           : null,
       snoozeAlarmId: (map['snoozeAlarmId'] as num?)?.toInt(),
-      snoozeAsNotification: map['snoozeAsNotification'] == 1,
       colorPalette: map['colorPalette'] as String?,
       titleColorPalette: map['titleColorPalette'] as String?,
       readerVoiceName: map['readerVoiceName'] as String?,
@@ -332,7 +295,6 @@ class NoteModel {
     String? textContent,
     bool clearTextContent = false,
     String? voiceNotePath,
-    List<String>? voiceNotePaths,
     bool clearVoiceNotePath = false,
     String? audioFilePath,
     bool clearAudioFilePath = false,
@@ -372,7 +334,6 @@ class NoteModel {
     bool clearSnoozeUntil = false,
     int? snoozeAlarmId,
     bool clearSnoozeAlarmId = false,
-    bool? snoozeAsNotification,
     String? colorPalette,
     bool clearColorPalette = false,
     String? titleColorPalette,
@@ -387,9 +348,6 @@ class NoteModel {
       textContent: clearTextContent ? null : (textContent ?? this.textContent),
       voiceNotePath:
           clearVoiceNotePath ? null : (voiceNotePath ?? this.voiceNotePath),
-      voiceNotePaths: clearVoiceNotePath
-          ? const []
-          : (voiceNotePaths ?? this.voiceNotePaths),
       audioFilePath:
           clearAudioFilePath ? null : (audioFilePath ?? this.audioFilePath),
       imagePaths: clearImagePaths ? null : (imagePaths ?? this.imagePaths),
@@ -425,9 +383,6 @@ class NoteModel {
       snoozeUntil: clearSnoozeUntil ? null : (snoozeUntil ?? this.snoozeUntil),
       snoozeAlarmId:
           clearSnoozeAlarmId ? null : (snoozeAlarmId ?? this.snoozeAlarmId),
-      snoozeAsNotification: !clearSnoozeUntil &&
-          !clearSnoozeAlarmId &&
-          (snoozeAsNotification ?? this.snoozeAsNotification),
       colorPalette:
           clearColorPalette ? null : (colorPalette ?? this.colorPalette),
       titleColorPalette: clearTitleColorPalette
@@ -448,7 +403,6 @@ class NoteModel {
         other.title == title &&
         other.textContent == textContent &&
         other.voiceNotePath == voiceNotePath &&
-        listEquals(other.voiceNotePaths, voiceNotePaths) &&
         other.audioFilePath == audioFilePath &&
         listEquals(other.imagePaths, imagePaths) &&
         listEquals(other.videoPaths, videoPaths) &&
@@ -473,7 +427,6 @@ class NoteModel {
         other.alarmSyncError == alarmSyncError &&
         other.snoozeUntil == snoozeUntil &&
         other.snoozeAlarmId == snoozeAlarmId &&
-        other.snoozeAsNotification == snoozeAsNotification &&
         other.colorPalette == colorPalette &&
         other.titleColorPalette == titleColorPalette &&
         other.readerVoiceName == readerVoiceName &&
@@ -486,7 +439,6 @@ class NoteModel {
         title,
         textContent,
         voiceNotePath,
-        Object.hashAll(voiceNotePaths),
         audioFilePath,
         imagePaths == null ? null : Object.hashAll(imagePaths!),
         videoPaths == null ? null : Object.hashAll(videoPaths!),
@@ -511,7 +463,6 @@ class NoteModel {
         alarmSyncError,
         snoozeUntil,
         snoozeAlarmId,
-        snoozeAsNotification,
         colorPalette,
         titleColorPalette,
         readerVoiceName,

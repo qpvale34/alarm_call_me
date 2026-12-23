@@ -1,9 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <appwidget-provider xmlns:android="http://schemas.android.com/apk/res/android"
     android:initialLayout="@layout/widget_initial"
-    android:configure="com.notecaller.app.HomeWidgetSetupActivity"
-    android:previewLayout="@layout/widget_preview"
-    android:previewImage="@drawable/widget_preview_image"
+    android:previewLayout="@layout/widget_initial"
     android:initialKeyguardLayout="@layout/widget_initial"
     android:minWidth="110dp"
     android:minHeight="110dp"

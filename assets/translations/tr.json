@@ -1,6 +1,6 @@
 {
   "app": {
-    "name": "Not Asistanı",
+    "name": "NoteCaller",
     "settings": "Ayarlar",
     "myNotes": "Notlarım",
     "permissions": "Uygulama İzinleri",
@@ -16,7 +16,8 @@
   "language": {
     "title": "Dil Seçimi",
     "turkish": "Türkçe",
-    "english": "English"
+    "english": "English",
+    "arabic": "العربية"
   },
   "permissions": {
     "microphone": "Mikrofon",
@@ -28,7 +29,7 @@
     "overlay": "Diğer Uygulamaların Üzerinde",
     "overlayDesc": "Tam ekran arama görünümü için gerekli",
     "battery": "Pil Optimizasyonu",
-    "batteryDesc": "Pil optimizasyonunu değiştirmek isteğe bağlıdır ve arka planda hatırlatıcıların zamanında ulaşmasına yardımcı olabilir. MIUI'da 'Kısıtlama yok' seçeneğini seçin.",
+    "batteryDesc": "Arka planda alarmların çalışması için muafiyet gerekli",
     "camera": "Kamera",
     "cameraDesc": "Fotoğraf çekmek için isteğe bağlı",
     "autoStart": "Otomatik Başlatma",
@@ -40,28 +41,7 @@
     "checkAll": "Tüm İzinleri Kontrol Et",
     "fullScreenIntent": "Tam Ekran Arama",
     "fullScreenIntentDesc": "Kilit ekranında aramanın görünmesi için gerekli (Android 14+)",
-    "miuiOtherTitle": "MIUI Diğer İzinler",
-    "miuiOtherDesc": "Arka planda başlat, Ana ekran kısayolları ve Kilit Ekranında Göster izinlerini açın.",
-    "xiaomiWarning": "Xiaomi/Redmi cihazlarda, 'Diğer İzinler' menüsünden 'Arka planda başlat', 'Ana ekran kısayolları' ve 'Kilit Ekranında Göster' izinlerini manuel olarak vermelisiniz."
-  },
-  "reminderSetup": {
-    "title": "Hatırlatıcıları ayarla",
-    "intro": "Hatırlatıcıları etkileyen Android ayarlarını kontrol edin. Şimdi devam edip bunları daha sonra Ayarlar’dan değiştirebilirsiniz.",
-    "notification": "Hatırlatıcıları görmek ve gelen hatırlatıcı aramalarını yanıtlamak için bildirimleri açın.",
-    "exactAlarm": "Hatırlatıcıların seçtiğiniz saatte çalışması için Android’de alarm ve hatırlatıcılara izin verin.",
-    "fullScreenIntent": "Telefon kilitliyken gelen hatırlatıcı aramalarını görmek için tam ekran bildirimlere izin verin.",
-    "battery": "Android arka planda hatırlatıcıları geciktiriyorsa ayarlar listesinden Not Asistanı için pil optimizasyonunu kapatabilirsiniz.",
-    "done": "Devam et",
-    "later": "Daha sonra ayarla",
-    "close": "Kapat",
-    "callChannelTitle": "Hatırlatıcı arama kanalı",
-    "callChannel": "Android, gelen hatırlatıcı aramalarını ayrı bir kategoride yönetir. Kategoriyi açın ve bildirimlerin ekranda belirmesine izin verin.",
-    "callChannelStatus": {
-      "notCreated": "İlk hatırlatıcı araması çaldığında oluşturulur",
-      "blocked": "Kapalı",
-      "reduced": "Düşük öncelik",
-      "enabled": "Yüksek öncelik"
-    }
+    "xiaomiWarning": "Xiaomi/Redmi cihazlarda, 'Diğer İzinler' menüsünden 'Kilit Ekranında Göster' iznini manuel olarak vermelisiniz."
   },
   "info": {
     "manualPermission": "Bazı izinler sistem ayarlarından manuel olarak verilmesi gerekebilir.",
@@ -109,9 +89,7 @@
     "repeat": "Tekrar",
     "resume": "Devam Et",
     "pause": "Duraklat",
-    "exitConfirmTitle": "Uygulamadan çıkılsın mı?",
-    "checkingVoiceNotes": "Ses kaydı var mı diye kontrol ediyorum.",
-    "playingVoiceNotes": "Sesli notlarınızı oynatıyorum."
+    "exitConfirmTitle": "Uygulamadan çıkılsın mı?"
   },
   "contact": {
     "assistant": "Dijital Asistan",
@@ -125,7 +103,6 @@
     "soldier": "Asker",
     "teacher": "Öğretmen",
     "imam": "İmam",
-    "priest": "Papaz",
     "pharmacist": "Eczacı",
     "custom": "Özel Kişi",
     "customLabel": "Özel"
@@ -186,23 +163,16 @@
     "errorPlay": "Ses çalınamadı:",
     "links": "Bağlantılar",
     "linkHint": "URL ekle (https://...)",
-    "addLink": "Bağlantı ekle",
-    "recordStopHint": "Durdurmak için dokun, iptal etmek için basılı tut",
     "invalidLink": "Geçersiz web bağlantısı",
     "ok": "Tamam",
     "errorUpdate": "Not güncellenirken hata oluştu.",
     "errorSave": "Not kaydedilirken hata oluştu.",
-    "alarmImportConflict": "Çakışan {count} alarm bildirim olarak ayarlandı.",
-    "alarmNotificationPreview": "Aynı saatte bir arama hatırlatması var. Bu hatırlatma bildirim olarak kaydedilecek.",
-    "alarmNotificationFallback": "Aynı saatte bir arama hatırlatması var. Bu hatırlatma bildirim olarak kaydedildi.",
-    "syncPending": "Alarm eşitleniyor…",
-    "deleting": "Siliniyor…",
     "errorPick": "Dosya seçilemedi:",
     "active": "Aktif",
     "past": "Geçmiş",
     "searchActive": "Aktif Notlarda Ara...",
     "searchPast": "Geçmiş Notlarda Ara...",
-    "save": "Notu Kaydet",
+    "save": "Kaydet",
     "noNotesWidgetTitle": "Not Yok",
     "noNotesWidgetSubtitle": "Planlanmış notunuz bulunmuyor.",
     "activeEmptyTitle": "Aktif Not Yok",
@@ -216,14 +186,6 @@
     "retry": "Yeniden dene",
     "snoozedUntil": "Ertelendi:",
     "syncPendingDelete": "Silme işlemi tamamlanamadı",
-    "syncSaved": "Not kaydedildi ancak hatırlatma kurulamadı. Not listesinden yeniden deneyin.",
-    "syncRetryFailed": "Hatırlatma yeniden kurulamadı.",
-    "syncCoverageFailed": "Tekrarlanan hatırlatmaların tümü kurulamadı. Not listesinden yeniden deneyin.",
-    "calendarError": "Takvim uygulaması açılamadı.",
-    "calendarSaved": "Takvime kaydedildi.",
-    "calendarOpened": "Takvim açıldı. İşlemi tamamlamak için Kaydet’e dokunun.",
-    "calendarTitle": "Not Asistanı Hatırlatması",
-    "calendarDescription": "Not Asistanı notu",
     "syncError": "Alarm senkronizasyonu başarısız",
     "infoBannerTitle": "Notlarına ekleyebileceklerin:",
     "infoFeatureText": "Metin",
@@ -245,7 +207,9 @@
     "changePhoto": "Yeni Resim Seç",
     "rotatePhoto": "Döndür",
     "resetCalibration": "Sıfırla",
-    "applyCalibration": "Uygula"
+    "applyCalibration": "Uygula",
+    "discardDraftTitle": "Taslağı Sil",
+    "discardDraftConfirm": "Bu yeni not taslağı silinecek. Emin misiniz?"
   },
   "picker": {
     "cancel": "İptal",
@@ -270,7 +234,7 @@
     "title": "Taşınabilir Yedek",
     "subtitle": "Şifreli yedek medya dosyalarını içerir ve geri yüklemek için parola gerektirir. Düz JSON medya içermez; yalnızca metin ve alarm bilgilerini içerir.",
     "encryptedExport": "Şifreli Yedek Oluştur",
-    "plainExport": "Şifresiz yedek oluştur",
+    "plainExport": "Düz JSON Yedek Oluştur",
     "restore": "Yedek Yükle",
     "too_large": "Yedek güvenli boyut sınırını aşıyor.",
     "invalid": "Yedek içeriği geçersiz veya bozulmuş.",
@@ -369,6 +333,7 @@
     "hapticsEnabled": "Dokunsal titreşim geri bildirimi",
     "volumeButtonMutes": "Ses tuşuyla gelen aramayı sessize al",
     "confirmExitCall": "Arama ekranında geri tuşuna basınca onay sor",
+    "autoFocusEditor": "Yeni not açılınca klavyeyi otomatik göster",
     "showInfoBanner": "Yeni not ekranında ipucu kartını göster",
     "showHomeInfoBanner": "Aktif sekmede bilgilendirme kartlarını her zaman göster",
     "snoozePresetsTitle": "Erteleme (Snooze) Süre Butonları",
@@ -388,12 +353,11 @@
     "onlineVoice": "Çevrimiçi",
     "tuningSubtitle": "Notlarınızın nasıl seslendirileceğini ayarlayın.",
     "sample_tr": "Saat üçte eczaneye uğrayıp ilacını almayı unutma.",
-    "sample_en": "Your train leaves at nine. Remember to take your ticket."
+    "sample_en": "Your train leaves at nine. Remember to take your ticket.",
+    "sample_ar": "موعدك غدًا في المكتبة. تذكّر أن تحضر كتابك المفضّل."
   },
   "homeHeader": {
     "brandTitle": "Not Asistanı",
-    "sloganTitle": "Not Asistanı",
-    "sloganBody": "Kaydettiğiniz notları Not Asistanı sizi arayarak hatırlatsın ve size okusun.",
     "activeCount": "{count} aktif",
     "infoTooltip": "Bilgilendirmeyi göster / gizle"
   },
@@ -419,7 +383,7 @@
     "silent": "Sessiz mod",
     "silentHelp": "Zil sesini susturur; titreşim ayarı ayrı yönetilir. Not okuma ayrıca yönetilir.",
     "keyTitle": "Donanım sessize alma tuşu",
-    "keyHelp": "Seçtiğiniz tuş zil sesini ve titreşimi susturur. Başka bir uygulama açıkken ses düzeyi zaten sınırdaysa arama bildirimindeki Sustur’a dokunun. Aramayı sonra yanıtlayabilirsiniz.",
+    "keyHelp": "Gelen aramada seçtiğiniz tuş sessize alır.",
     "key_both": "İki ses tuşu",
     "key_volumeUp": "Ses açma",
     "key_volumeDown": "Ses kısma",
@@ -459,101 +423,6 @@
     "preferencesError": "Bildirim ayarları kaydedilemedi.",
     "soundSelected": "Bildirim sesi güncellendi."
   },
-  "appSupport": {
-    "help": {
-      "title": "Yardım",
-      "summary": "Notları, hatırlatmaları ve yedekleri kullanmayı öğrenin",
-      "notes": {
-        "title": "Not oluşturma",
-        "body": "Ekle düğmesiyle not yazın, medya ekleyin veya hatırlatma planlayın."
-      },
-      "reminders": {
-        "title": "Hatırlatmayı kontrol etme",
-        "body": "Bildirim, kesin alarm, tam ekran ve pil ayarlarını kontrol etmek için Ayarlar’dan Alarm Sağlığı’nı açın. Notun etkin olduğundan ve planlanan saatin geçmediğinden emin olun."
-      },
-      "backup": {
-        "title": "Notları taşıma",
-        "body": "Desteklenen bir arşivi dışa aktarmak veya geri yüklemek için Ayarlar’dan yedekleme sayfasını açın. Şifreli yedek dosyasını ve parolasını ayrı, güvenli yerlerde saklayın."
-      }
-    },
-    "feedback": {
-      "title": "Geri bildirim gönder",
-      "summary": "Not Asistanı ekibine e-posta ile ulaşın",
-      "description": "Sorunu veya önerinizi açıklayın. Gerekirse Android sürümünüzü ve soruna yol açan adımları yazın. Göndermeden önce mesajınızda özel bilgi olup olmadığını kontrol edin.",
-      "subject": "Not Asistanı geri bildirimi",
-      "open": "E-posta uygulamasını aç",
-      "copy": "E-posta adresini kopyala",
-      "unavailable": "E-posta uygulaması açılamadı. Adresi kopyalayıp mesajı elle gönderebilirsiniz.",
-      "copied": "E-posta adresi kopyalandı.",
-      "copyFailed": "E-posta adresi kopyalanamadı."
-    },
-    "terms": {
-      "title": "Kullanım koşulları",
-      "summary": "Not Asistanı kullanım koşullarını okuyun",
-      "use": {
-        "title": "Not Asistanı kullanımı",
-        "body": "Not Asistanı’nı yasalara uygun kullanın. Yalnızca saklama, kaydetme veya paylaşma izniniz olan içerikleri kullanın."
-      },
-      "reminders": {
-        "title": "Hatırlatmaların iletilmesi",
-        "body": "Hatırlatmaların iletilmesi cihaz ayarlarına, izinlere ve Android arka plan kısıtlamalarına bağlıdır. Önemli hatırlatmaları doğrulayın. Kritik son tarihler ve acil durumlar için bağımsız bir yöntem kullanın."
-      },
-      "content": {
-        "title": "İçerikleriniz ve yedekleriniz",
-        "body": "Neleri saklayacağınızı, dışa aktaracağınızı ve paylaşacağınızı siz belirlersiniz. Önemli içeriklerin bir kopyasını ve şifreli dışa aktarımları geri yüklemek için gereken parolaları saklayın."
-      },
-      "store": {
-        "title": "Satın alma ve harici hizmetler",
-        "body": "Satın alma işlemlerini Google Play yürütür. Mağazanın satın alma ve iade koşulları geçerlidir. Harici hizmetlerin kendi koşulları vardır. Bu koşullar tüketici mevzuatından doğan haklarınızı sınırlamaz."
-      }
-    },
-    "privacy": {
-      "title": "Gizlilik politikası",
-      "summary": "Not Asistanı’nın verilerinizi nasıl işlediğini öğrenin",
-      "storage": {
-        "title": "Notlar ve depolama",
-        "body": "Not Asistanı notları ve hatırlatma ayarlarını cihazınıza kaydeder. Not veritabanı şifrelidir. Medya ekleri dosya olarak tutulur ve uygulama ayarları cihazda saklanır."
-      },
-      "permissions": {
-        "title": "İzinler",
-        "body": "Sesli not başlattığınızda mikrofonla ses kaydedilir. Uygulama seçtiğiniz medya ve dosyalara erişir, eklemek için fotoğraf çektiğinizde kamerayı kullanır. Bildirim, kesin alarm ve tam ekran izinleri hatırlatmalar için kullanılır."
-      },
-      "display": {
-        "title": "Görünen içerik",
-        "body": "Bildirimler, kilit ekranı ve ana ekran bileşeni not içeriğini gösterebilir. Ne görüneceğini Bildirimler ve Gizlilik ayarlarından belirleyebilirsiniz."
-      },
-      "exports": {
-        "title": "Dışa aktarma ve paylaşım",
-        "body": "Parola korumalı yedekler not ve ek içerebilir. Düz JSON dışa aktarımları şifrelenmez ve ek içermez. Kaydetmek veya paylaşmak için seçtiğiniz konumlar ve uygulamalar kopyaları kendi politikalarına göre işler. Harici takvime kaydetmeden önce etkinlik ayrıntılarını kontrol edin."
-      },
-      "providers": {
-        "title": "Ses motorları, medya ve geri bildirim",
-        "body": "Sesli okuma, metni seçtiğiniz Android metin okuma motoruna iletir. Bu motor ağ bağlantısı kullanabilir. Gömülü YouTube videolarını oynatmak YouTube’a bağlanır. Geri bildirim e-postası gönderdiğinizde adresiniz ve eklediğiniz bilgiler destek ekibine ulaşır."
-      },
-      "ads": {
-        "title": "Reklamlar ve satın alma",
-        "body": "Google Mobile Ads, reklam sunmak ve performansı ölçmek için cihaz tanımlayıcılarını, IP adreslerini ve reklam etkileşimlerini işleyebilir. Sunulduğunda Google’ın onay seçeneklerini Premium sayfasındaki reklam gizliliği bölümünden inceleyebilir veya değiştirebilirsiniz. Google Play satın alma işlemlerini yürütür ve işlem durumunu Not Asistanı’na iletir."
-      },
-      "rights": {
-        "title": "Verileri silme ve iletişim",
-        "body": "Notları uygulamadan kaldırmak için silin ve çöp kutusunu boşaltın. Dışa aktarılan kopyaları kaydettiğiniz yerden yönetin. Gizlilik soruları veya destek ekibine gönderilen bilgilerle ilgili talepler için aşağıdaki adresi kullanın."
-      }
-    },
-    "share": {
-      "title": "Uygulamayı paylaş",
-      "summary": "Not Asistanı’nın Google Play bağlantısını gönderin",
-      "description": "Google Play bağlantısını seçtiğiniz uygulamayla paylaşın.",
-      "message": "Not Asistanı’nı Google Play’de deneyin\n{}",
-      "unavailable": "Paylaşım menüsü açılamadı."
-    },
-    "otherApps": {
-      "title": "Diğer uygulamalar",
-      "summary": "Geliştiricinin Google Play’deki uygulamalarını bulun",
-      "empty": "Google Play geliştirici sayfası şu anda uygulama üzerinden kullanılamıyor.",
-      "open": "Geliştirici sayfasını aç",
-      "unavailable": "Google Play geliştirici sayfası açılamadı."
-    }
-  },
   "settingsHub": {
     "subtitle": "İlgili ayar sayfasını açmak için bir kategori seçin",
     "groups": {
@@ -564,16 +433,14 @@
       "dataTitle": "Notlar ve Yedekleme",
       "dataSummary": "Yedekleme, Google Keep, çöp kutusu ve veri temizleme",
       "appTitle": "Uygulama",
-      "appSummary": "Dil ve güncelleme tercihleri",
-      "supportTitle": "Destek ve hakkında",
-      "supportSummary": "Yardım, geri bildirim, politikalar ve paylaşım"
+      "appSummary": "Dil ve güncelleme tercihleri"
     },
     "soundTitle": "Ses ve Arama",
     "soundSubtitle": "Ses seviyesi, zil sesi, titreşim ve sessize alma tuşu",
     "personalizationTitle": "Arama & Editör Kişiselleştirme",
     "personalizationSubtitle": "Erteleme süreleri, varsayılan kişi, dokunsal geri bildirim ve editör ayarları",
     "languageTitle": "Uygulama Dili",
-    "languageSubtitle": "Arayüz dilini Türkçe veya English olarak değiştirin",
+    "languageSubtitle": "Arayüz dilini Türkçe, English veya العربية olarak değiştirin",
     "permissionsTitle": "Uygulama İzinleri & Sistem",
     "permissionsSubtitle": "Alarm, bildirim, tam ekran arama, pil ve otomatik başlatma",
     "backupTitle": "Yedekleme & Google Keep Aktarımı",
@@ -628,12 +495,10 @@
     "useDefault": "Varsayılan"
   },
   "quickNote": {
-    "showHint": "Hatırlatma bilgisini göster",
-    "hideHint": "Hatırlatma bilgisini gizle",
     "imageNoteTitle": "Görsel notu",
     "imageOnlyFallback": "Görsel notu",
     "title": "Hızlı Not",
-    "hint": "Tarihsiz ve geçmiş tarihli alınan notlar günlük tekrarlı olarak saat {time} için kaydedilir. Bu saat ayarlardan değiştirilebilir. Aynı saat ve dakika için alınan ilk nottan sonraki notlar otomatik olarak bildirim şeklinde hatırlatılır.",
+    "hint": "Hatırlatmayı tarih ve saatiyle yazın. Tarihsiz ve geçmişe dönük notlar her gün saat {time} için kaydedilir.",
     "inputHint": "Örn. Yarın 09:00'da faturayı öde",
     "call": "Arama",
     "notification": "Bildirim",
@@ -659,12 +524,7 @@
     "missingWeekday": "Haftalık tekrar için haftanın gününü yazın.",
     "yearlyUnsupported": "Yıllık tekrar henüz desteklenmiyor.",
     "repeatUnsupported": "Bu tekrar aralığı mevcut tekrar sistemiyle desteklenmiyor.",
-    "saveError": "Not kaydedilemedi.",
-    "voiceTimeTitle": "Sesli not hatırlatma saati",
-    "voiceTimeSummary": "Sesli notları her gün seçilen saatte hatırlat",
-    "dictateHint": "İnternetsiz çalışmaz",
-    "dictate": "Sesle yaz",
-    "speechUnavailable": "Sesle yazma kullanılamıyor."
+    "saveError": "Not kaydedilemedi."
   },
   "premium": {
     "title": "Premium",
@@ -701,23 +561,9 @@
     "codeFailed": "Premium erişimi kaydedilemedi.",
     "adPrivacy": "Reklam gizliliği seçenekleri",
     "privacyFailed": "Reklam gizliliği seçenekleri açılamadı.",
-    "rewardQuestion": "Bir reklam izleyerek Premium kilidini 30 dakikalığına açmak ister misin?",
-    "rewardAccept": "Evet, reklamı izle",
-    "rewardDecline": "Şimdi değil",
-    "options": "Premium seçenekleri",
-    "rewardDescription": "Bir reklamı tamamla, tüm Premium özelliklerini 30 dakika reklamsız kullan.",
-    "rewardAction": "Reklamı izle · 30 dk Premium",
-    "rewardUnavailable": "Şu anda reklam yok. Daha sonra tekrar dene.",
-    "rewardDismissed": "30 dakika Premium kullanmak için ödüllü reklamı tamamla.",
-    "rewardFailed": "30 dakikalık Premium erişimin kaydedilemedi.",
-    "rewardActive": "Premium özellikler ve reklamsız kullanım {} tarihine kadar etkin.",
     "noteTools": "Takvim, paylaşım ve renkler",
-    "noteToolsDescription": "Özel arayan fotoğrafı seç, not renklerini değiştir, notlarını paylaş ve takvime ekle.",
-    "badgeLabel": "Premium özellik",
-    "playComingSoon": "Tek seferlik satın alma yakında açılacak. Şu an ödeme alınmaz.",
-    "playPlaceholderTitle": "Google Play ile Premium",
-    "testAdLabel": "Test reklamı",
-    "testAdDescription": "Bu sürümde Google test reklamları gösterilir."
+    "noteToolsDescription": "Notunu takvime ekle, metin ve eklerini paylaş; başlık ve not renklerini kişiselleştir.",
+    "badgeLabel": "Premium özellik"
   },
   "appUpdate": {
     "title": "Uygulama güncellemesi",
@@ -744,18 +590,18 @@
   },
   "privacy": "Gizlilik",
   "privacyLock": "Uygulamayı kilitle",
-  "privacyLockExplanation": "Not Asistanı’ndan ayrıldıktan sonra cihaz doğrulaması iste. Ekran görüntülerini ve son uygulamalar önizlemesini engeller. Hatırlatma araması ve okuma ekranı kilitliyken de açılır. Widget içeriği için aşağıdaki gizlilik seçimini ayrıca yapın.",
+  "privacyLockExplanation": "NoteCaller’dan ayrıldıktan sonra cihaz doğrulaması iste. Ekran görüntülerini ve son uygulamalar önizlemesini engeller. Hatırlatma araması ve okuma ekranı kilitliyken de açılır. Widget içeriği için aşağıdaki gizlilik seçimini ayrıca yapın.",
   "privacyWidget": "Widget gizliliği",
   "privacyFull": "Tam içerik",
   "privacyTitleOnly": "Yalnızca başlık",
   "privacyHidden": "Gizli",
   "privacyUnlock": "Kilidi aç",
-  "privacyLocked": "Not Asistanı kilitli",
+  "privacyLocked": "NoteCaller kilitli",
   "privacyLoading": "Gizlilik ayarları yükleniyor",
   "privacyCancel": "İptal",
-  "privacyUnlockReason": "Not Asistanı kilidini aç",
-  "privacyEnableReason": "Not Asistanı kilidini etkinleştir",
-  "privacyDisableReason": "Not Asistanı kilidini devre dışı bırak",
+  "privacyUnlockReason": "NoteCaller kilidini aç",
+  "privacyEnableReason": "NoteCaller kilidini etkinleştir",
+  "privacyDisableReason": "NoteCaller kilidini devre dışı bırak",
   "privacyAuthenticationFailed": "Kimlik doğrulaması tamamlanmadı.",
   "privacyAuthenticationUnavailable": "Önce cihaz ekran kilidi veya desteklenen biyometrik doğrulama ayarlayın.",
   "privacyWidgetUpdateFailed": "Widget gizliliği güncellenemedi.",
@@ -831,21 +677,208 @@
     "trashSubtitle": "Silinen notları 30 gün içinde geri yükleyin",
     "moveConfirm": "Not çöp kutusuna taşınacak. 30 gün içinde geri yükleyebilirsiniz."
   },
-  "quickVoice": {
-    "title": "Hızlı Ses Notu",
-    "recording": "Kayıt",
-    "tapToRecord": "Kayda başlamak için mikrofona dokunun",
-    "dailyAt": "Her gün {} • Bildirim",
-    "changeTime": "Saati değiştir",
-    "save": "Sesli notu kaydet",
-    "permissionError": "Mikrofon izni verilemedi",
-    "saveError": "Sesli not kaydedilemedi",
-    "playError": "Kayıt oynatılamadı.",
-    "saving": "Kaydediliyor…",
-    "stop": "Durdur",
-    "play": "Dinle",
-    "pause": "Duraklat",
-    "delete": "Kaydı sil",
-    "again": "Yeni kayıt ekle"
+  "tutorial": {
+    "hubTitle": "Öğrenme Köşesi",
+    "hubSubtitle": "Kısa ve eğlenceli adımlarla uygulamanın tüm süper güçlerini keşfet!",
+    "settingsTitle": "Nasıl Kullanılır?",
+    "settingsSubtitle": "Hızlı Not, paylaşım ve ana ekran widget rehberleri",
+    "progressLabel": "{done} / {total} ders tamamlandı",
+    "allDoneBanner": "Harika! Tüm dersleri bitirdin. Artık gerçek bir Not Asistanı ustasısın!",
+    "completedBadge": "Tamamlandı",
+    "resetButton": "İlerlemeyi Sıfırla",
+    "resetTitle": "Dersler Sıfırlansın mı?",
+    "resetConfirm": "Tamamladığın ders işaretleri temizlenecek. İstediğin zaman tekrar bitirebilirsin!",
+    "cancel": "Vazgeç",
+    "minutesShort": "{min} dk",
+    "prevStep": "Önceki",
+    "nextStep": "Sonraki",
+    "doneSnack": "Harika! Ders tamamlandı +1 yıldız!",
+    "finishLesson": "Dersi Tamamla",
+    "nextLesson": "Sonraki Ders",
+    "backToHub": "Derslere Dön",
+    "tryItTitle": "Şimdi Kendin Dene!",
+    "tryOpenEditor": "Yeni Not Aç",
+    "premiumNote": "Not: Hızlı Not ve 1×1 Hızlı Not widget'ı Premium açık değilse üzerinde küçük bir kilit simgesi gösterebilir.",
+    "easyBadge": "Kolay",
+    "tipLabel": "İpucu",
+    "tryItHint": "Aşağıdaki örneğe dokunarak kendin dene!",
+    "cat": {
+      "all": "Tümü",
+      "basics": "Temel Bilgiler",
+      "quick_note": "Hızlı Not",
+      "text_selection": "Metin Seç & Ekle",
+      "share_link": "Bağlantı Paylaş",
+      "share_image": "Resim Paylaş",
+      "widgets": "Ana Ekran Widget'ları"
+    },
+    "lessons": {
+      "basics_first_note": {
+        "title": "İlk Notunu Oluştur",
+        "summary": "Birkaç saniyede hatırlatmalı ilk notunu yazmayı öğren.",
+        "s1Title": "Yeni Not Butonuna Dokun",
+        "s1Body": "Ana ekrandaki artı (+) butonuna dokunarak boş bir not sayfası aç.",
+        "s2Title": "Mesajını ve Saatini Seç",
+        "s2Body": "Hatırlamak istediğin şeyi yaz. Sonra notun ne zaman çalacağını kolayca seç.",
+        "s3Title": "Kaydet ve Rahat Et!",
+        "s3Body": "Kaydet'e dokunduğunda notun hazır! Zamanı gelince Not Asistanı seni nazikçe uyarır.",
+        "tip": "İstersen notuna ses kaydı, resim veya bağlantı da ekleyebilirsin."
+      },
+      "basics_edit_delete": {
+        "title": "Notu Düzenle veya Sil",
+        "summary": "Fikrin değiştiyse notunu kolayca değiştir veya çöpe taşı.",
+        "s1Title": "Değiştirmek İçin Dokun",
+        "s1Body": "Listeden herhangi bir notun üzerine dokun. Yazısını, saatini veya sesini hemen güncelleyebilirsin.",
+        "s2Title": "Çöp Kutusu Butonunu Bul",
+        "s2Body": "Not sayfasının üst kısmındaki çöp kutusu simgesine dokunarak notu kaldırabilirsin.",
+        "s3Title": "Yanlışlıkla Silersen Korkma!",
+        "s3Body": "Silinen notlar Çöp Kutusu'nda saklanır. İstediğin zaman geri getirebilirsin.",
+        "tip": "Yeni açtığın boş taslağı kaydetmeden çıkmak istersen \"Taslağı Sil\" sorusu seni korur."
+      },
+      "quick_natural_time": {
+        "title": "Sihirli Zaman Yazma",
+        "summary": "\"Yarın 9'da süt al\" yaz, saati otomatik anlasın!",
+        "s1Title": "Konuşur Gibi Yaz",
+        "s1Body": "Hızlı Not kutusuna saat seçmekle uğraşmadan aklındakini normal bir cümle gibi yaz.",
+        "s2Title": "Zamanı Hemen Tanır",
+        "s2Body": "\"20 dakika sonra\", \"yarın akşam\" veya \"cuma 14:30\" yazdığında saat otomatik ayarlanır!",
+        "s3Title": "Tek Dokunuşla Kaydet",
+        "s3Body": "Alt kısımda çıkan saati kontrol et ve kaydet butonuna dokun. İşte bu kadar hızlı!",
+        "tip": "Hızlı Not özelliğinde Premium açık değilse küçük bir kilit simgesi görebilirsin."
+      },
+      "quick_note_settings": {
+        "title": "Hızlı Not Saatlerini Ayarla",
+        "summary": "\"Sabah\" veya \"akşam\" deyince saat kaç olsun? Sen seç!",
+        "s1Title": "Ayarlar'a Git",
+        "s1Body": "Ayarlar sayfasından Hızlı Not ve varsayılan saat bölümünü aç.",
+        "s2Title": "Sabah ve Akşamını Seç",
+        "s2Body": "\"Sabah\" dediğinde saat 08:00 mi yoksa 09:00 mı olsun? Kendi gününe göre seçebilirsin.",
+        "s3Title": "Artık Tam Sana Göre!",
+        "s3Body": "Bundan sonra Hızlı Not'ta \"yarın sabah\" yazdığında tam senin seçtiğin saatte alarm kurulur.",
+        "tip": "Varsayılan hatırlatma süresini de buradan değiştirebilirsin."
+      },
+      "select_words_sentences": {
+        "title": "Metin Seçip Hızlıca Not Et",
+        "summary": "Başka bir uygulamada gördüğün yazıyı kopyalamadan nota çevir.",
+        "s1Title": "Yazının Üzerine Basılı Tut",
+        "s1Body": "Tarayıcıda, mesajlarda veya okuduğun bir yazıda beğendiğin cümlenin üzerine parmağını basılı tut.",
+        "s2Title": "İstediğin Kısmı İşaretle",
+        "s2Body": "Mavi tutamaçları kaydırarak sadece saklamak istediğin kelimeleri veya cümleleri seç.",
+        "s3Title": "\"Hızlı Not Ekle\"ye Dokun",
+        "s3Body": "Açılan küçük menüde \"Hızlı Not Ekle\" butonunu göreceksin. Hemen ona dokun!",
+        "s4Title": "Notun Hazır!",
+        "s4Body": "Seçtiğin yazı otomatik olarak Hızlı Not kutusuna gelir. İstersen saat ekleyip kaydet!",
+        "tip": "Menüde \"Hızlı Not Ekle\" hemen görünmezse sağdaki üç nokta (⋮) simgesine bak."
+      },
+      "share_links_guide": {
+        "title": "Bağlantı (Link) Paylaş",
+        "summary": "Beğendiğin bir video veya web sayfasını tek dokunuşla kaydet.",
+        "s1Title": "Paylaş Butonunu Bul",
+        "s1Body": "Tarayıcıda veya video uygulamasında beğendiğin sayfadaki Paylaş simgesine dokun.",
+        "s2Title": "\"Hızlı Not Ekle\"yi Seç",
+        "s2Body": "Açılan paylaşım listesinden Not Asistanı'nı ya da \"Hızlı Not Ekle\" seçeneğini seç.",
+        "s3Title": "Sonra Bakmak İçin Hatırlat",
+        "s3Body": "Bağlantı direkt notuna eklenir. İstersen akşam izlemek için alarm bile kurabilirsin!",
+        "tip": "Uzun web adreslerini yazmakla uğraşmana hiç gerek yok."
+      },
+      "share_links_inside_note": {
+        "title": "Not İçine Bağlantı Ekle",
+        "summary": "Var olan bir notun içine de istediğin zaman link koyabilirsin.",
+        "s1Title": "Bağlantı Simgesine Dokun",
+        "s1Body": "Bir notu yazarken veya düzenlerken alttaki bağlantı (zincir) butonuna dokun.",
+        "s2Title": "Adresi Yapıştır ve Kaydet",
+        "s2Body": "Kopyaladığın bağlantıyı yapıştır. Notun içinde tıklanabilir güzel bir kart olarak görünür!",
+        "tip": "Ödev, tarif veya oyun linklerini tek notta düzenli tutabilirsin."
+      },
+      "share_single_image": {
+        "title": "Tek Bir Resim Paylaş",
+        "summary": "Galeriden veya kameradan bir fotoğrafı hemen hatırlatmalı nota dönüştür.",
+        "s1Title": "Fotoğrafını Seç",
+        "s1Body": "Galerinde saklamak veya hatırlamak istediğin tek bir fotoğrafı aç.",
+        "s2Title": "Paylaş ile Gönder",
+        "s2Body": "Paylaş butonuna dokun ve listeden Not Asistanı'nı (veya \"Hızlı Not Ekle\"yi) seç.",
+        "s3Title": "Notunu Yaz ve Kaydet",
+        "s3Body": "Fotoğrafın yanına küçük bir açıklama ve istersen hatırlatma saati ekleyip kaydet!",
+        "tip": "Fiş, ders tahtası fotoğrafı veya alışveriş listesi için süper pratik!"
+      },
+      "share_multi_images": {
+        "title": "Birden Fazla Resim Paylaş",
+        "summary": "Aynı anda 10 taneye kadar fotoğrafı tek notta topla!",
+        "s1Title": "Fotoğrafları Çoklu Seç",
+        "s1Body": "Galerinde parmağını basılı tut ve aynı anda en fazla 10 tane fotoğraf işaretle.",
+        "s2Title": "Hepsini Birlikte Paylaş",
+        "s2Body": "Paylaş'a dokunup Not Asistanı'nı seç. Her bir resim en fazla 20 MB olabilir.",
+        "s3Title": "Hepsi Tek Notta Toplanır!",
+        "s3Body": "Seçtiğin tüm resimler tek bir notun içine sıralanır. Sayfalarca aramak yok!",
+        "tip": "En fazla 10 resim ve resim başına 20 MB sınırı sayesinde notların hep hızlı açılır."
+      },
+      "widget_what_is": {
+        "title": "Widget Nedir?",
+        "summary": "Uygulamayı açmadan ana ekrandan notlarını görmenin sihirli yolu!",
+        "s1Title": "Ana Ekrandaki Küçük Pencere",
+        "s1Body": "Widget, telefonunun ana ekranında duran canlı bir not penceresidir. Uygulamaya girmeden notlarını gösterir.",
+        "s2Title": "İki Harika Seçenek Var",
+        "s2Body": "Büyük 5×4 Not Listesi widget'ı ile notlarına bakabilir, minik 1×1 Hızlı Not widget'ı ile tek dokunuşta not açabilirsin.",
+        "tip": "Widget eklemek tamamen ücretsizdir ve telefonunu çok düzenli gösterir."
+      },
+      "widget_how_to_add": {
+        "title": "Ana Ekrana Widget Ekle",
+        "summary": "4 kolay adımda widget'ını telefonunun ana ekranına yerleştir.",
+        "s1Title": "Boş Alana Basılı Tut",
+        "s1Body": "Telefonunun ana ekranında boş bir yere parmağını birkaç saniye basılı tut.",
+        "s2Title": "Widget'lar Menüsünü Aç",
+        "s2Body": "Altta veya köşede çıkan \"Widget'lar\" (Bileşenler) butonuna dokun.",
+        "s3Title": "Not Asistanı'nı Bul",
+        "s3Body": "Listede aşağı kaydırıp Not Asistanı'nı bul. 5×4 Ana Widget veya 1×1 Hızlı Not widget'ını seç.",
+        "s4Title": "Sürükle ve Bırak!",
+        "s4Body": "Widget'ı basılı tutup ana ekranında istediğin yere bırak. İstersen kenarlarından çekip boyutunu büyütüp küçültebilirsin!",
+        "tip": "5×4 ana widget'ın boyutunu ana ekranda istediğin gibi ayarlayabilirsin."
+      },
+      "widget_main_notes": {
+        "title": "5×4 Ana Not Widget'ı",
+        "summary": "Aktif/Geçmiş sekmeleri, Liste/Izgara görünümü ve 4 hızlı buton!",
+        "s1Title": "Aktif ve Geçmiş Sekmeleri",
+        "s1Body": "Widget'ın üstünde \"Aktif\" ve \"Geçmiş\" sekmeleri vardır. Yaklaşan ve biten notların arasında hemen geçiş yap!",
+        "s2Title": "Liste / Izgara, Oklar ve Yenile",
+        "s2Body": "Liste veya Izgara düğmesiyle görünümü değiştir. Sayfa oklarıyla ileri geri git, yenile tuşuyla listeyi tazele.",
+        "s3Title": "4 Hızlı Oluşturma Butonu",
+        "s3Body": "Widget'ın altındaki 4 hızlı butonla tek dokunuşta yeni Not, Ses, Resim veya Bağlantı notu başlat!",
+        "tip": "5×4 widget boyutu yeniden boyutlandırılabilir; ekranına göre küçültüp büyütebilirsin."
+      },
+      "widget_quick_note": {
+        "title": "1×1 Hızlı Not Widget'ı",
+        "summary": "Tek bir kare kadar yer kaplar, tek dokunuşla Hızlı Notu açar!",
+        "s1Title": "Minik 1×1 Kısayol",
+        "s1Body": "Bu minik widget ana ekranında sadece bir uygulama simgesi kadar (1×1) yer kaplar.",
+        "s2Title": "Dokun ve Hemen Yaz",
+        "s2Body": "Üzerine dokunduğun anda Hızlı Not penceresi açılır. Aklına gelen fikri saniyeler içinde yakala!",
+        "tip": "Premium açık değilse 1×1 Hızlı Not widget'ının köşesinde küçük bir kilit simgesi görünür."
+      }
+    },
+    "demo": {
+      "selectSample1": "Yarın saat 16:00'da gitar dersi var.",
+      "selectSample2": "Fen ödevi için renkli karton almayı unutma!",
+      "actionCopy": "Kopyala",
+      "actionShare": "Paylaş",
+      "actionQuickNote": "Hızlı Not Ekle",
+      "addedPreview": "Hızlı Nota aktarıldı!",
+      "tapToTry": "Denemek için cümleye dokun",
+      "quickSampleInput": "Yarın sabah 9'da çantamı hazırla",
+      "quickSampleTime": "Yarın • 09:00",
+      "linkSampleUrl": "https://ornek.com/fen-deneyi",
+      "linkSampleNote": "Akşam izlenecek deney videosu",
+      "widgetTabActive": "Aktif",
+      "widgetTabPast": "Geçmiş",
+      "widgetSample1": "17:00 • Basketbol antrenmanı",
+      "widgetSample2": "Yarın • Matematik defterini çantaya koy",
+      "widgetSamplePast1": "Dün • Diş fırçalamayı hatırla (Tamamlandı)",
+      "widgetToggleHint": "Görünüm: Liste ↔ Izgara",
+      "quickWidgetLabel": "Hızlı Not",
+      "editorTitle": "Örnek Notum",
+      "editorDeleteBtn": "Çöp Kutusu",
+      "editorBody": "Kitap okuma saati: 20:00",
+      "trashSaved": "Not Çöp Kutusu'na taşındı (geri alınabilir!)",
+      "galleryLabel": "Galeri Önizleme",
+      "multiCountLabel": "3 / 10 resim seçildi (en fazla 20 MB/resim)"
+    }
   }
 }

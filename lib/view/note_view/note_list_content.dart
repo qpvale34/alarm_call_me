@@ -1,8 +1,7 @@
-import 'dart:async';
-import 'dart:io';
-
 import 'package:clock_analog/services/premium_service.dart';
 import 'package:clock_analog/view/common_widget/premium_feature_gate.dart';
+import 'dart:io';
+
 import 'package:clock_analog/model/note_model.dart';
 import 'package:clock_analog/services/manual_calendar_insert_service.dart';
 import 'package:clock_analog/services/note_share_service.dart';
@@ -12,13 +11,9 @@ import 'package:clock_analog/utils/localization_utils.dart';
 import 'package:clock_analog/view/common_widget/interactive_note_content.dart';
 import 'package:clock_analog/view/common_widget/neumorphic_controls.dart';
 import 'package:clock_analog/view/note_view/note_editor_view.dart';
-import 'package:clock_analog/view/note_view/note_reveal.dart';
-import 'package:clock_analog/view/note_view/widgets/deliberate_swipe_to_delete.dart';
 import 'package:clock_analog/view/note_view/widgets/note_attachment_preview.dart';
-import 'package:clock_analog/view/note_view/widgets/note_header_button.dart';
 import 'package:clock_analog/view_model/bloc/note_bloc/note_cubit.dart';
 import 'package:easy_localization/easy_localization.dart';
-import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_neumorphic_plus/flutter_neumorphic.dart';
@@ -32,9 +27,6 @@ class NoteListContent extends StatefulWidget {
   final NoteShareService? shareService;
   final PremiumService? premiumService;
 
-  /// Lets a tab place the layout buttons alongside its own heading.
-  final Widget Function(Widget layoutButtons)? headerBuilder;
-
   const NoteListContent({
     super.key,
     required this.notes,
@@ -43,7 +35,6 @@ class NoteListContent extends StatefulWidget {
     required this.emptyDescription,
     this.shareService,
     this.premiumService,
-    this.headerBuilder,
   });
 
   @override
@@ -54,47 +45,7 @@ class _NoteCardKey extends ValueKey<String> {
   const _NoteCardKey(super.value);
 }
 
-class _NoteListContentState extends State<NoteListContent>
-    with SingleTickerProviderStateMixin {
-  final _locator = NoteLocator();
-  NoteReveal? _request;
-  NoteReveal? _glowing;
-  late final _pulse = AnimationController(
-    vsync: this,
-    duration: NoteGlow.duration,
-    animationBehavior: AnimationBehavior.preserve,
-  );
-
-  @override
-  void didChangeDependencies() {
-    super.didChangeDependencies();
-    final request = NoteRevealScope.maybeOf(context)?.request;
-    if (_request == request) return;
-    _request = request;
-    _glowing = null;
-    _pulse.stop();
-    if (request != null) unawaited(_reveal(request));
-  }
-
-  Future<void> _reveal(NoteReveal request) async {
-    final found = await _locator.reveal(() => mounted && _request == request
-        ? _noteIndexes[_NoteCardKey(request.id)]
-        : null);
-    if (!found || !mounted || _request != request) return;
-    setState(() => _glowing = request);
-    await _pulse.forward(from: 0);
-    if (mounted && _glowing == request) setState(() => _glowing = null);
-  }
-
-  Future<void> _openEditor(NoteModel note) async {
-    final reveal = NoteRevealScope.maybeOf(context)?.onReveal;
-    final id =
-        await NoteEditorView.open(Navigator.of(context), existingNote: note);
-    // Saving can replace the source list (for example a filtered search).
-    // The home screen owns this callback and checks its own lifecycle.
-    if (id != null) reveal?.call(id);
-  }
-
+class _NoteListContentState extends State<NoteListContent> {
   static const _layoutKey = 'note_list_grid';
   static final _gridLayout = ValueNotifier(false);
   late final Future<SharedPreferences> _preferences;
@@ -102,9 +53,6 @@ class _NoteListContentState extends State<NoteListContent>
   final _customization = VoiceCustomizationService();
   late NoteTextColorPalette _defaultPalette;
   late Map<Key, int> _noteIndexes;
-  String? _cachedLocale;
-  DateFormat? _alarmDateFormat;
-  DateFormat? _snoozeTimeFormat;
 
   List<NoteModel> get notes => widget.notes;
   bool get isActiveTab => widget.isActiveTab;
@@ -162,8 +110,6 @@ class _NoteListContentState extends State<NoteListContent>
 
   @override
   void dispose() {
-    _pulse.dispose();
-    _locator.scroll.dispose();
     _customization.notifier.removeListener(_onCustomizationChanged);
     super.dispose();
   }
@@ -191,78 +137,68 @@ class _NoteListContentState extends State<NoteListContent>
     return SafeArea(
       child: ValueListenableBuilder<bool>(
         valueListenable: _gridLayout,
-        builder: (context, grid, _) {
-          final controls = Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              NoteHeaderButton(
-                buttonKey: const ValueKey('notes-layout-list'),
-                tooltip: 'note.layoutList'.tr(),
-                isSelected: !grid,
-                selectedIcon: Icons.view_agenda,
-                icon: Icons.view_agenda_outlined,
-                onPressed: () => _setGridLayout(false),
-              ),
-              NoteHeaderButton(
-                buttonKey: const ValueKey('notes-layout-grid'),
-                tooltip: 'note.layoutGrid'.tr(),
-                isSelected: grid,
-                selectedIcon: Icons.grid_view_rounded,
-                icon: Icons.grid_view_outlined,
-                onPressed: () => _setGridLayout(true),
-              ),
-            ],
-          );
-          return Column(
-            children: [
-              widget.headerBuilder?.call(controls) ??
-                  Align(
-                    alignment: AlignmentDirectional.centerEnd,
-                    child: Padding(
-                      padding: const EdgeInsetsDirectional.only(end: 12),
-                      child: controls,
+        builder: (context, grid, _) => Column(
+          children: [
+            Align(
+              alignment: AlignmentDirectional.centerEnd,
+              child: Padding(
+                padding: const EdgeInsetsDirectional.only(end: 12),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Neumorphic(
+                      style: NeumorphicStyle(
+                        depth: grid ? 3 : -3,
+                        color: Theme.of(context).scaffoldBackgroundColor,
+                        boxShape: const NeumorphicBoxShape.circle(),
+                      ),
+                      child: IconButton(
+                        key: const ValueKey('notes-layout-list'),
+                        tooltip: 'note.layoutList'.tr(),
+                        isSelected: !grid,
+                        selectedIcon: const Icon(Icons.view_agenda),
+                        icon: const Icon(Icons.view_agenda_outlined),
+                        onPressed: () => _setGridLayout(false),
+                      ),
                     ),
-                  ),
-              Expanded(
-                child: notes.isEmpty
-                    ? _buildEmptyState(context)
-                    : _buildNotes(grid),
+                    Neumorphic(
+                      style: NeumorphicStyle(
+                        depth: grid ? -3 : 3,
+                        color: Theme.of(context).scaffoldBackgroundColor,
+                        boxShape: const NeumorphicBoxShape.circle(),
+                      ),
+                      child: IconButton(
+                        key: const ValueKey('notes-layout-grid'),
+                        tooltip: 'note.layoutGrid'.tr(),
+                        isSelected: grid,
+                        selectedIcon: const Icon(Icons.grid_view_rounded),
+                        icon: const Icon(Icons.grid_view_outlined),
+                        onPressed: () => _setGridLayout(true),
+                      ),
+                    ),
+                  ],
+                ),
               ),
-            ],
-          );
-        },
+            ),
+            Expanded(
+              child:
+                  notes.isEmpty ? _buildEmptyState(context) : _buildNotes(grid),
+            ),
+          ],
+        ),
       ),
     );
   }
 
   Widget _buildNotes(bool grid) => LayoutBuilder(
         builder: (context, constraints) {
-          final theme = Theme.of(context);
-          final colorScheme = theme.colorScheme;
-          final textTheme = theme.textTheme;
-          final surfaceColor = colorScheme.surface;
-          final isDark = theme.brightness == Brightness.dark;
-          final screenWidth = MediaQuery.sizeOf(context).width;
-          final dpr = MediaQuery.devicePixelRatioOf(context);
           final delegate = SliverChildBuilderDelegate(
-            (context, index) => _buildNoteCard(
-              context,
-              notes[index],
-              compact: grid,
-              surfaceColor: surfaceColor,
-              colorScheme: colorScheme,
-              textTheme: textTheme,
-              isDark: isDark,
-              screenWidth: screenWidth,
-              dpr: dpr,
-            ),
+            (context, index) =>
+                _buildNoteCard(context, notes[index], compact: grid),
             childCount: notes.length,
-            addAutomaticKeepAlives: false,
             findChildIndexCallback: (key) => _noteIndexes[key],
           );
           return CustomScrollView(
-            controller: _locator.scroll,
-            scrollCacheExtent: const ScrollCacheExtent.pixels(320),
             slivers: [
               SliverPadding(
                 padding: EdgeInsets.fromLTRB(
@@ -273,7 +209,6 @@ class _NoteListContentState extends State<NoteListContent>
                 ),
                 sliver: grid
                     ? SliverGrid(
-                        key: _locator.sliverKey,
                         gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
                           crossAxisCount: constraints.maxWidth >= 900 ? 3 : 2,
                           crossAxisSpacing: 10,
@@ -284,7 +219,7 @@ class _NoteListContentState extends State<NoteListContent>
                         ),
                         delegate: delegate,
                       )
-                    : SliverList(key: _locator.sliverKey, delegate: delegate),
+                    : SliverList(delegate: delegate),
               ),
             ],
           );
@@ -301,53 +236,50 @@ class _NoteListContentState extends State<NoteListContent>
   Widget _buildEmptyState(BuildContext context) {
     final surfaceColor = Theme.of(context).colorScheme.surface;
     return Center(
-      child: SingleChildScrollView(
-        padding: const EdgeInsets.all(12),
-        child: Neumorphic(
-          key: ValueKey('empty-note-surface-$surfaceColor'),
-          style: NeumorphicStyle(
-            depth: -4,
-            intensity: 0.6,
-            color: surfaceColor,
-            boxShape: NeumorphicBoxShape.roundRect(BorderRadius.circular(20)),
-          ),
-          padding: const EdgeInsets.all(32),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Icon(
-                isActiveTab
-                    ? Icons.notifications_active
-                    : Icons.notifications_off,
-                size: 60,
-                color: Colors.pinkAccent.withValues(alpha: 0.5),
+      child: Neumorphic(
+        key: ValueKey('empty-note-surface-$surfaceColor'),
+        style: NeumorphicStyle(
+          depth: -4,
+          intensity: 0.6,
+          color: surfaceColor,
+          boxShape: NeumorphicBoxShape.roundRect(BorderRadius.circular(20)),
+        ),
+        padding: const EdgeInsets.all(32),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(
+              isActiveTab
+                  ? Icons.notifications_active
+                  : Icons.notifications_off,
+              size: 60,
+              color: Colors.pinkAccent.withValues(alpha: 0.5),
+            ),
+            const SizedBox(height: 16),
+            Text(
+              widget.emptyMessage,
+              style: TextStyle(
+                fontSize: 18,
+                fontWeight: FontWeight.w600,
+                color: Theme.of(context)
+                    .colorScheme
+                    .onSurface
+                    .withValues(alpha: 0.8),
               ),
-              const SizedBox(height: 16),
-              Text(
-                widget.emptyMessage,
-                style: TextStyle(
-                  fontSize: 18,
-                  fontWeight: FontWeight.w600,
-                  color: Theme.of(context)
-                      .colorScheme
-                      .onSurface
-                      .withValues(alpha: 0.8),
-                ),
+            ),
+            const SizedBox(height: 8),
+            Text(
+              widget.emptyDescription,
+              style: TextStyle(
+                fontSize: 13,
+                color: Theme.of(context)
+                    .colorScheme
+                    .onSurface
+                    .withValues(alpha: 0.6),
               ),
-              const SizedBox(height: 8),
-              Text(
-                widget.emptyDescription,
-                style: TextStyle(
-                  fontSize: 13,
-                  color: Theme.of(context)
-                      .colorScheme
-                      .onSurface
-                      .withValues(alpha: 0.6),
-                ),
-                textAlign: TextAlign.center,
-              ),
-            ],
-          ),
+              textAlign: TextAlign.center,
+            ),
+          ],
         ),
       ),
     );
@@ -357,39 +289,8 @@ class _NoteListContentState extends State<NoteListContent>
     BuildContext context,
     NoteModel note, {
     bool compact = false,
-    required Color surfaceColor,
-    required ColorScheme colorScheme,
-    required TextTheme textTheme,
-    required bool isDark,
-    required double screenWidth,
-    required double dpr,
   }) {
-    final body = _buildNoteCardBody(
-      context,
-      note,
-      compact: compact,
-      surfaceColor: surfaceColor,
-      colorScheme: colorScheme,
-      textTheme: textTheme,
-      isDark: isDark,
-      screenWidth: screenWidth,
-      dpr: dpr,
-    );
-    final card = Stack(
-      fit: StackFit.passthrough,
-      children: [
-        body,
-        if (_glowing?.id == note.id)
-          Positioned.fill(
-            bottom: 16,
-            child: NoteGlow(
-              key: ValueKey('note-glow-${note.id}'),
-              animation: _pulse,
-              color: colorScheme.primary,
-            ),
-          ),
-      ],
-    );
+    final card = _buildNoteCardBody(context, note, compact: compact);
     return DragTarget<String>(
       key: _NoteCardKey(note.id),
       onWillAcceptWithDetails: (details) => details.data != note.id,
@@ -424,13 +325,9 @@ class _NoteListContentState extends State<NoteListContent>
     BuildContext context,
     NoteModel note, {
     bool compact = false,
-    required Color surfaceColor,
-    required ColorScheme colorScheme,
-    required TextTheme textTheme,
-    required bool isDark,
-    required double screenWidth,
-    required double dpr,
   }) {
+    final surfaceColor = Theme.of(context).colorScheme.surface;
+    final isDark = Theme.of(context).brightness == Brightness.dark;
     final resolvedPalette = _resolveNotePalette(note);
     final hasCustomColor =
         note.colorPalette != null && note.colorPalette!.trim().isNotEmpty;
@@ -444,31 +341,29 @@ class _NoteListContentState extends State<NoteListContent>
             : note.alarmTime;
     final isPast =
         !note.isRepeating && (!note.isEnabled || note.nextAlarmTime == null);
-    final avatarSize = compact ? 44.0 : (screenWidth < 380 ? 60.0 : 68.0);
-    final avatarDecodeSize = (avatarSize * dpr).ceil();
+    final avatarSize =
+        compact ? 44.0 : (MediaQuery.sizeOf(context).width < 380 ? 60.0 : 68.0);
+    final avatarDecodeSize =
+        (avatarSize * MediaQuery.devicePixelRatioOf(context)).ceil();
 
-    final BoxBorder cardBorder = note.isPinned
-        ? Border.all(
+    final NeumorphicBorder cardBorder = note.isPinned
+        ? NeumorphicBorder(
             color: (hasCustomColor ? paletteAccent : Colors.pinkAccent)
                 .withValues(alpha: 0.65),
             width: 2,
           )
         : hasCustomColor
-            ? Border.all(
+            ? NeumorphicBorder(
                 color: paletteAccent.withValues(alpha: 0.45),
                 width: 1.5,
               )
-            : Border.all(
-                color: isDark
-                    ? Colors.white.withValues(alpha: 0.07)
-                    : Colors.black.withValues(alpha: 0.05),
-              );
+            : const NeumorphicBorder.none();
 
     final titleColor = isPast
-        ? colorScheme.onSurface.withValues(alpha: 0.45)
+        ? Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.45)
         : (hasCustomColor
             ? (isDark ? resolvedPalette.darkText : resolvedPalette.lightText)
-            : colorScheme.onSurface);
+            : Theme.of(context).colorScheme.onSurface);
 
     final showSubtitleContact = note.contactName.trim().isNotEmpty &&
         note.contactName.trim().toLowerCase() !=
@@ -478,7 +373,7 @@ class _NoteListContentState extends State<NoteListContent>
     final preview = content == null || content.trim().isEmpty
         ? null
         : Padding(
-            padding: EdgeInsets.only(top: compact ? 6 : 12),
+            padding: const EdgeInsets.only(top: 12),
             child: InteractiveNoteContent(
               content: content,
               isDarkSurface: isDark,
@@ -486,8 +381,6 @@ class _NoteListContentState extends State<NoteListContent>
               colorPalette: resolvedPalette,
               collapsedMaxBlocks: compact ? 2 : 6,
               collapsedMaxLinesPerBlock: compact ? 2 : 5,
-              showActionBar: !compact,
-              showAddTask: !compact,
               fontSize: 14,
               onContentChanged: (updated) {
                 context.read<NoteCubit?>()?.updateNoteTextContent(
@@ -498,19 +391,19 @@ class _NoteListContentState extends State<NoteListContent>
             ),
           );
 
-    return DeliberateSwipeToDelete(
+    return Dismissible(
       key: Key(note.id),
+      direction: DismissDirection.endToStart,
       background: Container(
-        alignment: AlignmentDirectional.centerEnd,
-        padding: const EdgeInsetsDirectional.only(end: 20),
-        margin: const EdgeInsets.only(bottom: 16),
+        alignment: Alignment.centerRight,
+        padding: const EdgeInsets.only(right: 20),
         decoration: BoxDecoration(
           color: Colors.red,
           borderRadius: BorderRadius.circular(16),
         ),
         child: const Icon(Icons.delete, color: Colors.white),
       ),
-      confirmDismiss: () async {
+      confirmDismiss: (direction) async {
         final keepInTrash = await TrashPreferences().enabled;
         if (!mounted || !context.mounted) return false;
         final confirmed = await showDialog<bool>(
@@ -535,593 +428,343 @@ class _NoteListContentState extends State<NoteListContent>
             ],
           ),
         );
-        return confirmed == true;
-      },
-      onDismissed: () {
-        if (!mounted || !context.mounted) return;
-        unawaited(_deleteWithUndo(note));
+        if (confirmed == true && mounted && context.mounted) {
+          await _deleteWithUndo(note);
+        }
+        return false;
       },
       child: GestureDetector(
-        onTap: () => _openEditor(note),
+        onTap: () {
+          Navigator.push(
+            context,
+            MaterialPageRoute(
+              builder: (context) => NoteEditorView(existingNote: note),
+            ),
+          );
+        },
         child: RepaintBoundary(
           key: ValueKey('note-surface-${note.id}-$surfaceColor'),
           child: Padding(
             padding: const EdgeInsets.only(bottom: 16),
-            child: DecoratedBox(
-              decoration: BoxDecoration(
+            child: Neumorphic(
+              style: NeumorphicStyle(
+                depth: 4,
+                intensity: 0.65,
                 color: surfaceColor,
-                borderRadius: BorderRadius.circular(16),
-                border: cardBorder,
-                boxShadow: [
-                  BoxShadow(
-                    color: isDark
-                        ? Colors.black.withValues(alpha: 0.34)
-                        : Colors.black.withValues(alpha: 0.09),
-                    offset: const Offset(3, 3),
-                    blurRadius: 8,
-                  ),
-                  BoxShadow(
-                    color: isDark
-                        ? Colors.white.withValues(alpha: 0.04)
-                        : Colors.white.withValues(alpha: 0.72),
-                    offset: const Offset(-2, -2),
-                    blurRadius: 6,
-                  ),
-                ],
-              ),
-              child: Padding(
-                padding: EdgeInsets.all(compact ? 10 : 16),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    // Prominent full-width bold Title Header Row (more visible words, zero icon clutter)
-                    Row(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Container(
-                          width: 4,
-                          height: 24,
-                          margin: const EdgeInsets.only(top: 2, right: 10),
-                          decoration: BoxDecoration(
-                            color:
-                                isPast ? Colors.grey.shade400 : paletteAccent,
-                            borderRadius: BorderRadius.circular(4),
-                          ),
-                        ),
-                        Expanded(
-                          child: Text(
-                            note.title,
-                            key: Key('note_title_${note.id}'),
-                            maxLines: compact ? 2 : 3,
-                            overflow: TextOverflow.ellipsis,
-                            style: TextStyle(
-                              fontSize: 18.5,
-                              fontWeight: FontWeight.w800,
-                              height: 1.24,
-                              letterSpacing: -0.2,
-                              color: titleColor,
-                            ),
-                          ),
-                        ),
-                        const SizedBox(width: 6),
-                        Transform.scale(
-                          scale: 0.88,
-                          alignment: Alignment.topRight,
-                          child: Switch(
-                            key: ValueKey('note-delivery-${note.id}'),
-                            value: note.deliveryMode == NoteDeliveryMode.call,
-                            materialTapTargetSize:
-                                MaterialTapTargetSize.shrinkWrap,
-                            onChanged: (value) async {
-                              final cubit = context.read<NoteCubit>();
-                              await cubit.setDeliveryMode(
-                                note,
-                                value
-                                    ? NoteDeliveryMode.call
-                                    : NoteDeliveryMode.notification,
-                                context,
-                              );
-                            },
-                            activeThumbColor: hasCustomColor
-                                ? paletteAccent
-                                : Colors.pinkAccent,
-                          ),
-                        ),
-                      ],
-                    ),
-                    if (!note.isEnabled)
-                      Text(
-                        'note.disabled'.tr(),
-                        style: textTheme.bodySmall,
-                      ),
-                    const SizedBox(height: 10),
-
-                    // Avatar + Metadata + Media Badges + Pin Row
-                    Row(
-                      crossAxisAlignment: CrossAxisAlignment.center,
-                      children: [
-                        Container(
-                          width: avatarSize,
-                          height: avatarSize,
-                          decoration: BoxDecoration(
-                            borderRadius: BorderRadius.circular(14),
-                            border: Border.all(
-                              color: isPast
-                                  ? Colors.grey.shade300
-                                  : paletteAccent.withValues(alpha: 0.40),
-                              width: 2,
-                            ),
-                          ),
-                          child: ClipRRect(
-                            borderRadius: BorderRadius.circular(12),
-                            child: note.contactImagePath != null
-                                ? (isAsset
-                                    ? Image.asset(
-                                        note.contactImagePath!,
-                                        fit: BoxFit.cover,
-                                        cacheWidth: avatarDecodeSize,
-                                      )
-                                    : Image.file(
-                                        File(note.contactImagePath!),
-                                        fit: BoxFit.cover,
-                                        cacheWidth: avatarDecodeSize,
-                                      ))
-                                : Image.asset(
-                                    'assets/images/manager.webp',
-                                    fit: BoxFit.cover,
-                                    cacheWidth: avatarDecodeSize,
-                                  ),
-                          ),
-                        ),
-                        SizedBox(width: compact ? 4 : 12),
-                        Expanded(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              if (showSubtitleContact) ...[
-                                Text(
-                                  note.contactName,
-                                  maxLines: 1,
-                                  overflow: TextOverflow.ellipsis,
-                                  style: TextStyle(
-                                    fontSize: 13,
-                                    fontWeight: FontWeight.w600,
-                                    color: textTheme.bodyMedium?.color
-                                        ?.withValues(alpha: 0.72),
-                                  ),
-                                ),
-                                const SizedBox(height: 4),
-                              ],
-                              if (compact)
-                                Text(
-                                  _formatAlarmTime(context, displayTime),
-                                  maxLines: 2,
-                                  overflow: TextOverflow.ellipsis,
-                                  style: textTheme.bodySmall,
-                                )
-                              else
-                                Wrap(
-                                  crossAxisAlignment: WrapCrossAlignment.center,
-                                  spacing: 6,
-                                  runSpacing: 4,
-                                  children: [
-                                    Row(
-                                      mainAxisSize: MainAxisSize.min,
-                                      children: [
-                                        Icon(
-                                          Icons.alarm,
-                                          size: 14,
-                                          color: isPast
-                                              ? Colors.grey
-                                              : (hasCustomColor
-                                                  ? paletteAccent
-                                                  : Colors.pinkAccent),
-                                        ),
-                                        const SizedBox(width: 4),
-                                        Flexible(
-                                          child: Text(
-                                            _formatAlarmTime(
-                                                context, displayTime),
-                                            style: TextStyle(
-                                              fontSize: 12.5,
-                                              color: isPast
-                                                  ? Colors.grey
-                                                  : (hasCustomColor
-                                                      ? paletteAccent
-                                                      : Colors.pinkAccent),
-                                              fontWeight: FontWeight.w600,
-                                            ),
-                                          ),
-                                        ),
-                                      ],
-                                    ),
-                                    if (note.isRepeating)
-                                      NeumorphicIconButton(
-                                        icon: Icons.repeat,
-                                        size: 14,
-                                        iconSize: 14,
-                                        padding: const EdgeInsets.all(1),
-                                        radius: 5,
-                                        depth: 1,
-                                        iconColor:
-                                            isPast ? Colors.grey : Colors.teal,
-                                        tooltip: trOrFallback(
-                                          'note.repeat',
-                                          'Tekrar',
-                                        ),
-                                      ),
-                                    if (isPast)
-                                      Container(
-                                        padding: const EdgeInsets.symmetric(
-                                          horizontal: 6,
-                                          vertical: 2,
-                                        ),
-                                        decoration: BoxDecoration(
-                                          color: Colors.grey.shade200,
-                                          borderRadius:
-                                              BorderRadius.circular(4),
-                                        ),
-                                        child: Text(
-                                          trOrFallback('note.past', 'Geçmiş'),
-                                          style: const TextStyle(
-                                            fontSize: 10,
-                                            color: Colors.grey,
-                                          ),
-                                        ),
-                                      ),
-                                  ],
-                                ),
-                              if (!compact && _hasAnyMediaBadge(note)) ...[
-                                const SizedBox(height: 6),
-                                Wrap(
-                                  spacing: 6,
-                                  runSpacing: 4,
-                                  children: [
-                                    if (note.textContent != null &&
-                                        note.textContent!.trim().isNotEmpty)
-                                      Icon(
-                                        Icons.edit_note,
-                                        size: 16,
-                                        color: Colors.blue.shade400,
-                                      ),
-                                    if (!isActiveTab && note.hasVoice)
-                                      Icon(
-                                        Icons.mic,
-                                        size: 16,
-                                        color: Colors.orange.shade400,
-                                      ),
-                                    if (!isActiveTab && note.hasAudioFile)
-                                      Icon(
-                                        Icons.music_note,
-                                        size: 16,
-                                        color: Colors.pink.shade400,
-                                      ),
-                                    if (!isActiveTab && note.hasImages)
-                                      Icon(
-                                        Icons.image,
-                                        size: 16,
-                                        color: Colors.green.shade400,
-                                      ),
-                                    if (!isActiveTab && note.hasVideos)
-                                      Icon(
-                                        Icons.videocam,
-                                        size: 16,
-                                        color: Colors.purple.shade400,
-                                      ),
-                                    if (!isActiveTab && note.hasLinks)
-                                      Icon(
-                                        Icons.link,
-                                        size: 16,
-                                        color: Colors.indigo.shade400,
-                                      ),
-                                    if (note.ringtonePath != null)
-                                      Icon(
-                                        Icons.notifications_active,
-                                        size: 16,
-                                        color: Colors.red.shade400,
-                                      ),
-                                  ],
-                                ),
-                              ],
-                              if (note.alarmSyncState != AlarmSyncState.ready ||
-                                  note.hasPendingSnooze)
-                                _buildAlarmStatus(context, note),
-                            ],
-                          ),
-                        ),
-                        IconButton(
-                          visualDensity: VisualDensity.compact,
-                          padding: EdgeInsets.zero,
-                          constraints: const BoxConstraints(
-                            minWidth: 36,
-                            minHeight: 36,
-                          ),
-                          icon: Icon(
-                            note.isPinned
-                                ? Icons.push_pin
-                                : Icons.push_pin_outlined,
-                            size: 20,
-                            color: note.isPinned
-                                ? (hasCustomColor
-                                    ? paletteAccent
-                                    : Colors.pinkAccent)
-                                : Colors.grey,
-                          ),
-                          onPressed: () {
-                            HapticFeedback.selectionClick();
-                            context.read<NoteCubit>().togglePin(note.id);
-                          },
-                        ),
-                      ],
-                    ),
-
-                    if (compact)
-                      Expanded(
-                        child: preview == null
-                            ? const SizedBox.shrink()
-                            : ClipRect(
-                                child: OverflowBox(
-                                  alignment: Alignment.topCenter,
-                                  minHeight: 0,
-                                  maxHeight: double.infinity,
-                                  child: preview,
-                                ),
-                              ),
-                      )
-                    else if (preview != null)
-                      preview,
-                    if (compact)
-                      Padding(
-                        padding: const EdgeInsets.only(top: 6),
-                        child: Wrap(
-                          spacing: 6,
-                          crossAxisAlignment: WrapCrossAlignment.center,
-                          children: [
-                            InkWell(
-                              key: Key('grid_note_show_more_${note.id}'),
-                              borderRadius: BorderRadius.circular(8),
-                              onTap: () => _showGridNoteDetailsSheet(
-                                context,
-                                note,
-                                resolvedPalette,
-                                isDark,
-                              ),
-                              child: Padding(
-                                padding: const EdgeInsets.symmetric(
-                                  horizontal: 2,
-                                  vertical: 2,
-                                ),
-                                child: Row(
-                                  mainAxisSize: MainAxisSize.min,
-                                  children: [
-                                    Icon(
-                                      Icons.expand_more_rounded,
-                                      size: 15,
-                                      color: paletteAccent,
-                                    ),
-                                    const SizedBox(width: 2),
-                                    Flexible(
-                                      child: Text(
-                                        trOrFallback(
-                                          'noteInteractive.showMore',
-                                          'Devamını gör',
-                                        ),
-                                        maxLines: 1,
-                                        overflow: TextOverflow.ellipsis,
-                                        style: TextStyle(
-                                          fontSize: 11,
-                                          fontWeight: FontWeight.w700,
-                                          color: paletteAccent,
-                                        ),
-                                      ),
-                                    ),
-                                  ],
-                                ),
-                              ),
-                            ),
-                            InkWell(
-                              key: Key('grid_note_copy_${note.id}'),
-                              borderRadius: BorderRadius.circular(8),
-                              onTap: () => _copyGridNoteContent(context, note),
-                              child: Padding(
-                                padding: const EdgeInsets.symmetric(
-                                  horizontal: 2,
-                                  vertical: 2,
-                                ),
-                                child: Row(
-                                  mainAxisSize: MainAxisSize.min,
-                                  children: [
-                                    Icon(
-                                      Icons.copy_rounded,
-                                      size: 13,
-                                      color: colorScheme.onSurface
-                                          .withValues(alpha: 0.72),
-                                    ),
-                                    const SizedBox(width: 3),
-                                    Flexible(
-                                      child: Text(
-                                        trOrFallback(
-                                          'noteInteractive.copy',
-                                          'Kopyala',
-                                        ),
-                                        maxLines: 1,
-                                        overflow: TextOverflow.ellipsis,
-                                        style: TextStyle(
-                                          fontSize: 11,
-                                          fontWeight: FontWeight.w600,
-                                          color: colorScheme.onSurface
-                                              .withValues(alpha: 0.72),
-                                        ),
-                                      ),
-                                    ),
-                                  ],
-                                ),
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                    if (compact)
-                      Padding(
-                        padding: const EdgeInsets.only(top: 2),
-                        child: SingleChildScrollView(
-                          scrollDirection: Axis.horizontal,
-                          padding: const EdgeInsets.fromLTRB(4, 4, 4, 6),
-                          child: _buildNoteActionRow(
-                            context,
-                            note,
-                            resolvedPalette,
-                            compact: true,
-                          ),
-                        ),
-                      )
-                    else
-                      _buildNoteActionRow(context, note, resolvedPalette),
-                  ],
+                boxShape: NeumorphicBoxShape.roundRect(
+                  BorderRadius.circular(16),
                 ),
+                border: cardBorder,
               ),
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-
-  Future<void> _copyGridNoteContent(
-    BuildContext context,
-    NoteModel note,
-  ) async {
-    final textToCopy = (note.textContent?.trim().isNotEmpty ?? false)
-        ? note.textContent!.trim()
-        : note.title.trim();
-    if (textToCopy.isEmpty) return;
-    HapticFeedback.selectionClick();
-    await Clipboard.setData(ClipboardData(text: textToCopy));
-    if (!context.mounted) return;
-    ScaffoldMessenger.maybeOf(context)?.showSnackBar(
-      SnackBar(
-        content: Text(
-          trOrFallback('noteInteractive.copied', 'Not içeriği kopyalandı'),
-        ),
-        duration: const Duration(seconds: 2),
-      ),
-    );
-  }
-
-  Future<void> _showGridNoteDetailsSheet(
-    BuildContext context,
-    NoteModel note,
-    NoteTextColorPalette resolvedPalette,
-    bool isDark,
-  ) async {
-    HapticFeedback.selectionClick();
-    final parentContext = context;
-    final cubit = parentContext.read<NoteCubit?>();
-    final hasContent = note.textContent?.trim().isNotEmpty ?? false;
-    final subtitleParts = <String>[
-      if (note.contactName.trim().isNotEmpty) note.contactName.trim(),
-      _formatAlarmTime(parentContext, note.nextAlarmTime ?? note.alarmTime),
-    ];
-    final edit = await showModalBottomSheet<bool>(
-      context: parentContext,
-      isScrollControlled: true,
-      backgroundColor: Theme.of(parentContext).colorScheme.surface,
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
-      ),
-      builder: (sheetCtx) {
-        final theme = Theme.of(sheetCtx);
-        final sheetPaletteAccent =
-            isDark ? resolvedPalette.darkAccent : resolvedPalette.lightAccent;
-        final maxSheetHeight = MediaQuery.sizeOf(sheetCtx).height * 0.82;
-        return SafeArea(
-          child: ConstrainedBox(
-            constraints: BoxConstraints(maxHeight: maxSheetHeight),
-            child: Padding(
-              padding: const EdgeInsets.fromLTRB(20, 16, 20, 20),
+              padding: EdgeInsets.all(compact ? 10 : 16),
               child: Column(
-                mainAxisSize: MainAxisSize.min,
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text(
-                    note.title,
-                    style: theme.textTheme.titleMedium?.copyWith(
-                      fontWeight: FontWeight.w700,
-                    ),
-                  ),
-                  if (subtitleParts.isNotEmpty) ...[
-                    const SizedBox(height: 4),
-                    Text(
-                      subtitleParts.join(' • '),
-                      style: theme.textTheme.bodySmall?.copyWith(
-                        color:
-                            theme.colorScheme.onSurface.withValues(alpha: 0.7),
-                      ),
-                    ),
-                  ],
-                  const SizedBox(height: 12),
-                  Flexible(
-                    child: SingleChildScrollView(
-                      child: hasContent
-                          ? InteractiveNoteContent(
-                              content: note.textContent!,
-                              isDarkSurface: isDark,
-                              colorPalette: resolvedPalette,
-                              initiallyExpanded: true,
-                              showActionBar: false,
-                              showAddTask: false,
-                              onContentChanged: cubit == null
-                                  ? null
-                                  : (updated) => cubit.updateNoteTextContent(
-                                        note.id,
-                                        updated,
-                                      ),
-                            )
-                          : Text(
-                              note.title.trim().isNotEmpty
-                                  ? note.title.trim()
-                                  : note.contactName.trim(),
-                              style: theme.textTheme.bodyMedium,
-                            ),
-                    ),
-                  ),
-                  const SizedBox(height: 14),
+                  // Prominent full-width bold Title Header Row (more visible words, zero icon clutter)
                   Row(
-                    mainAxisAlignment: MainAxisAlignment.end,
+                    crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      TextButton.icon(
-                        onPressed: () => _copyGridNoteContent(sheetCtx, note),
-                        icon: const Icon(Icons.copy_rounded, size: 18),
-                        label: Text(
-                          trOrFallback('noteInteractive.copy', 'Kopyala'),
+                      Container(
+                        width: 4,
+                        height: 24,
+                        margin: const EdgeInsets.only(top: 2, right: 10),
+                        decoration: BoxDecoration(
+                          color: isPast ? Colors.grey.shade400 : paletteAccent,
+                          borderRadius: BorderRadius.circular(4),
                         ),
                       ),
-                      const SizedBox(width: 8),
-                      FilledButton.icon(
-                        style: FilledButton.styleFrom(
-                          backgroundColor: sheetPaletteAccent,
+                      Expanded(
+                        child: Text(
+                          note.title,
+                          key: Key('note_title_${note.id}'),
+                          maxLines: compact ? 2 : 3,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(
+                            fontSize: 18.5,
+                            fontWeight: FontWeight.w800,
+                            height: 1.24,
+                            letterSpacing: -0.2,
+                            color: titleColor,
+                          ),
                         ),
-                        onPressed: () => Navigator.pop(sheetCtx, true),
-                        icon: const Icon(Icons.edit_rounded, size: 18),
-                        label: Text(
-                          trOrFallback('note.edit', 'Düzenle'),
+                      ),
+                      const SizedBox(width: 6),
+                      Transform.scale(
+                        scale: 0.88,
+                        alignment: Alignment.topRight,
+                        child: Switch(
+                          key: ValueKey('note-delivery-${note.id}'),
+                          value: note.deliveryMode == NoteDeliveryMode.call,
+                          materialTapTargetSize:
+                              MaterialTapTargetSize.shrinkWrap,
+                          onChanged: (value) {
+                            context.read<NoteCubit>().setDeliveryMode(
+                                  note,
+                                  value
+                                      ? NoteDeliveryMode.call
+                                      : NoteDeliveryMode.notification,
+                                  context,
+                                );
+                          },
+                          activeThumbColor: hasCustomColor
+                              ? paletteAccent
+                              : Colors.pinkAccent,
                         ),
                       ),
                     ],
                   ),
+                  if (!note.isEnabled)
+                    Text(
+                      'note.disabled'.tr(),
+                      style: Theme.of(context).textTheme.bodySmall,
+                    ),
+                  const SizedBox(height: 10),
+
+                  // Avatar + Metadata + Media Badges + Pin Row
+                  Row(
+                    crossAxisAlignment: CrossAxisAlignment.center,
+                    children: [
+                      Container(
+                        width: avatarSize,
+                        height: avatarSize,
+                        decoration: BoxDecoration(
+                          borderRadius: BorderRadius.circular(14),
+                          border: Border.all(
+                            color: isPast
+                                ? Colors.grey.shade300
+                                : paletteAccent.withValues(alpha: 0.40),
+                            width: 2,
+                          ),
+                        ),
+                        child: ClipRRect(
+                          borderRadius: BorderRadius.circular(12),
+                          child: note.contactImagePath != null
+                              ? (isAsset
+                                  ? Image.asset(
+                                      note.contactImagePath!,
+                                      fit: BoxFit.cover,
+                                      cacheWidth: avatarDecodeSize,
+                                    )
+                                  : Image.file(
+                                      File(note.contactImagePath!),
+                                      fit: BoxFit.cover,
+                                      cacheWidth: avatarDecodeSize,
+                                    ))
+                              : Image.asset(
+                                  'assets/images/manager.webp',
+                                  fit: BoxFit.cover,
+                                  cacheWidth: avatarDecodeSize,
+                                ),
+                        ),
+                      ),
+                      SizedBox(width: compact ? 4 : 12),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            if (showSubtitleContact) ...[
+                              Text(
+                                note.contactName,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: TextStyle(
+                                  fontSize: 13,
+                                  fontWeight: FontWeight.w600,
+                                  color: Theme.of(context)
+                                      .textTheme
+                                      .bodyMedium
+                                      ?.color
+                                      ?.withValues(alpha: 0.72),
+                                ),
+                              ),
+                              const SizedBox(height: 4),
+                            ],
+                            if (compact)
+                              Text(_formatAlarmTime(context, displayTime),
+                                  maxLines: 2,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: Theme.of(context).textTheme.bodySmall)
+                            else
+                              Wrap(
+                                crossAxisAlignment: WrapCrossAlignment.center,
+                                spacing: 6,
+                                runSpacing: 4,
+                                children: [
+                                  Row(
+                                    mainAxisSize: MainAxisSize.min,
+                                    children: [
+                                      Icon(
+                                        Icons.alarm,
+                                        size: 14,
+                                        color: isPast
+                                            ? Colors.grey
+                                            : (hasCustomColor
+                                                ? paletteAccent
+                                                : Colors.pinkAccent),
+                                      ),
+                                      const SizedBox(width: 4),
+                                      Flexible(
+                                        child: Text(
+                                          _formatAlarmTime(
+                                              context, displayTime),
+                                          style: TextStyle(
+                                            fontSize: 12.5,
+                                            color: isPast
+                                                ? Colors.grey
+                                                : (hasCustomColor
+                                                    ? paletteAccent
+                                                    : Colors.pinkAccent),
+                                            fontWeight: FontWeight.w600,
+                                          ),
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                  if (note.isRepeating)
+                                    NeumorphicIconButton(
+                                      icon: Icons.repeat,
+                                      size: 14,
+                                      iconSize: 14,
+                                      padding: const EdgeInsets.all(1),
+                                      radius: 5,
+                                      depth: 1,
+                                      iconColor:
+                                          isPast ? Colors.grey : Colors.teal,
+                                      tooltip: trOrFallback(
+                                        'note.repeat',
+                                        'Tekrar',
+                                      ),
+                                    ),
+                                  if (isPast)
+                                    Container(
+                                      padding: const EdgeInsets.symmetric(
+                                        horizontal: 6,
+                                        vertical: 2,
+                                      ),
+                                      decoration: BoxDecoration(
+                                        color: Colors.grey.shade200,
+                                        borderRadius: BorderRadius.circular(4),
+                                      ),
+                                      child: Text(
+                                        trOrFallback('note.past', 'Geçmiş'),
+                                        style: const TextStyle(
+                                          fontSize: 10,
+                                          color: Colors.grey,
+                                        ),
+                                      ),
+                                    ),
+                                ],
+                              ),
+                            if (!compact && _hasAnyMediaBadge(note)) ...[
+                              const SizedBox(height: 6),
+                              Wrap(
+                                spacing: 6,
+                                runSpacing: 4,
+                                children: [
+                                  if (note.textContent != null &&
+                                      note.textContent!.trim().isNotEmpty)
+                                    Icon(
+                                      Icons.edit_note,
+                                      size: 16,
+                                      color: Colors.blue.shade400,
+                                    ),
+                                  if (!isActiveTab && note.hasVoice)
+                                    Icon(
+                                      Icons.mic,
+                                      size: 16,
+                                      color: Colors.orange.shade400,
+                                    ),
+                                  if (!isActiveTab && note.hasAudioFile)
+                                    Icon(
+                                      Icons.music_note,
+                                      size: 16,
+                                      color: Colors.pink.shade400,
+                                    ),
+                                  if (!isActiveTab && note.hasImages)
+                                    Icon(
+                                      Icons.image,
+                                      size: 16,
+                                      color: Colors.green.shade400,
+                                    ),
+                                  if (!isActiveTab && note.hasVideos)
+                                    Icon(
+                                      Icons.videocam,
+                                      size: 16,
+                                      color: Colors.purple.shade400,
+                                    ),
+                                  if (!isActiveTab && note.hasLinks)
+                                    Icon(
+                                      Icons.link,
+                                      size: 16,
+                                      color: Colors.indigo.shade400,
+                                    ),
+                                  if (note.ringtonePath != null)
+                                    Icon(
+                                      Icons.notifications_active,
+                                      size: 16,
+                                      color: Colors.red.shade400,
+                                    ),
+                                ],
+                              ),
+                            ],
+                            if (note.alarmSyncState != AlarmSyncState.ready ||
+                                note.hasPendingSnooze)
+                              _buildAlarmStatus(context, note),
+                          ],
+                        ),
+                      ),
+                      IconButton(
+                        visualDensity: VisualDensity.compact,
+                        padding: EdgeInsets.zero,
+                        constraints: const BoxConstraints(
+                          minWidth: 36,
+                          minHeight: 36,
+                        ),
+                        icon: Icon(
+                          note.isPinned
+                              ? Icons.push_pin
+                              : Icons.push_pin_outlined,
+                          size: 20,
+                          color: note.isPinned
+                              ? (hasCustomColor
+                                  ? paletteAccent
+                                  : Colors.pinkAccent)
+                              : Colors.grey,
+                        ),
+                        onPressed: () {
+                          HapticFeedback.selectionClick();
+                          context.read<NoteCubit>().togglePin(note.id);
+                        },
+                      ),
+                    ],
+                  ),
+
+                  if (compact)
+                    Expanded(
+                      child: preview == null
+                          ? const SizedBox.shrink()
+                          : SingleChildScrollView(
+                              primary: false,
+                              child: preview,
+                            ),
+                    )
+                  else if (preview != null)
+                    preview,
+                  if (compact)
+                    SingleChildScrollView(
+                      scrollDirection: Axis.horizontal,
+                      child:
+                          _buildNoteActionRow(context, note, resolvedPalette),
+                    )
+                  else
+                    _buildNoteActionRow(context, note, resolvedPalette),
                 ],
               ),
             ),
           ),
-        );
-      },
+        ),
+      ),
     );
-    if (!mounted) return;
-    if (edit == true) {
-      await _openEditor(note);
-    } else {
-      NoteRevealScope.maybeOf(this.context)?.onReveal(note.id);
-    }
   }
 
   bool _hasAnyMediaBadge(NoteModel note) {
@@ -1133,32 +776,21 @@ class _NoteListContentState extends State<NoteListContent>
   Widget _buildNoteActionRow(
     BuildContext context,
     NoteModel note,
-    NoteTextColorPalette resolvedPalette, {
-    bool compact = false,
-  }) {
+    NoteTextColorPalette resolvedPalette,
+  ) {
     final colorScheme = Theme.of(context).colorScheme;
-    final buttonSize = compact ? 18.0 : 20.0;
-    final buttonIconSize = compact ? 17.0 : 19.0;
-    final buttonPadding =
-        compact ? const EdgeInsets.all(6) : const EdgeInsets.all(8);
-    final buttonRadius = compact ? 9.0 : 11.0;
-
     return Padding(
-      padding: compact ? EdgeInsets.zero : const EdgeInsets.only(top: 10),
+      padding: const EdgeInsets.only(top: 10),
       child: Align(
         alignment: Alignment.centerLeft,
         child: Wrap(
-          spacing: compact ? 5 : 8,
-          runSpacing: compact ? 5 : 8,
+          spacing: 8,
+          runSpacing: 8,
           children: [
             if (isActiveTab)
               NeumorphicIconButton(
                 buttonKey: Key('calendar_note_btn_${note.id}'),
                 isPremium: true,
-                size: buttonSize,
-                iconSize: buttonIconSize,
-                padding: buttonPadding,
-                radius: buttonRadius,
                 icon: Icons.edit_calendar,
                 iconColor: colorScheme.primary,
                 tooltip: trOrFallback('call.addToCalendar', 'Takvime Ekle'),
@@ -1167,10 +799,6 @@ class _NoteListContentState extends State<NoteListContent>
             NeumorphicIconButton(
               buttonKey: Key('share_note_btn_${note.id}'),
               isPremium: true,
-              size: buttonSize,
-              iconSize: buttonIconSize,
-              padding: buttonPadding,
-              radius: buttonRadius,
               icon: Icons.share_rounded,
               iconColor: Colors.teal,
               tooltip: trOrFallback('share.button', 'Paylaş'),
@@ -1184,10 +812,6 @@ class _NoteListContentState extends State<NoteListContent>
             NeumorphicIconButton(
               buttonKey: Key('note_color_btn_${note.id}'),
               isPremium: true,
-              size: buttonSize,
-              iconSize: buttonIconSize,
-              padding: buttonPadding,
-              radius: buttonRadius,
               icon: Icons.palette_rounded,
               iconColor: resolvedPalette.swatch,
               tooltip: trOrFallback('noteInteractive.toolbarColor', 'Renk'),
@@ -1202,10 +826,6 @@ class _NoteListContentState extends State<NoteListContent>
                 if (kind.items(note).isNotEmpty)
                   NeumorphicIconButton(
                     buttonKey: Key('${kind.name}_note_btn_${note.id}'),
-                    size: buttonSize,
-                    iconSize: buttonIconSize,
-                    padding: buttonPadding,
-                    radius: buttonRadius,
                     icon: kind.icon,
                     iconColor: colorScheme.primary,
                     tooltip: kind.label.tr(),
@@ -1366,7 +986,7 @@ class _NoteListContentState extends State<NoteListContent>
     if (!result.opened) {
       messenger.showSnackBar(
         SnackBar(
-          content: Text(result.message ?? 'note.calendarError'.tr()),
+          content: Text(result.message ?? 'Takvim uygulaması açılamadı.'),
           backgroundColor: Colors.red.shade700,
         ),
       );
@@ -1375,7 +995,9 @@ class _NoteListContentState extends State<NoteListContent>
     messenger.showSnackBar(
       SnackBar(
         content: Text(
-          result.saved ? 'note.calendarSaved'.tr() : 'note.calendarOpened'.tr(),
+          result.saved
+              ? 'Takvime kaydedildi.'
+              : 'Takvim ekranı açıldı. Kaydet’i seçerek tamamlayın.',
         ),
       ),
     );
@@ -1388,13 +1010,13 @@ class _NoteListContentState extends State<NoteListContent>
     String? syncText;
     switch (note.alarmSyncState) {
       case AlarmSyncState.pending:
-        syncText = 'note.syncPending'.tr();
+        syncText = 'Alarm eşitleniyor…';
       case AlarmSyncState.error:
         syncText = trOrFallback('note.syncError', 'Alarm kurulamadı');
       case AlarmSyncState.pendingDelete:
         syncText = isFailure
             ? trOrFallback('note.syncPendingDelete', 'Silme tamamlanamadı')
-            : 'note.deleting'.tr();
+            : 'Siliniyor…';
       case AlarmSyncState.ready:
         syncText = null;
     }
@@ -1445,7 +1067,7 @@ class _NoteListContentState extends State<NoteListContent>
                 borderRadius: BorderRadius.circular(6),
               ),
               child: Text(
-                '${trOrFallback('note.snoozedUntil', 'Ertelendi:')} ${_getSnoozeTimeFormat().format(note.snoozeUntil!)}',
+                '${trOrFallback('note.snoozedUntil', 'Ertelendi:')} ${DateFormat('HH:mm').format(note.snoozeUntil!)}',
                 style: const TextStyle(
                   color: Colors.blueAccent,
                   fontSize: 10,
@@ -1458,19 +1080,12 @@ class _NoteListContentState extends State<NoteListContent>
     );
   }
 
-  DateFormat _getSnoozeTimeFormat() =>
-      _snoozeTimeFormat ??= DateFormat('HH:mm');
-
   String _formatAlarmTime(BuildContext context, DateTime time) {
     final locale = EasyLocalization.of(context)?.locale.toString();
-    if (_alarmDateFormat == null || _cachedLocale != locale) {
-      _cachedLocale = locale;
-      try {
-        _alarmDateFormat = DateFormat('d MMM, HH:mm', locale);
-      } catch (_) {
-        _alarmDateFormat = DateFormat('d MMM, HH:mm');
-      }
+    try {
+      return DateFormat('d MMM, HH:mm', locale).format(time);
+    } catch (_) {
+      return DateFormat('d MMM, HH:mm').format(time);
     }
-    return _alarmDateFormat!.format(time);
   }
 }

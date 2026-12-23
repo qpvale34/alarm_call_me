@@ -20,12 +20,9 @@ const _notificationChannel =
     MethodChannel('com.notecaller.app/call_notifications');
 
 class _CallNotes extends NoteDbHelper {
-  _CallNotes(this.note, {List<NoteModel> Function()? enabledNotesProvider})
-      : _enabledNotesProvider = enabledNotesProvider,
-        super.forTesting();
+  _CallNotes(this.note) : super.forTesting();
 
   final NoteModel note;
-  final List<NoteModel> Function()? _enabledNotesProvider;
 
   @override
   Future<NoteModel?> getById(String id) async => id == note.id ? note : null;
@@ -34,8 +31,7 @@ class _CallNotes extends NoteDbHelper {
   Future<List<NoteModel>> getAll() async => [note];
 
   @override
-  Future<List<NoteModel>> getEnabled() async =>
-      _enabledNotesProvider?.call() ?? [];
+  Future<List<NoteModel>> getEnabled() async => [];
 
   @override
   Future<List<NoteModel>> getAwaitingAlarmSync() async => [];
@@ -75,7 +71,6 @@ void main() {
   late NoteModel note;
   late AlarmSettings settings;
   late Set<int> nativeRingingIds;
-  late List<NoteModel> enabledDbNotes;
   Uri? initialUri;
 
   Uri openCall({String? noteId, int? alarmId}) =>
@@ -106,12 +101,7 @@ void main() {
       path: 'assets/translations',
       startLocale: const Locale('en'),
       assetLoader: _Translations(),
-      child: MyApp(
-        noteDbHelper: _CallNotes(
-          note,
-          enabledNotesProvider: () => enabledDbNotes,
-        ),
-      ),
+      child: MyApp(noteDbHelper: _CallNotes(note)),
     ));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 300));
@@ -135,7 +125,6 @@ void main() {
     NoteAlarmService.invalidateAlarmsCache();
     initialUri = null;
     nativeRingingIds = {};
-    enabledDbNotes = [];
     note = NoteModel(
       id: 'call-route',
       title: 'Scheduled call',
@@ -191,34 +180,6 @@ void main() {
 
   tearDown(() async {
     await Alarm.stopAll();
-  });
-
-  testWidgets('visible snoozed call keeps the English notification label',
-      (tester) async {
-    await openApp(tester);
-    expect(
-      find.byWidgetPredicate(
-        (widget) => widget is Title && widget.title == 'Notes Assistant',
-      ),
-      findsWidgets,
-    );
-    final displayedNames = <String>[];
-    messenger.setMockMethodCallHandler(_notificationChannel, (call) async {
-      if (call.method == 'setCallUiVisible') {
-        displayedNames.add(call.arguments['callerName'] as String);
-      }
-      return null;
-    });
-    for (final snoozed in [false, true]) {
-      await CallNotificationService.markCallUiVisible(
-        note: note,
-        alarmId: note.alarmId,
-        snoozed: snoozed,
-      );
-    }
-    expect(displayedNames, ['NoteCaller', 'NoteCaller (Snoozed)']);
-    await tester.pumpWidget(const SizedBox.shrink());
-    await tester.pump(const Duration(seconds: 20));
   });
 
   testWidgets('cold call launch and ringing produce one incoming route',
@@ -294,30 +255,6 @@ void main() {
     await tester.pumpWidget(const SizedBox.shrink());
   });
 
-  testWidgets('a replacement call removes the stale unanswered route',
-      (tester) async {
-    await openApp(tester);
-    await AlarmStorage.saveAlarm(settings);
-    nativeRingingIds.add(settings.id);
-    await sendRingingEvent();
-    await tester.pump();
-    expect(incoming, findsOneWidget);
-
-    final next = settings.copyWith(id: settings.id + 1);
-    await AlarmStorage.saveAlarm(next);
-    nativeRingingIds
-      ..clear()
-      ..add(next.id);
-    await Alarm.stop(settings.id);
-    await sendRingingEvent(next.id);
-    await tester.pump();
-    await tester.pump();
-    expect(incoming, findsOneWidget);
-    expect(
-        tester.widget<IncomingCallScreen>(incoming).alarmSettings.id, next.id);
-    await tester.pumpWidget(const SizedBox.shrink());
-  });
-
   testWidgets('resume recovers a live call with no Flutter ringing event',
       (tester) async {
     await openApp(tester);
@@ -327,48 +264,6 @@ void main() {
     resumeApp(tester);
     await tester.pump();
 
-    expect(incoming, findsOneWidget);
-    await tester.pumpWidget(const SizedBox.shrink());
-  });
-
-  testWidgets(
-      'cold notecaller://call/open succeeds via DB fallback when AlarmStorage misses entry',
-      (tester) async {
-    enabledDbNotes = [note];
-    initialUri = openCall();
-    nativeRingingIds.add(note.alarmId);
-    await openApp(tester);
-    expect(incoming, findsOneWidget);
-    await tester.pumpWidget(const SizedBox.shrink());
-  });
-
-  testWidgets(
-      'resume recovers a live call via DB fallback when AlarmStorage misses entry',
-      (tester) async {
-    await openApp(tester);
-    pauseApp(tester);
-    enabledDbNotes = [note];
-    nativeRingingIds.add(note.alarmId);
-    resumeApp(tester);
-    await tester.pump();
-    await tester.pump(const Duration(milliseconds: 50));
-    expect(incoming, findsOneWidget);
-    await tester.pumpWidget(const SizedBox.shrink());
-  });
-
-  testWidgets(
-      'warm call URI succeeds for live call whose stored dateTime is skewed into future',
-      (tester) async {
-    final skewedSettings = NoteAlarmService.buildAlarmSettings(
-      note,
-      DateTime.now().add(const Duration(minutes: 2)),
-    );
-    await openApp(tester);
-    await AlarmStorage.saveAlarm(skewedSettings);
-    nativeRingingIds.add(note.alarmId);
-    await sendOpenCall(openCall());
-    await tester.pump();
-    await tester.pump(const Duration(milliseconds: 50));
     expect(incoming, findsOneWidget);
     await tester.pumpWidget(const SizedBox.shrink());
   });

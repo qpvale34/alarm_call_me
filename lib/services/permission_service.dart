@@ -4,8 +4,7 @@ import 'package:flutter/services.dart';
 import 'package:clock_analog/core/logger.dart';
 import 'package:clock_analog/services/call_notification_service.dart';
 import 'package:permission_handler/permission_handler.dart';
-
-enum ReminderCallChannelStatus { notCreated, blocked, reduced, enabled }
+import 'package:auto_start_flutter/auto_start_flutter.dart';
 
 /// Service to manage all required permissions for the app
 class PermissionService {
@@ -28,28 +27,6 @@ class PermissionService {
           permissionKey,
         ) ??
         false;
-  }
-
-  Future<ReminderCallChannelStatus?> getReminderCallChannelStatus() async {
-    if (!_isAndroid) return null;
-    try {
-      final status = await _settingsChannel.invokeMethod<String>(
-        'getReminderCallChannelStatus',
-      );
-      return switch (status) {
-        'notCreated' => ReminderCallChannelStatus.notCreated,
-        'blocked' => ReminderCallChannelStatus.blocked,
-        'reduced' => ReminderCallChannelStatus.reduced,
-        'enabled' => ReminderCallChannelStatus.enabled,
-        _ => null,
-      };
-    } on PlatformException catch (error) {
-      AppLogger.log(
-          'Could not read reminder call notification channel: $error');
-      return null;
-    } on MissingPluginException {
-      return null;
-    }
   }
 
   /// Check if all critical permissions are granted
@@ -111,16 +88,8 @@ class PermissionService {
   Future<void> openAutoStartSettings() async {
     if (Platform.isAndroid) {
       try {
-        final opened = await openPermissionSettings('autostart');
-        if (opened) {
-          AppLogger.log('✅ [PermissionService] Auto-start settings opened');
-          return;
-        }
-      } catch (e) {
-        AppLogger.log('⚠️ [PermissionService] Auto-start settings failed: $e');
-      }
-      try {
-        await openPermissionSettings('appDetails');
+        await AutoStart.openAutoStartSettings();
+        AppLogger.log('✅ [PermissionService] Auto-start settings opened');
       } catch (e) {
         AppLogger.log('⚠️ [PermissionService] Auto-start not available: $e');
       }

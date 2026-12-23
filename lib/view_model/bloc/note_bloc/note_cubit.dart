@@ -8,12 +8,10 @@ import 'package:clock_analog/model/note_model.dart';
 import 'package:clock_analog/model/trashed_note.dart';
 import 'package:clock_analog/services/trash_preferences.dart';
 import 'package:clock_analog/services/alarm_health_service.dart';
-import 'package:clock_analog/services/alarm_minute_conflict.dart';
 import 'package:clock_analog/model/template_contact.dart';
 import 'package:clock_analog/services/alarm_coordinator.dart';
 import 'package:clock_analog/services/home_widget_sync_helper.dart';
 import 'package:clock_analog/services/note_alarm_service.dart';
-import 'package:clock_analog/utils/localization_utils.dart';
 import 'package:clock_analog/view_model/database_helper/note_db_helper.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
@@ -57,37 +55,6 @@ class NoteCubit extends Cubit<NoteState> {
       if (identical(_mutationTails[id], tail)) _mutationTails.remove(id);
     }));
     return result;
-  }
-
-  // Reserve synchronously before SQLite yields, including concurrent creates.
-  final _writingSchedules = <NoteModel>[];
-
-  Future<NoteModel?> _writeSchedule(
-    NoteModel requested,
-    Future<bool> Function(NoteModel) write, {
-    bool snoozeOnly = false,
-  }) async {
-    if (!_alarmIdsHydrated) await _hydrateSchedules();
-    // Reserve before awaiting the write, so simultaneous saves see one another.
-    final conflict = hasAlarmMinuteConflict(
-      requested,
-      _notes.followedBy(_writingSchedules),
-      now: DateTime.now(),
-      snoozeOnly: snoozeOnly,
-    );
-    final note = !conflict
-        ? requested
-        : snoozeOnly
-            ? requested.copyWith(snoozeAsNotification: true)
-            : requested.copyWith(deliveryMode: NoteDeliveryMode.notification);
-    _writingSchedules.add(note);
-    try {
-      if (!await write(note)) return null;
-      _publishNote(note, notificationFallback: conflict);
-      return note;
-    } finally {
-      _writingSchedules.remove(note);
-    }
   }
 
   Future<List<NoteModel>> _readNotes() {
@@ -267,7 +234,6 @@ class NoteCubit extends Cubit<NoteState> {
     required String title,
     String? textContent,
     String? voiceNotePath,
-    List<String>? voiceNotePaths,
     String? audioFilePath,
     List<String>? imagePaths,
     List<String>? videoPaths,
@@ -295,12 +261,11 @@ class NoteCubit extends Cubit<NoteState> {
     try {
       alarmId = await _generateAlarmId();
 
-      final requested = NoteModel(
+      final note = NoteModel(
         id: _uuid.v4(),
         title: title,
         textContent: textContent,
         voiceNotePath: voiceNotePath,
-        voiceNotePaths: voiceNotePaths ?? const [],
         audioFilePath: audioFilePath,
         imagePaths: imagePaths,
         videoPaths: videoPaths,
@@ -325,12 +290,9 @@ class NoteCubit extends Cubit<NoteState> {
         alarmSyncUpdatedAt: DateTime.now(),
       );
 
-      final note = await _writeSchedule(requested, (resolved) async {
-        await PerformanceTrace.measure(
-            'db_write_note', () => _dbHelper.insert(resolved));
-        return true;
-      });
-      if (note == null) return null;
+      await PerformanceTrace.measure(
+          'db_write_note', () => _dbHelper.insert(note));
+      _publishNote(note);
 
       try {
         final operation = await _setAlarm(note, replaceExisting: false);
@@ -342,8 +304,7 @@ class NoteCubit extends Cubit<NoteState> {
             'Alarm scheduling failed after note creation', error, stackTrace);
         final failedNote = await _markAlarmError(note, error);
         emit(NoteError(
-          trOrFallback('note.syncSaved',
-              'Not kaydedildi ancak hatırlatma kurulamadı. Not listesinden yeniden deneyin.'),
+          'Not kaydedildi ancak alarm kurulamadı. Listeden yeniden deneyin.',
         ));
         return failedNote;
       }
@@ -399,7 +360,6 @@ class NoteCubit extends Cubit<NoteState> {
           alarmId: previousNote.alarmId,
           snoozeUntil: previousNote.snoozeUntil,
           snoozeAlarmId: previousNote.snoozeAlarmId,
-          snoozeAsNotification: previousNote.snoozeAsNotification,
           snoozeDuration: previousNote.snoozeDuration,
           clearSnoozeUntil: previousNote.snoozeUntil == null,
           clearSnoozeAlarmId: previousNote.snoozeAlarmId == null,
@@ -417,7 +377,7 @@ class NoteCubit extends Cubit<NoteState> {
       }
 
       final now = DateTime.now();
-      final requested = note.copyWith(
+      final pendingNote = note.copyWith(
         alarmId: previousNote.alarmId,
         updatedAt: now,
         alarmSyncState: AlarmSyncState.pending,
@@ -427,13 +387,10 @@ class NoteCubit extends Cubit<NoteState> {
         clearSnoozeAlarmId: true,
         clearSnoozeDuration: true,
       );
-      final pendingNote = await _writeSchedule(requested, (resolved) async {
-        final updated = await PerformanceTrace.measure(
-            'db_write_note', () => _dbHelper.update(resolved));
-        if (updated == 0) throw StateError('Güncellenecek not bulunamadı.');
-        return true;
-      });
-      if (pendingNote == null) return false;
+      final updated = await PerformanceTrace.measure(
+          'db_write_note', () => _dbHelper.update(pendingNote));
+      if (updated == 0) throw StateError('Güncellenecek not bulunamadı.');
+      _publishNote(pendingNote);
       if (persisted != null) {
         span.end();
         persisted.complete(true);
@@ -460,8 +417,7 @@ class NoteCubit extends Cubit<NoteState> {
         await _markAlarmError(pendingNote, error);
         if (!isClosed) {
           emit(NoteError(
-            trOrFallback('note.syncSaved',
-                'Not kaydedildi ancak hatırlatma kurulamadı. Not listesinden yeniden deneyin.'),
+            'Not güncellendi ancak alarm senkronize edilemedi. Yeniden deneyin.',
           ));
         }
       }
@@ -659,14 +615,10 @@ class NoteCubit extends Cubit<NoteState> {
           alarmSyncUpdatedAt: DateTime.now(),
         );
         try {
-          final written = await _writeSchedule(restored, (resolved) async {
-            if (!await _dbHelper.restoreFromTrash(id, resolved)) return false;
-            _deletedIds.remove(id);
-            _trashedIds.remove(id);
-            return true;
-          });
-          if (written == null) return false;
-          restored = written;
+          if (!await _dbHelper.restoreFromTrash(id, restored)) return false;
+          _deletedIds.remove(id);
+          _trashedIds.remove(id);
+          _publishNote(restored);
           if (enabled) {
             try {
               restored = await _completeOrTrackAlarmSync(
@@ -704,7 +656,7 @@ class NoteCubit extends Cubit<NoteState> {
 
       final note = _notes[index];
       final now = DateTime.now();
-      final requested = note.copyWith(
+      final pendingNote = note.copyWith(
         isEnabled: isEnabled,
         updatedAt: now,
         alarmSyncState: AlarmSyncState.pending,
@@ -714,10 +666,8 @@ class NoteCubit extends Cubit<NoteState> {
         clearSnoozeAlarmId: !isEnabled,
         clearSnoozeDuration: !isEnabled,
       );
-      final pendingNote = await _writeSchedule(requested, (resolved) async {
-        return await _dbHelper.update(resolved) > 0;
-      });
-      if (pendingNote == null) return;
+      await _dbHelper.update(pendingNote);
+      _publishNote(pendingNote);
 
       try {
         await _alarmCoordinator.cancelNote(note);
@@ -733,8 +683,7 @@ class NoteCubit extends Cubit<NoteState> {
             'Alarm enabled state could not be synchronized', error, stackTrace);
         await _markAlarmError(pendingNote, error);
         emit(NoteError(
-          trOrFallback('note.syncSaved',
-              'Not kaydedildi ancak hatırlatma kurulamadı. Not listesinden yeniden deneyin.'),
+          'Alarm durumu kaydedildi ancak senkronize edilemedi. Yeniden deneyin.',
         ));
       }
     } catch (e) {
@@ -788,20 +737,19 @@ class NoteCubit extends Cubit<NoteState> {
     await _dbHelper.updateAlarmState(pending);
     _publishNote(pending);
     try {
+      await _alarmCoordinator.cancelNote(pending);
       if (pending.isEnabled) {
-        final operation = await _setAlarm(pending);
+        final operation = await _setAlarm(pending, replaceExisting: false);
         if (pending.hasPendingSnooze) {
           await _alarmCoordinator.restoreSnooze(pending);
         }
         await _completeOrTrackAlarmSync(pending, operation);
       } else {
-        await _alarmCoordinator.cancelNote(pending);
         await _markAlarmReady(pending);
       }
     } catch (error) {
       await _markAlarmError(pending, error);
-      emit(NoteError(trOrFallback(
-          'note.syncRetryFailed', 'Hatırlatma yeniden kurulamadı.')));
+      emit(NoteError('Alarm yeniden kurulamadı: $error'));
     }
   }
 
@@ -812,8 +760,7 @@ class NoteCubit extends Cubit<NoteState> {
   ) async {
     final note = _findLocalNote(sourceNote.id) ?? sourceNote;
     final snoozeUntil = DateTime.now().add(Duration(minutes: minutes));
-    final requested = note.copyWith(
-      snoozeAsNotification: false,
+    final pending = note.copyWith(
       snoozeDuration: minutes,
       snoozeUntil: snoozeUntil,
       snoozeAlarmId: NoteAlarmService.snoozeAlarmId(note, snoozeUntil),
@@ -821,10 +768,8 @@ class NoteCubit extends Cubit<NoteState> {
       alarmSyncUpdatedAt: DateTime.now(),
       clearAlarmSyncError: true,
     );
-    final pending = await _writeSchedule(requested, (resolved) async {
-      return await _dbHelper.updateAlarmState(resolved) > 0;
-    }, snoozeOnly: true);
-    if (pending == null) return null;
+    await _dbHelper.updateAlarmState(pending);
+    _publishNote(pending);
     try {
       final operation = await _alarmCoordinator.snoozeTracked(
         pending,
@@ -836,8 +781,7 @@ class NoteCubit extends Cubit<NoteState> {
     } catch (error, stackTrace) {
       AppLogger.error('Snooze scheduling failed', error, stackTrace);
       await _markAlarmError(pending, error);
-      emit(NoteError(trOrFallback(
-          'call.snoozeError', 'Erteleme kurulamadı. Tekrar deneyin.')));
+      emit(NoteError('Erteleme planlanamadı. Listeden yeniden deneyin.'));
       return null;
     }
   }
@@ -902,7 +846,7 @@ class NoteCubit extends Cubit<NoteState> {
     return operation;
   }
 
-  void _publishNote(NoteModel note, {bool notificationFallback = false}) {
+  void _publishNote(NoteModel note) {
     if (_deletedIds.contains(note.id)) return;
     final index = _notes.indexWhere((item) => item.id == note.id);
     if (index == -1) {
@@ -912,9 +856,7 @@ class NoteCubit extends Cubit<NoteState> {
     }
     _invalidateListCache();
     if (!isClosed) {
-      emit(NoteLoaded(_notes,
-          listVersion: _listCacheKey,
-          notificationFallback: notificationFallback));
+      emit(NoteLoaded(_notes, listVersion: _listCacheKey));
     }
     unawaited(updateHomeWidget());
   }
@@ -994,8 +936,7 @@ class NoteCubit extends Cubit<NoteState> {
             await _markAlarmError(current, error);
             if (!isClosed) {
               emit(NoteError(
-                trOrFallback('note.syncCoverageFailed',
-                    'Tekrarlanan hatırlatmaların tümü kurulamadı. Not listesinden yeniden deneyin.'),
+                'Alarm kapsamı tamamlanamadı. Listeden yeniden deneyin.',
               ));
             }
           }
@@ -1040,8 +981,7 @@ class NoteCubit extends Cubit<NoteState> {
           await _markAlarmError(pending, error);
           if (!isClosed) {
             emit(NoteError(
-              trOrFallback('note.syncCoverageFailed',
-                  'Tekrarlanan hatırlatmaların tümü kurulamadı. Not listesinden yeniden deneyin.'),
+              'Alarm kapsamı tamamlanamadı. Listeden yeniden deneyin.',
             ));
           }
         }
@@ -1119,22 +1059,17 @@ class NoteCubit extends Cubit<NoteState> {
     return _widgetSyncHelper.scheduleUpdate(() => _notes, null, force);
   }
 
-  Future<void> _hydrateSchedules() async {
-    final read = _readNotes();
-    final revision = _notesReadRevision;
-    final loaded = await read;
-    if (_alarmIdsHydrated) return;
-    _applyReadSnapshot(loaded, revision);
-    _alarmIdsHydrated = true;
-    _invalidateListCache();
-  }
-
   Future<int> _generateAlarmId() async {
-    if (!_alarmIdsHydrated) await _hydrateSchedules();
     final existingIds = <int>{
       for (final note in _notes) note.alarmId,
       ..._reservedAlarmIds,
     };
+
+    if (!_alarmIdsHydrated) {
+      final fromDb = await _readNotes();
+      existingIds.addAll(fromDb.map((note) => note.alarmId));
+      _alarmIdsHydrated = true;
+    }
 
     var candidate = DateTime.now().microsecondsSinceEpoch % 0x7fffffff;
     if (candidate <= 0) candidate = 1;

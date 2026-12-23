@@ -14,26 +14,15 @@ import android.graphics.Paint
 import android.graphics.Rect
 import android.graphics.RectF
 import android.net.Uri
-import android.text.SpannableString
-import android.text.Spanned
-import android.text.style.ForegroundColorSpan
 import android.os.Build
 import android.util.Log
 import androidx.core.app.NotificationCompat
 import androidx.core.app.Person
 import androidx.core.graphics.drawable.IconCompat
 import com.gdelataillade.alarm.alarm.AlarmReceiver
-import com.gdelataillade.alarm.alarm.R
 import com.gdelataillade.alarm.models.NotificationSettings
 import java.io.File
-import java.util.Locale
 import kotlin.math.min
-
-// Alarm and reminder PendingIntents must survive a launcher language switch.
-internal fun Context.alarmLaunchIntent(): Intent? =
-    packageManager.getLaunchIntentForPackage(packageName)?.apply {
-        resolveActivityInfo(packageManager, 0)?.targetActivity?.let { setClassName(packageName, it) }
-    }
 
 /**
  * Builds the foreground-service notification that owns an audible alarm.
@@ -42,27 +31,25 @@ internal fun Context.alarmLaunchIntent(): Intent? =
  * required foreground notification is already the visible call notification;
  * the application does not need to post a competing second card.
  */
-class NotificationHandler @JvmOverloads constructor(
-    private val context: Context,
-    private val systemLanguage: String = NotificationLocale.systemLocale(context).language,
-) {
+class NotificationHandler(private val context: Context) {
     companion object {
-        private const val TAG = "NotificationHandler"
-        const val CHANNEL_ID = "alarm_plugin_channel"
+        private const val CHANNEL_ID = "alarm_plugin_channel"
+        private const val CHANNEL_NAME = "Alarm Notification"
+        private const val VISIBLE_CALL_CHANNEL_ID = "alarm_visible_call_channel"
+        private const val VISIBLE_CALL_CHANNEL_NAME = "Visible call screen"
         private const val AVATAR_SIZE_PX = 192
-        private val declineColor = 0xffe86961.toInt()
-        private val answerColor = 0xff5abb86.toInt()
         private const val FALLBACK_AVATAR_ASSET = "flutter_assets/assets/images/manager.webp"
     }
 
-    fun buildCallOpenPendingIntent(noteId: String, alarmId: Int): PendingIntent =
-        callActivityIntent("open", noteId, alarmId, 10)
+    init {
+        createNotificationChannel()
+    }
 
-    private fun createNotificationChannel(name: String) {
+    private fun createNotificationChannel() {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
             val channel = NotificationChannel(
                 CHANNEL_ID,
-                name,
+                CHANNEL_NAME,
                 NotificationManager.IMPORTANCE_HIGH
             ).apply {
                 setSound(null, null)
@@ -73,6 +60,17 @@ class NotificationHandler @JvmOverloads constructor(
             val notificationManager =
                 context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
             notificationManager.createNotificationChannel(channel)
+            notificationManager.createNotificationChannel(
+                NotificationChannel(
+                    VISIBLE_CALL_CHANNEL_ID,
+                    VISIBLE_CALL_CHANNEL_NAME,
+                    NotificationManager.IMPORTANCE_LOW
+                ).apply {
+                    setSound(null, null)
+                    lockscreenVisibility = NotificationCompat.VISIBILITY_PUBLIC
+                    setShowBadge(false)
+                }
+            )
         }
     }
 
@@ -85,8 +83,12 @@ class NotificationHandler @JvmOverloads constructor(
         alarmId: Int,
         suppressHeadsUp: Boolean = false,
     ): Notification {
-        val strings = NotificationLocale.localizedContext(context)
-        createNotificationChannel(strings.getString(R.string.note_call_channel))
+        val channelId = if (suppressHeadsUp) VISIBLE_CALL_CHANNEL_ID else CHANNEL_ID
+        val priority = if (suppressHeadsUp) {
+            NotificationCompat.PRIORITY_LOW
+        } else {
+            NotificationCompat.PRIORITY_MAX
+        }
         val defaultIconResId =
             context.packageManager.getApplicationInfo(context.packageName, 0).icon
         val iconResId = if (notificationSettings.icon != null) {
@@ -100,39 +102,39 @@ class NotificationHandler @JvmOverloads constructor(
             defaultIconResId
         }
 
-        val stopPendingIntent = alarmActionPendingIntent(alarmId, AlarmReceiver.ACTION_ALARM_STOP)
+        val stopPendingIntent = stopPendingIntent(alarmId)
         val avatar = resolveAvatar(notificationSettings.androidLargeIconPath)
         val noteId = notificationSettings.androidNoteId
 
         if (notificationSettings.androidUseCallStyle && !noteId.isNullOrBlank()) {
             return buildIncomingCallNotification(
                 notificationSettings,
-                strings,
                 fullScreen,
                 alarmId,
                 noteId,
                 iconResId,
                 stopPendingIntent,
                 avatar,
-                suppressHeadsUp = suppressHeadsUp,
+                channelId,
+                priority,
             )
         }
 
-        val notificationBuilder = NotificationCompat.Builder(context, CHANNEL_ID)
+        val notificationBuilder = NotificationCompat.Builder(context, channelId)
             .setSmallIcon(iconResId)
             .setContentTitle(notificationSettings.title)
             .setContentText(notificationSettings.body)
-            .setPriority(NotificationCompat.PRIORITY_MAX)
+            .setPriority(priority)
             .setCategory(NotificationCompat.CATEGORY_ALARM)
             .setAutoCancel(true)
             .setOngoing(true)
-            .setOnlyAlertOnce(suppressHeadsUp)
+            .setOnlyAlertOnce(true)
             .setContentIntent(pendingIntent)
             .setDeleteIntent(stopPendingIntent)
             .setSound(null)
             .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
 
-        if (fullScreen && !suppressHeadsUp) {
+        if (fullScreen) {
             notificationBuilder.setFullScreenIntent(pendingIntent, true)
         }
         if (avatar != null) {
@@ -149,98 +151,64 @@ class NotificationHandler @JvmOverloads constructor(
 
     private fun buildIncomingCallNotification(
         settings: NotificationSettings,
-        strings: Context,
         fullScreen: Boolean,
         alarmId: Int,
         noteId: String,
         iconResId: Int,
         declineIntent: PendingIntent,
         avatar: Bitmap?,
-        suppressHeadsUp: Boolean = false,
+        channelId: String,
+        priority: Int,
     ): Notification {
         val openIntent = callActivityIntent("open", noteId, alarmId, 10)
         val answerIntent = callActivityIntent("answer", noteId, alarmId, 20)
-        val callerName = settings.title.ifBlank {
-            settings.body.ifBlank { strings.getString(R.string.note_call_default_title) }
-        }
-        val body = settings.body.ifBlank { strings.getString(R.string.note_call_default_body) }
-        val personBuilder = Person.Builder().setName(callerName).setImportant(true)
+        val personBuilder = Person.Builder().setName(settings.title).setImportant(true)
         if (avatar != null) {
             personBuilder.setIcon(IconCompat.createWithBitmap(avatar))
         }
         val caller = personBuilder.build()
 
-        val builder = NotificationCompat.Builder(strings, CHANNEL_ID)
+        val builder = NotificationCompat.Builder(context, channelId)
             .setSmallIcon(iconResId)
-            .setContentTitle(callerName)
-            .setContentText(body)
-            .setTicker(strings.getString(R.string.note_call_ticker, callerName))
+            .setContentTitle(settings.title)
+            .setContentText(settings.body)
+            .setTicker("${settings.title} arıyor")
             .setCategory(NotificationCompat.CATEGORY_CALL)
-            .setPriority(NotificationCompat.PRIORITY_MAX)
+            .setPriority(priority)
             .setForegroundServiceBehavior(NotificationCompat.FOREGROUND_SERVICE_IMMEDIATE)
             .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
             .setOngoing(true)
             .setAutoCancel(false)
-            .setOnlyAlertOnce(suppressHeadsUp)
+            .setOnlyAlertOnce(true)
             .setContentIntent(openIntent)
             .setDeleteIntent(declineIntent)
             .addPerson(caller)
-        val language = NotificationLocale.languageCode(context)
-        val mixed = language != systemLanguage
-        fun label(id: Int): String {
-            val text = strings.getString(id)
-            return if (language == "en" && mixed) text.uppercase(Locale.ENGLISH) else text
-        }
-        if (mixed) builder.setWhen(0L).setShowWhen(false)
-        val silenceIntent = alarmActionPendingIntent(alarmId, AlarmReceiver.ACTION_ALARM_SILENCE)
-        builder.addAction(0, label(R.string.note_call_silence), silenceIntent)
-        if (fullScreen && !suppressHeadsUp) {
+            // Do not colorize: several OEM skins paint an unwanted dark
+            // backing pill behind the decline CallStyle button.
+            .setStyle(
+                NotificationCompat.CallStyle
+                    .forIncomingCall(caller, declineIntent, answerIntent)
+                    .setIsVideo(false)
+            )
+
+        if (fullScreen) {
             builder.setFullScreenIntent(openIntent, true)
         }
         if (avatar != null) {
             builder.setLargeIcon(avatar)
         }
-        // Keep the native incoming-call template (portrait, phone icons, ranked
-        // answer/decline actions) even when the system and app languages differ.
-        val call = try {
-            builder.setStyle(
-                NotificationCompat.CallStyle
-                    .forIncomingCall(caller, declineIntent, answerIntent)
-                    .setIsVideo(false)
-                    .setDeclineButtonColorHint(declineColor)
-                    .setAnswerButtonColorHint(answerColor)
-            ).build()
-        } catch (error: RuntimeException) {
-            Log.w(TAG, "CallStyle unavailable, using explicit call actions", error)
-            builder.setStyle(null).clearActions()
-                .addAction(0, label(R.string.note_call_decline), declineIntent)
-                .addAction(0, label(R.string.note_call_silence), silenceIntent)
-                .addAction(0, label(R.string.note_call_answer), answerIntent)
-                .build()
-        }
-        // Match by intent, never by OEM-dependent position. Preserve system
-        // action metadata and full-length color spans when localizing the title.
-        if (mixed) for (action in call.actions.orEmpty()) {
-            val (text, color) = when (action.actionIntent) {
-                declineIntent -> label(R.string.note_call_decline) to declineColor
-                answerIntent -> label(R.string.note_call_answer) to answerColor
-                else -> continue
-            }
-            action.title = SpannableString(text).apply {
-                setSpan(ForegroundColorSpan(color), 0, length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
-            }
-        }
-        return call
+        return builder.build()
     }
 
-    private fun alarmActionPendingIntent(alarmId: Int, action: String): PendingIntent {
-        val intent = Intent(action, null, context, AlarmReceiver::class.java).apply {
+    private fun stopPendingIntent(alarmId: Int): PendingIntent {
+        val stopIntent = Intent(context, AlarmReceiver::class.java).apply {
+            action = AlarmReceiver.ACTION_ALARM_STOP
             putExtra("id", alarmId)
         }
         return PendingIntent.getBroadcast(
             context,
             alarmId,
-            intent,
+            stopIntent,
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
         )
     }
@@ -267,7 +235,7 @@ class NotificationHandler @JvmOverloads constructor(
             .appendQueryParameter("noteId", noteId)
             .appendQueryParameter("alarmId", alarmId.toString())
             .build()
-        val launcher = context.alarmLaunchIntent()
+        val launcher = context.packageManager.getLaunchIntentForPackage(context.packageName)
         return Intent(Intent.ACTION_VIEW, uri).apply {
             component = launcher?.component
             setPackage(context.packageName)

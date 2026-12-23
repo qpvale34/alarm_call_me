@@ -1,14 +1,12 @@
 package com.notecaller.app
 
 import android.app.KeyguardManager
-import android.app.NotificationManager
 import android.app.Activity
 import android.content.ActivityNotFoundException
 import android.net.Uri
 import android.provider.Settings
 import android.provider.CalendarContract
 import android.speech.tts.TextToSpeech
-import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
 import android.os.Build
@@ -17,8 +15,6 @@ import android.os.PowerManager
 import android.util.Log
 import android.view.KeyEvent
 import android.view.WindowManager
-import com.gdelataillade.alarm.services.NotificationHandler
-import com.gdelataillade.alarm.services.NotificationOnKillService
 import io.flutter.embedding.android.FlutterActivity
 import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.plugin.common.MethodChannel
@@ -46,12 +42,9 @@ class MainActivity : FlutterActivity() {
 
     private val pendingNavigationUris = ArrayDeque<String>()
     private var navigationReady = false
-    private var pendingQuickNote: String? = null
-    private var speechResult: MethodChannel.Result? = null
 
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
-        NotificationOnKillService.clearPostedWarning(this)
         appUpdateController?.dispose()
         appUpdateController = PlayAppUpdateController(
             this, flutterEngine.dartExecutor.binaryMessenger,
@@ -76,45 +69,11 @@ class MainActivity : FlutterActivity() {
         // Flutter tarafı "getInitialUri" veya "refreshWidgets" çağrısı yaptığında cevap ver
         methodChannel!!.setMethodCallHandler { call, result ->
             when (call.method) {
-                "dictate" -> {
-                    if (speechResult != null) {
-                        result.error("busy", "Recognition in progress", null)
-                    } else {
-                        val speech = Intent(android.speech.RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
-                            putExtra(android.speech.RecognizerIntent.EXTRA_LANGUAGE_MODEL,
-                                android.speech.RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
-                            putExtra(android.speech.RecognizerIntent.EXTRA_LANGUAGE,
-                                if (call.arguments == "tr") "tr-TR" else "en-US")
-                        }
-                        speechResult = result
-                        try {
-                            startActivityForResult(speech, 4093)
-                        } catch (e: Exception) {
-                            speechResult = null
-                            result.error("unavailable", "Speech recognizer unavailable", null)
-                        }
-                    }
-                }
                 "getInitialUri" -> {
                     navigationReady = true
                     result.success(pendingNavigationUris.pollFirst())
                     while (pendingNavigationUris.isNotEmpty()) {
                         methodChannel?.invokeMethod("onWidgetClicked", pendingNavigationUris.removeFirst())
-                    }
-                }
-                "takeQuickNote" -> {
-                    // The event and the resumed lifecycle may race. Only one wins.
-                    val requested = pendingQuickNote
-                    pendingQuickNote = null
-                    result.success(requested)
-                }
-                "syncAppLanguage" -> {
-                    val language = call.arguments as? String
-                    if (language != "tr" && language != "en") {
-                        result.error("bad_args", "Unsupported language", null)
-                    } else {
-                        HomeNoteWidgetProvider.syncLanguage(this, language)
-                        result.success(null)
                     }
                 }
                 "refreshWidgets" -> {
@@ -162,7 +121,7 @@ class MainActivity : FlutterActivity() {
                     if (args == null) {
                         result.error("bad_args", "setCallUiVisible expects a map", null)
                     } else {
-                        if (hasWindowFocus()) manager.setCallUiVisible(args)
+                        manager.setCallUiVisible(args)
                         result.success(null)
                     }
                 }
@@ -234,21 +193,8 @@ class MainActivity : FlutterActivity() {
                     val pm = getSystemService(Context.POWER_SERVICE) as? PowerManager
                     result.success(pm?.isIgnoringBatteryOptimizations(packageName) == true)
                 }
-                "getReminderCallChannelStatus" -> result.success(getReminderCallChannelStatus())
                 else -> result.notImplemented()
             }
-        }
-    }
-
-    private fun getReminderCallChannelStatus(): String? {
-        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return null
-        val manager = getSystemService(NotificationManager::class.java) ?: return null
-        val channel = manager.getNotificationChannel(NotificationHandler.CHANNEL_ID)
-            ?: return "notCreated"
-        return when {
-            channel.importance == NotificationManager.IMPORTANCE_NONE -> "blocked"
-            channel.importance < NotificationManager.IMPORTANCE_HIGH -> "reduced"
-            else -> "enabled"
         }
     }
 
@@ -256,81 +202,15 @@ class MainActivity : FlutterActivity() {
         val appUri = Uri.fromParts("package", packageName, null)
         val appDetails = Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, appUri)
         val permissionIntent = when (permission) {
-            "microphone", "camera", "appDetails" -> appDetails
+            "microphone", "camera" -> appDetails
             "notification" -> if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
                 Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS)
                     .putExtra(Settings.EXTRA_APP_PACKAGE, packageName)
             } else appDetails
-            "reminderCallChannel" -> if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-                val channelSettings = Intent(Settings.ACTION_CHANNEL_NOTIFICATION_SETTINGS)
-                    .putExtra(Settings.EXTRA_APP_PACKAGE, packageName)
-                    .putExtra(Settings.EXTRA_CHANNEL_ID, NotificationHandler.CHANNEL_ID)
-                return startPermissionSettings(channelSettings) || openPermissionSettings("notification")
-            } else return false
             "exactAlarm" -> if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
                 Intent(Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM, appUri)
             } else return false
-            "batteryOptimization" -> return tryStart(
-                appDetails,
-                Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS)
-            )
-            "autostart" -> {
-                if (!isXiaomiDevice()) return false
-                return tryStart(
-                    Intent().setComponent(
-                        ComponentName(
-                            "com.miui.securitycenter",
-                            "com.miui.permcenter.autostart.AutoStartManagementActivity"
-                        )
-                    ).putExtra("extra_pkgname", packageName),
-                    Intent().setComponent(
-                        ComponentName(
-                            "com.miui.securitycenter",
-                            "com.miui.permcenter.autostart.AutoStartManagementActivity"
-                        )
-                    )
-                )
-            }
-            "miuiOtherPermissions" -> return tryStart(
-                Intent("miui.intent.action.APP_PERM_EDITOR")
-                    .setClassName(
-                        "com.miui.securitycenter",
-                        "com.miui.permcenter.permissions.PermissionsEditorActivity"
-                    )
-                    .putExtra("extra_pkgname", packageName),
-                Intent("miui.intent.action.APP_PERM_EDITOR")
-                    .setClassName(
-                        "com.miui.securitycenter",
-                        "com.miui.permcenter.permissions.AppPermissionsEditorActivity"
-                    )
-                    .putExtra("extra_pkgname", packageName),
-                Intent("miui.intent.action.APP_PERM_EDITOR")
-                    .putExtra("extra_pkgname", packageName),
-                appDetails
-            )
-            "xiaomiBattery" -> {
-                if (!isXiaomiDevice()) {
-                    return tryStart(
-                        Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS),
-                        appDetails
-                    )
-                }
-                val appLabel = runCatching {
-                    applicationInfo.loadLabel(packageManager).toString()
-                }.getOrDefault(packageName)
-                return tryStart(
-                    Intent().setComponent(
-                        ComponentName(
-                            "com.miui.powerkeeper",
-                            "com.miui.powerkeeper.ui.HiddenAppsConfigActivity"
-                        )
-                    )
-                        .putExtra("package_name", packageName)
-                        .putExtra("package_label", appLabel),
-                    Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS),
-                    appDetails
-                )
-            }
+            "batteryOptimization" -> Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS)
             "fullScreenIntent" -> if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
                 Intent(Settings.ACTION_MANAGE_APP_USE_FULL_SCREEN_INTENT, appUri)
             } else return false
@@ -339,24 +219,6 @@ class MainActivity : FlutterActivity() {
 
         return startPermissionSettings(permissionIntent) ||
             (permissionIntent !== appDetails && startPermissionSettings(appDetails))
-    }
-
-    private fun isXiaomiDevice(): Boolean {
-        val manufacturer = Build.MANUFACTURER?.lowercase() ?: ""
-        val brand = Build.BRAND?.lowercase() ?: ""
-        return manufacturer.contains("xiaomi") ||
-            manufacturer.contains("redmi") ||
-            manufacturer.contains("poco") ||
-            brand.contains("xiaomi") ||
-            brand.contains("redmi") ||
-            brand.contains("poco")
-    }
-
-    private fun tryStart(vararg intents: Intent): Boolean {
-        for (intent in intents) {
-            if (startPermissionSettings(intent)) return true
-        }
-        return false
     }
 
     private fun startPermissionSettings(intent: Intent): Boolean {
@@ -391,13 +253,21 @@ class MainActivity : FlutterActivity() {
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
-        val consumedUri = consumeNavigationUri(intent)
-        consumedUri?.let { pendingNavigationUris.addLast(it) }
+        consumeNavigationUri(intent)?.let { pendingNavigationUris.addLast(it) }
         super.onCreate(savedInstanceState)
         configureLockScreenFlags()
-        // Flutter publishes a fresh snapshot on startup, resume and pause.
-        // Do not race it with three extra publications of the old snapshot.
-        Log.d(TAG, "onCreate deepLinkPresent=${consumedUri != null}")
+        HomeNoteWidgetProvider.refreshAllAsync(applicationContext)
+        Log.d(TAG, "onCreate deepLinkPresent=${intent?.data != null}")
+    }
+
+    override fun onResume() {
+        super.onResume()
+        HomeNoteWidgetProvider.refreshAllAsync(applicationContext)
+    }
+
+    override fun onPause() {
+        super.onPause()
+        HomeNoteWidgetProvider.refreshAllAsync(applicationContext)
     }
 
     override fun dispatchKeyEvent(event: KeyEvent): Boolean {
@@ -412,11 +282,7 @@ class MainActivity : FlutterActivity() {
             configureLockScreenFlags()
         }
         val uri = consumeNavigationUri(intent) ?: return
-        if (navigationReady && (uri == "notecaller://natural_note" || uri == "notecaller://quick_voice")) {
-            // A warm engine may not yet be listening when Android resumes it.
-            pendingQuickNote = uri
-            methodChannel?.invokeMethod("quickNotePending", null)
-        } else if (navigationReady && methodChannel != null) {
+        if (navigationReady && methodChannel != null) {
             methodChannel?.invokeMethod("onWidgetClicked", uri)
         } else {
             pendingNavigationUris.addLast(uri)
@@ -449,13 +315,6 @@ class MainActivity : FlutterActivity() {
     @Deprecated("Deprecated in Android API, used for broad calendar app compatibility.")
     override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
         super.onActivityResult(requestCode, resultCode, data)
-        if (requestCode == 4093) {
-            val text = if (resultCode == Activity.RESULT_OK)
-                data?.getStringArrayListExtra(android.speech.RecognizerIntent.EXTRA_RESULTS)?.firstOrNull() else null
-            speechResult?.success(text)
-            speechResult = null
-            return
-        }
         appUpdateController?.onActivityResult(requestCode, resultCode)
         privacyController?.onActivityResult(requestCode, resultCode)
         notificationSettingsController?.onActivityResult(requestCode, resultCode, data)
@@ -473,8 +332,6 @@ class MainActivity : FlutterActivity() {
     }
 
     override fun cleanUpFlutterEngine(flutterEngine: FlutterEngine) {
-        speechResult?.success(null)
-        speechResult = null
         navigationReady = false
         methodChannel?.setMethodCallHandler(null)
         methodChannel = null
@@ -504,18 +361,9 @@ class MainActivity : FlutterActivity() {
     }
 
     private fun consumeNavigationUri(source: Intent?): String? {
-        if (source?.getBooleanExtra(NaturalNoteWidgetProvider.EXTRA_QUICK_NOTE, false) == true) {
-            source.removeExtra(NaturalNoteWidgetProvider.EXTRA_QUICK_NOTE)
-            source.data = null
-            return "notecaller://natural_note"
-        }
         val uri = extractWidgetUri(source) ?: return null
         val target = source?.data ?: return uri
         if (target.host == "call") {
-            source.data = null
-            return uri
-        }
-        if (target.host == "quick_voice") {
             source.data = null
             return uri
         }
@@ -524,11 +372,6 @@ class MainActivity : FlutterActivity() {
         source.removeExtra(TextCaptureActivity.EXTRA_CAPTURE_TEXT)
         source.data = null
         return target.buildUpon().appendQueryParameter("text", text).build().toString()
-    }
-
-    override fun onStop() {
-        super.onStop()
-        HomeNoteWidgetProvider.flushIfDirtyOnAppBackground(applicationContext)
     }
 
     override fun onAttachedToWindow() {

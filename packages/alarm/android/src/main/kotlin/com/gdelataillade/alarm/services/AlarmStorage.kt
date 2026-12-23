@@ -27,15 +27,14 @@ class AlarmStorage(context: Context) {
     }
 
     private val dataStore = context.dataStore
-    // A rolling schedule may contain hundreds of entries. Decode changed rows only.
-    private val decoded = mutableMapOf<Preferences.Key<*>, Pair<String, AlarmSettings?>>()
+    private val warningFlags = mutableMapOf<Preferences.Key<*>, Pair<String, Boolean>>()
 
-    suspend fun saveScheduledAlarm(alarmSettings: AlarmSettings, encoded: String): List<AlarmSettings> =
+    suspend fun saveScheduledAlarm(alarmSettings: AlarmSettings, encoded: String): Boolean =
         withContext(Dispatchers.Default) {
             val key = stringPreferencesKey("$PREFIX${alarmSettings.id}")
             val preferences = dataStore.edit { it[key] = encoded }
-            decoded[key] = encoded to alarmSettings
-            readSaved(preferences)
+            warningFlags[key] = encoded to alarmSettings.warningNotificationOnKill
+            hasWarning(preferences)
         }
 
     fun unsaveAlarm(id: Int) {
@@ -45,18 +44,20 @@ class AlarmStorage(context: Context) {
     }
 
     suspend fun removeScheduledAlarm(id: Int): Boolean = withContext(Dispatchers.Default) {
-        readSaved(removeAlarm(id)).any { it.requiresKillWarning }
+        hasWarning(removeAlarm(id))
     }
 
     private suspend fun removeAlarm(id: Int): Preferences {
         val key = stringPreferencesKey("$PREFIX$id")
         val preferences = dataStore.edit { it.remove(key) }
-        decoded.remove(key)
+        warningFlags.remove(key)
         return preferences
     }
 
     suspend fun getSavedAlarms(): List<AlarmSettings> = withContext(Dispatchers.Default) {
-        readSaved(dataStore.data.first())
+        dataStore.data.first().asMap().mapNotNull { (key, value) ->
+            if (key.name.startsWith(PREFIX)) decodeAlarm(key, value) else null
+        }
     }
 
     fun hasOtherScheduledAlarms(id: Int): Boolean = runBlocking {
@@ -67,17 +68,19 @@ class AlarmStorage(context: Context) {
     }
 
     fun hasWarningNotificationOnKill(): Boolean = runBlocking {
-        getSavedAlarms().any { it.requiresKillWarning }
+        getSavedAlarms().any { it.warningNotificationOnKill }
     }
 
-    private fun readSaved(preferences: Preferences): List<AlarmSettings> {
+    private fun hasWarning(preferences: Preferences): Boolean {
         val saved = preferences.asMap()
-        decoded.keys.retainAll(saved.keys)
-        return saved.mapNotNull { (key, value) ->
-            if (!key.name.startsWith(PREFIX) || value !is String) return@mapNotNull null
-            val cached = decoded[key]
-            if (cached != null && cached.first == value) return@mapNotNull cached.second
-            decodeAlarm(key, value).also { decoded[key] = value to it }
+        warningFlags.keys.retainAll(saved.keys)
+        return saved.any { (key, value) ->
+            if (!key.name.startsWith(PREFIX) || value !is String) return@any false
+            val cached = warningFlags[key]
+            if (cached != null && cached.first == value) return@any cached.second
+            val warning = decodeAlarm(key, value)?.warningNotificationOnKill == true
+            warningFlags[key] = value to warning
+            warning
         }
     }
 

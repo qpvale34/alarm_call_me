@@ -2,13 +2,10 @@ package com.notecaller.app
 
 import android.appwidget.AppWidgetProviderInfo
 import android.appwidget.AppWidgetManager
-import android.content.ComponentName
 import android.content.Context
 import android.content.ContextWrapper
-import android.content.Intent
 import android.content.SharedPreferences
 import android.graphics.Color
-import android.os.Build
 import android.os.Bundle
 import android.os.Parcel
 import android.view.View
@@ -22,29 +19,6 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class HomeNoteWidgetRenderingTest {
-    @Test
-    fun refreshReadsRestoredTabAndPageAfterEarlierNavigation() {
-        val base = InstrumentationRegistry.getInstrumentation().targetContext
-        val prefs = base.getSharedPreferences("widget_navigation_test", Context.MODE_PRIVATE)
-        val context = object : ContextWrapper(base) {
-            override fun getSharedPreferences(name: String, mode: Int): SharedPreferences = prefs
-        }
-        try {
-            WidgetItemRenderer.setCurrentTab(context, "past")
-            WidgetItemRenderer.setCurrentPage(context, "active", 2)
-            assertEquals("past", WidgetItemRenderer.getCurrentTab(prefs))
-            assertEquals(2, WidgetItemRenderer.getCurrentPage(prefs, "active"))
-            assertTrue(prefs.edit()
-                .putString(WidgetItemRenderer.KEY_WIDGET_TAB, "active")
-                .putInt(WidgetItemRenderer.KEY_PAGE_ACTIVE, 1)
-                .commit())
-            assertEquals("active", WidgetItemRenderer.getCurrentTab(prefs))
-            assertEquals(1, WidgetItemRenderer.getCurrentPage(prefs, "active"))
-        } finally {
-            prefs.edit().clear().commit()
-        }
-    }
-
     @Test
     fun declaredInitialLayoutInflatesAndGridCanRenderAtUnknownWidth() {
         val instrumentation = InstrumentationRegistry.getInstrumentation()
@@ -98,46 +72,15 @@ class HomeNoteWidgetRenderingTest {
                 root.layout(0, 0, root.measuredWidth, root.measuredHeight)
                 assertNotNull(root.background)
                 val items = root.findViewById<View>(R.id.widget_items_container)
-                assertNull("Off-page rows should not inflate", root.findViewById<View>(R.id.widget_slot_6))
                 val row = root.findViewById<View>(R.id.widget_grid_row_0)
                 assertTrue("First card row must fit above pagination", row.bottom <= items.height)
-                val content = root.findViewById<View>(R.id.widget_slot_0_content)
-                val footer = root.findViewById<View>(R.id.widget_slot_0_date).parent as View
-                for (id in intArrayOf(R.id.widget_slot_0_pin, R.id.widget_slot_0_badges,
-                    R.id.widget_slot_0_repeat, R.id.widget_slot_0_meta_badges)) {
-                    assertSame(footer, root.findViewById<View>(id).parent)
-                }
-                assertTrue(footer.top >= content.bottom)
-                assertTrue(footer.bottom <= root.findViewById<View>(R.id.widget_slot_0).height)
-                val toggle = root.findViewById<View>(R.id.widget_layout_toggle)
-                val actions = root.findViewById<View>(R.id.widget_action_note).parent as android.view.ViewGroup
-                assertEquals(5, actions.childCount)
-                assertSame(actions.getChildAt(4), toggle.parent)
-                assertTrue(actions.bottom <= root.findViewById<View>(R.id.tab_container).top)
-                for (i in 0..3) {
-                    val shortcut = actions.getChildAt(i) as android.view.ViewGroup
-                    assertEquals(1, shortcut.childCount)
-                    assertTrue(!shortcut.contentDescription.isNullOrBlank())
-                }
                 assertEquals("Note 1", root.findViewById<TextView>(R.id.widget_slot_0_title).text.toString())
                 assertEquals("Note 2", root.findViewById<TextView>(R.id.widget_slot_1_title).text.toString())
                 assertEquals(View.GONE, root.findViewById<View>(R.id.widget_grid_row_1).visibility)
                 assertEquals("1 / 2", root.findViewById<TextView>(R.id.widget_page_indicator).text.toString())
                 for (id in intArrayOf(R.id.widget_layout_toggle, R.id.widget_page_next,
-                    R.id.widget_tab_active, R.id.widget_tab_past,
-                    R.id.widget_action_note, R.id.widget_action_voice,
-                    R.id.widget_action_image, R.id.widget_action_link,
-                    R.id.widget_slot_1)) {
+                    R.id.widget_tab_past, R.id.widget_action_note, R.id.widget_slot_1)) {
                     assertTrue("Missing grid click listener: $id", root.findViewById<View>(id).hasOnClickListeners())
-                }
-                for (id in intArrayOf(R.id.widget_layout_touch_area,
-                    R.id.widget_tab_active_icon, R.id.widget_tab_active_text,
-                    R.id.widget_tab_past_icon, R.id.widget_tab_past_text,
-                    R.id.widget_action_note_icon, R.id.widget_action_voice_icon,
-                    R.id.widget_action_image_icon, R.id.widget_action_link_icon,
-                    R.id.widget_slot_1_title, R.id.widget_slot_1_content)) {
-                    assertFalse("Only the containing control should handle the tap: $id",
-                        root.findViewById<View>(id).hasOnClickListeners())
                 }
             }
         } finally {
@@ -194,7 +137,6 @@ class HomeNoteWidgetRenderingTest {
             )
             instrumentation.runOnMainSync {
                 val listRoot = list.apply(context, null)
-                assertNull(listRoot.findViewById<View>(R.id.widget_slot_6))
                 assertEquals("Note 6", listRoot.findViewById<TextView>(R.id.widget_slot_5_title).text.toString())
                 assertTrue(listRoot.findViewById<View>(R.id.widget_slot_5).hasOnClickListeners())
                 val repeat = listRoot.findViewById<ImageView>(R.id.widget_slot_5_repeat)
@@ -300,7 +242,6 @@ class HomeNoteWidgetRenderingTest {
         try {
             prefs.edit().clear()
                 .putInt("app_locale", 7)
-                .putString("flutter.locale", "tr")
                 .putLong("text_untitled", 4L)
                 .putInt(WidgetItemRenderer.KEY_WIDGET_TAB, 1)
                 .putLong(WidgetItemRenderer.KEY_PAGE_ACTIVE, 0L)
@@ -382,11 +323,6 @@ class HomeNoteWidgetRenderingTest {
             prefs.edit().clear().commit()
             assertFalse(WidgetPremiumGate.isUnlocked(context))
             prefs.edit().putString("premium_unlocked", "true").commit()
-            assertFalse(WidgetPremiumGate.isUnlocked(context))
-            val now = System.currentTimeMillis()
-            prefs.edit().putString("premium_reward_expires_at", (now + 60_000).toString()).commit()
-            assertTrue(WidgetPremiumGate.isUnlocked(context))
-            prefs.edit().putString("premium_reward_expires_at", now.toString()).commit()
             assertFalse(WidgetPremiumGate.isUnlocked(context))
             prefs.edit().putBoolean("premium_unlocked", true).commit()
             assertTrue(WidgetPremiumGate.isUnlocked(context))
@@ -488,173 +424,6 @@ class HomeNoteWidgetRenderingTest {
                 assertEquals("Square artwork must retain its proportions", bounds.width(), bounds.height(), 1f)
                 assertTrue("Artwork must fit inside the cell", icon.top + bounds.bottom <= height + 1f)
             }
-        }
-    }
-
-    @Test
-    fun singleSizeAndXiaomiHostsUseOneLayout() {
-        val options = Bundle()
-        assertFalse(HomeNoteWidgetProvider.useSizeMap(options, "Google", "google"))
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-            options.putParcelableArrayList(AppWidgetManager.OPTION_APPWIDGET_SIZES,
-                arrayListOf(android.util.SizeF(345f, 400f), android.util.SizeF(345f, 317f)))
-            assertFalse(HomeNoteWidgetProvider.useSizeMap(options, "Xiaomi", "Redmi"))
-            assertFalse(HomeNoteWidgetProvider.useSizeMap(options, "other", "POCO"))
-            assertTrue(HomeNoteWidgetProvider.useSizeMap(options, "Google", "google"))
-        }
-    }
-
-    @Test
-    fun commandPendingIntentUsesBroadcastWithoutPopupActivity() {
-        val instrumentation = InstrumentationRegistry.getInstrumentation()
-        val context = instrumentation.targetContext
-        val pendingIntent = HomeNoteWidgetProvider.buildCommandPendingIntent(
-            context = context,
-            requestCode = 50_100,
-            actionName = HomeNoteWidgetProvider.ACTION_PAGE_NEXT,
-            widgetId = 7,
-            widgetIds = intArrayOf(7),
-            pageSize = 4,
-        )
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-            assertTrue("Widget controls must dispatch broadcasts directly", pendingIntent.isBroadcast)
-            assertFalse("Widget controls must not launch a popup Activity", pendingIntent.isActivity)
-        }
-        val missingActivity = runCatching {
-            context.packageManager.getActivityInfo(
-                ComponentName(context.packageName, "com.notecaller.app.WidgetCommandActivity"),
-                0,
-            )
-        }.isFailure
-        assertTrue("WidgetCommandActivity must not be declared in AndroidManifest", missingActivity)
-    }
-
-    @Test
-    fun legacyLayoutsFitAndObsoletePageActionsDoNotFilterTheGrid() {
-        val instrumentation = InstrumentationRegistry.getInstrumentation()
-        val base = instrumentation.targetContext
-        val prefs = base.getSharedPreferences("widget_adaptive_test", Context.MODE_PRIVATE)
-        val context = object : ContextWrapper(base) {
-            override fun getApplicationContext(): Context = this
-            override fun getSharedPreferences(name: String, mode: Int): SharedPreferences =
-                if (name == WidgetItemRenderer.PREFS_NAME) prefs else super.getSharedPreferences(name, mode)
-        }
-        val options400 = Bundle().apply {
-            putInt(AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH, 355)
-            putInt(AppWidgetManager.OPTION_APPWIDGET_MIN_HEIGHT, 400)
-        }
-        assertEquals(
-            linkedMapOf(1f to 2, 307f to 4, 359f to 6),
-            HomeNoteWidgetProvider.responsivePageSizes(options400, grid = true, itemCount = 6),
-        )
-        assertEquals(
-            linkedMapOf(1f to 2, 307f to 4, 389f to 6, 471f to 8),
-            HomeNoteWidgetProvider.responsivePageSizes(options400, grid = true, itemCount = 25),
-        )
-        assertEquals(
-            linkedMapOf(1f to 1, 307f to 2, 389f to 3, 471f to 4),
-            HomeNoteWidgetProvider.responsivePageSizes(options400, grid = false, itemCount = 6),
-        )
-
-        val items = (1..6).map { index ->
-            WidgetItemRenderer.WidgetNoteItem(
-                id = "$index", title = "Note $index", contactName = "",
-                textPreview = "Preview $index", alarmTimeIso = "", alarmEpochMs = 0L,
-                isEnabled = true, isRepeating = false, isPinned = false,
-                hasText = true, hasVoice = false, hasAudio = false, hasImage = false,
-                hasVideo = false, hasLink = false, hasRingtone = false,
-            )
-        }
-        val snapshot = WidgetItemRenderer.loadSnapshot(context).copy(
-            appLocale = "tr", currentTab = "active", activeCount = 6, items = items,
-        )
-        val provider = HomeNoteWidgetProvider()
-        val formatter = WidgetItemRenderer.newDisplayFormatter("tr")
-        val density = context.resources.displayMetrics.density
-
-        val futureBaseMs = System.currentTimeMillis() + 86_400_000L
-        try {
-            prefs.edit().clear()
-                .putBoolean("premium_unlocked", true)
-                .putString(PrivacyWidgetRedactor.KEY_MODE, PrivacyWidgetRedactor.FULL)
-                .putString(
-                    WidgetItemRenderer.KEY_SNAPSHOT_V2,
-                    """{"active":${items.joinToString(",", "[", "]") { """{"id":"${it.id}","title":"${it.title}","alarmEpochMs":${futureBaseMs + it.id.toLong() * 60_000L}}""" }},"past":[]}""",
-                )
-                .putString(WidgetItemRenderer.KEY_WIDGET_TAB, "active")
-                .putInt(WidgetItemRenderer.KEY_PAGE_ACTIVE, 0)
-                .commit()
-
-            instrumentation.runOnMainSync {
-                fun measureAt(heightDp: Int, pageSize: Int): View {
-                    val rv = provider.buildWidgetRemoteViews(
-                        context = context, widgetId = 42, resolvedIds = intArrayOf(42),
-                        snapshot = snapshot, widgetData = prefs, displayFormatter = formatter,
-                        pageSize = pageSize, grid = true,
-                    )
-                    val root = rv.apply(context, null)
-                    val w = (355 * density).roundToInt()
-                    val h = (heightDp * density).roundToInt()
-                    root.measure(
-                        View.MeasureSpec.makeMeasureSpec(w, View.MeasureSpec.EXACTLY),
-                        View.MeasureSpec.makeMeasureSpec(h, View.MeasureSpec.EXACTLY),
-                    )
-                    root.layout(0, 0, w, h)
-                    return root
-                }
-
-                fun bottomRelativeTo(root: View, child: View): Int {
-                    var bottom = child.bottom
-                    var cur = child.parent
-                    while (cur is View && cur !== root) {
-                        bottom += cur.top
-                        cur = cur.parent
-                    }
-                    return bottom
-                }
-
-                val at317 = measureAt(317, 4)
-                val row1 = at317.findViewById<View>(R.id.widget_grid_row_1)
-                val row2 = at317.findViewById<View>(R.id.widget_grid_row_2)
-                val pager317 = at317.findViewById<View>(R.id.widget_pagination_bar)
-                assertEquals(View.VISIBLE, row1.visibility)
-                assertEquals(View.GONE, row2.visibility)
-                assertEquals(View.VISIBLE, pager317.visibility)
-                assertEquals("1 / 2", at317.findViewById<TextView>(R.id.widget_page_indicator).text.toString())
-                assertTrue(
-                    "Row 2 must fit above pagination bar at 317dp",
-                    bottomRelativeTo(at317, row1) <= bottomRelativeTo(at317, pager317) - pager317.height,
-                )
-                assertTrue(
-                    "Pagination bar must not clip at 317dp",
-                    bottomRelativeTo(at317, pager317) <= at317.height - at317.paddingBottom,
-                )
-
-                val at240 = measureAt(240, 2)
-                val row0 = at240.findViewById<View>(R.id.widget_grid_row_0)
-                val hiddenRow1 = at240.findViewById<View>(R.id.widget_grid_row_1)
-                val pager240 = at240.findViewById<View>(R.id.widget_pagination_bar)
-                assertEquals(View.VISIBLE, row0.visibility)
-                assertEquals(View.GONE, hiddenRow1.visibility)
-                assertEquals(View.VISIBLE, pager240.visibility)
-                assertEquals("1 / 3", at240.findViewById<TextView>(R.id.widget_page_indicator).text.toString())
-                assertTrue(
-                    "Pagination bar must not clip at 240dp",
-                    bottomRelativeTo(at240, pager240) <= at240.height - at240.paddingBottom,
-                )
-            }
-
-            // A stale page action from a pre-upgrade launcher must keep all six cards visible.
-            val nextIntent = Intent(context, HomeNoteWidgetProvider::class.java).apply {
-                action = HomeNoteWidgetProvider.ACTION_PAGE_NEXT
-                putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, 42)
-                putExtra(HomeNoteWidgetProvider.EXTRA_PAGE_SIZE, 4)
-            }
-            provider.handleWidgetIntent(context, nextIntent)
-            assertEquals(0, WidgetItemRenderer.getCurrentPage(prefs, "active"))
-            assertEquals(6, WidgetItemRenderer.loadSnapshot(context, combined = true).items.size)
-        } finally {
-            prefs.edit().clear().commit()
         }
     }
 }

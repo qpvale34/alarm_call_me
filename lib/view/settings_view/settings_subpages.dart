@@ -1,14 +1,11 @@
 import 'dart:io';
 
 import 'package:clock_analog/core/logger.dart';
-import 'package:clock_analog/services/app_language.dart';
 import 'package:clock_analog/services/permission_service.dart';
 import 'package:clock_analog/services/quick_note_preferences.dart';
-import 'package:clock_analog/services/quick_voice_preferences.dart';
 import 'package:clock_analog/services/voice_customization_service.dart';
 import 'package:clock_analog/utils/localization_utils.dart';
 import 'package:clock_analog/view/settings_view/integration_settings_panel.dart';
-import 'package:clock_analog/view/settings_view/reminder_setup_page.dart';
 import 'package:clock_analog/view/settings_view/voice_and_customization_panel.dart';
 import 'package:clock_analog/view/settings_view/widgets/permission_status_card.dart';
 import 'package:clock_analog/view_model/bloc/note_bloc/note_cubit.dart';
@@ -19,14 +16,13 @@ import 'package:flutter_neumorphic_plus/flutter_neumorphic.dart';
 
 /// Shared scaffold wrapper for dedicated settings sub-pages pushed from the
 /// main [SettingsView] category hub.
-class SettingsSubpageScaffold extends StatelessWidget {
+class _SettingsSubpageScaffold extends StatelessWidget {
   final String title;
   final IconData icon;
   final Color accentColor;
   final Widget child;
 
-  const SettingsSubpageScaffold({
-    super.key,
+  const _SettingsSubpageScaffold({
     required this.title,
     required this.icon,
     required this.accentColor,
@@ -107,7 +103,7 @@ class VoiceSettingsPage extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return SettingsSubpageScaffold(
+    return _SettingsSubpageScaffold(
       title: 'settingsHub.readerVoiceTitle'.tr(),
       icon: Icons.record_voice_over_rounded,
       accentColor: Colors.pinkAccent,
@@ -132,7 +128,7 @@ class PersonalizationSettingsPage extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return SettingsSubpageScaffold(
+    return _SettingsSubpageScaffold(
       title: trOrFallback(
         'settingsHub.personalizationTitle',
         'Arama & Editör Kişiselleştirme',
@@ -159,12 +155,6 @@ class PersonalizationSettingsPage extends StatelessWidget {
               icon: Icons.nightlight_outlined,
               load: QuickNotePreferences.loadEvening,
               save: QuickNotePreferences.saveEvening),
-          const SizedBox(height: 12),
-          const _QuickNoteTimeTile(
-              kind: 'voice',
-              icon: Icons.mic_none_rounded,
-              load: QuickVoicePreferences.load,
-              save: QuickVoicePreferences.save),
           const SizedBox(height: 12),
           VoiceAndCustomizationPanel(
             section: VoiceCustomizationSection.callAndEditor,
@@ -257,16 +247,22 @@ class LanguageSettingsPage extends StatelessWidget {
     ),
     (
       locale: Locale('en'),
-      flag: '🇺🇸',
+      flag: '🇬🇧',
       name: 'English',
       nativeDesc: 'English user interface',
+    ),
+    (
+      locale: Locale('ar'),
+      flag: '🇸🇦',
+      name: 'العربية',
+      nativeDesc: 'واجهة باللغة العربية (RTL)',
     ),
   ];
 
   @override
   Widget build(BuildContext context) {
     final currentLocale = context.locale;
-    return SettingsSubpageScaffold(
+    return _SettingsSubpageScaffold(
       title: trOrFallback('settingsHub.languageTitle', 'Uygulama Dili'),
       icon: Icons.language_rounded,
       accentColor: Colors.indigo,
@@ -276,7 +272,7 @@ class LanguageSettingsPage extends StatelessWidget {
           Text(
             trOrFallback(
               'settingsHub.languageSubtitle',
-              'Switch interface language between Türkçe and English',
+              'Arayüz dilini Türkçe, English veya العربية olarak değiştirin',
             ),
             style: TextStyle(fontSize: 13.5, color: Colors.grey.shade600),
           ),
@@ -311,7 +307,6 @@ class LanguageSettingsPage extends StatelessWidget {
         key: Key('lang_option_${locale.languageCode}'),
         onTap: () async {
           await context.setLocale(locale);
-          await AppLanguage.syncAndroid(locale);
           try {
             if (context.mounted) {
               await context.read<NoteCubit>().updateHomeWidget(
@@ -482,7 +477,7 @@ class _PermissionsSettingsPageState extends State<PermissionsSettingsPage>
     final sdk = _androidSdk;
     final automatic = sdk != null &&
         switch (permissionKey) {
-          'exactAlarm' => sdk < 31,
+          'exactAlarm' => sdk < 31 || sdk >= 33,
           'fullScreenIntent' => sdk < 34,
           _ => false,
         };
@@ -500,7 +495,7 @@ class _PermissionsSettingsPageState extends State<PermissionsSettingsPage>
 
   @override
   Widget build(BuildContext context) {
-    return SettingsSubpageScaffold(
+    return _SettingsSubpageScaffold(
       title: trOrFallback(
         'settingsHub.permissionsTitle',
         'Uygulama İzinleri & Sistem',
@@ -563,19 +558,6 @@ class _PermissionsSettingsPageState extends State<PermissionsSettingsPage>
                 ),
                 const SizedBox(height: 14),
 
-                if (Platform.isAndroid)
-                  TextButton.icon(
-                    onPressed: () => Navigator.of(context).push<void>(
-                      MaterialPageRoute(
-                        builder: (_) => ReminderSetupPage(
-                          permissionService: _permissionService,
-                          firstRun: false,
-                        ),
-                      ),
-                    ),
-                    icon: const Icon(Icons.tune),
-                    label: Text('reminderSetup.title'.tr()),
-                  ),
                 TextButton.icon(
                   onPressed: _loadPermissionStatuses,
                   icon: const Icon(Icons.check_circle_outline),
@@ -621,7 +603,7 @@ class _PermissionsSettingsPageState extends State<PermissionsSettingsPage>
                       trOrFallback('permissions.battery', 'Pil Optimizasyonu'),
                   description: trOrFallback(
                     'permissions.batteryDesc',
-                    'Pil optimizasyonunu değiştirmek isteğe bağlıdır.',
+                    'Arka planda alarmların çalışması için muafiyet gerekli',
                   ),
                   permissionKey: 'batteryOptimization',
                   icon: Icons.battery_alert,
@@ -676,33 +658,6 @@ class _PermissionsSettingsPageState extends State<PermissionsSettingsPage>
                                 fontSize: 12,
                                 color: Colors.orange,
                                 fontWeight: FontWeight.bold,
-                              ),
-                            ),
-                          ),
-                          const SizedBox(width: 8),
-                          NeumorphicButton(
-                            onPressed: () =>
-                                _managePermission('miuiOtherPermissions'),
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 14,
-                              vertical: 8,
-                            ),
-                            style: NeumorphicStyle(
-                              depth: 4,
-                              intensity: 0.6,
-                              boxShape: NeumorphicBoxShape.roundRect(
-                                BorderRadius.circular(8),
-                              ),
-                              color: Color.alphaBlend(
-                                Colors.purple.withValues(alpha: 0.1),
-                                Theme.of(context).scaffoldBackgroundColor,
-                              ),
-                            ),
-                            child: Text(
-                              trOrFallback('permissions.open', 'Aç'),
-                              style: const TextStyle(
-                                color: Colors.purple,
-                                fontWeight: FontWeight.w600,
                               ),
                             ),
                           ),
@@ -877,7 +832,7 @@ class BackupAndImportSettingsPage extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return SettingsSubpageScaffold(
+    return _SettingsSubpageScaffold(
       title: trOrFallback(
         'settingsHub.backupTitle',
         'Yedekleme & Google Keep Aktarımı',

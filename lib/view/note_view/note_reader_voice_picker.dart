@@ -3,7 +3,6 @@ import 'dart:async';
 import 'package:clock_analog/services/tts_service.dart';
 import 'package:clock_analog/services/voice_customization_service.dart';
 import 'package:clock_analog/utils/interactive_note_parser.dart';
-import 'package:clock_analog/view/common_widget/neumorphic_controls.dart';
 import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter_neumorphic_plus/flutter_neumorphic.dart';
 
@@ -174,35 +173,34 @@ class _NoteReaderVoicePickerState extends State<NoteReaderVoicePicker> {
   }
 
   @override
-  Widget build(BuildContext context) => Row(
-        children: [
-          Expanded(
-            child: NeumorphicToolButton(
-              key: const Key('editor-reader-voice'),
-              icon: Icons.record_voice_over_outlined,
-              label: 'noteReaderVoice.title'.tr(),
-              detail: widget.name == null
+  Widget build(BuildContext context) => Neumorphic(
+        style: NeumorphicStyle(
+            depth: 3,
+            color: Theme.of(context).scaffoldBackgroundColor,
+            boxShape: NeumorphicBoxShape.roundRect(BorderRadius.circular(16))),
+        child: ListTile(
+          onTap: _playing ? null : _choose,
+          title: Text('noteReaderVoice.title'.tr()),
+          subtitle: Text(
+              widget.name == null
                   ? 'noteReaderVoice.systemDefault'.tr()
                   : _selectionLabel(),
-              selected: widget.name != null,
-              onPressed: _playing ? null : _choose,
-            ),
+              maxLines: 2,
+              overflow: TextOverflow.ellipsis),
+          leading: const Icon(Icons.record_voice_over_outlined,
+              color: Colors.pinkAccent),
+          trailing: IconButton(
+            tooltip:
+                (_playing ? 'noteReaderVoice.stop' : 'noteReaderVoice.preview')
+                    .tr(),
+            onPressed: _preview,
+            icon: Icon(
+                _playing
+                    ? Icons.stop_circle_outlined
+                    : Icons.play_circle_outline,
+                color: Colors.pinkAccent),
           ),
-          Expanded(
-            child: NeumorphicToolButton(
-              key: const Key('editor-reader-preview'),
-              label: (_playing
-                      ? 'noteReaderVoice.stop'
-                      : 'noteReaderVoice.preview')
-                  .tr(),
-              icon: _playing
-                  ? Icons.stop_circle_outlined
-                  : Icons.play_circle_outline,
-              selected: _playing,
-              onPressed: _preview,
-            ),
-          ),
-        ],
+        ),
       );
 
   String _selectionLabel() {

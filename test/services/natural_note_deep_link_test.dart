@@ -6,15 +6,10 @@ import 'package:clock_analog/services/widget_navigation_queue.dart';
 import 'package:flutter/widgets.dart';
 
 void main() {
-  test('natural note reveals the saved card without reopening the editor', () {
+  test('natural note opens as a dialog then previews the saved note', () {
     final mainSource = File('lib/main.dart').readAsStringSync();
-    final save = mainSource.substring(
-      mainSource.indexOf('Future<void> _openNaturalNoteDraft('),
-      mainSource.indexOf('void _drainPendingWidgetNavigation('),
-    );
-    expect(save, contains('showDialog<NoteModel>'));
-    expect(save, contains('revealNote(note.id)'));
-    expect(save, isNot(contains('NoteEditorView')));
+    expect(mainSource, contains('showDialog<NoteModel>'));
+    expect(mainSource, contains('NoteEditorView(existingNote: note)'));
   });
 
   test('natural note widget route is explicit and independent', () {

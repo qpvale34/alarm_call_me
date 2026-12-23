@@ -64,7 +64,7 @@ object ReminderNotification {
 
         val builder = build(context, title, body, config, channelId ?: TAG)
         if (timeoutMillis > 0) builder.setTimeoutAfter(timeoutMillis)
-        context.alarmLaunchIntent()?.let { launch ->
+        context.packageManager.getLaunchIntentForPackage(context.packageName)?.let { launch ->
             noteId?.let {
                 launch.action = Intent.ACTION_VIEW
                 launch.data = Uri.Builder().scheme("notecaller").authority("note").appendPath(it).build()
@@ -89,9 +89,8 @@ object ReminderNotification {
         config: Config,
         channelId: String,
     ): NotificationCompat.Builder {
-        val strings = NotificationLocale.localizedContext(context)
-        val genericTitle = strings.getString(R.string.note_reminder_generic_title)
-        val genericBody = strings.getString(R.string.note_reminder_generic_body)
+        val genericTitle = context.getString(R.string.note_reminder_generic_title)
+        val genericBody = context.getString(R.string.note_reminder_generic_body)
         val shownTitle = title.takeIf { config.showTitle && it.isNotBlank() } ?: genericTitle
         val shownBody = body.takeIf { config.showContent && it.isNotBlank() } ?: genericBody
         val builder = baseBuilder(context, channelId)
@@ -129,9 +128,7 @@ object ReminderNotification {
 
         val manager = context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
         val channelId = config.channelId
-        val name = NotificationLocale.localizedContext(context).getString(R.string.note_reminders_channel)
-        val existingChannel = manager.getNotificationChannel(channelId)
-        if (existingChannel == null) {
+        if (manager.getNotificationChannel(channelId) == null) {
             val importance = if (config.headsUp) {
                 NotificationManager.IMPORTANCE_HIGH
             } else {
@@ -141,6 +138,7 @@ object ReminderNotification {
                 .setUsage(AudioAttributes.USAGE_NOTIFICATION)
                 .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
                 .build()
+            val name = context.getString(R.string.note_reminders_channel)
             val channel = NotificationChannel(channelId, name, importance).apply {
                 setSound(config.sound, audioAttributes)
                 enableVibration(config.vibration)
@@ -148,9 +146,6 @@ object ReminderNotification {
                 lockscreenVisibility = config.visibility
             }
             manager.createNotificationChannel(channel)
-        } else if (existingChannel.name.toString() != name) {
-            existingChannel.name = name
-            manager.createNotificationChannel(existingChannel)
         }
         return channelId
     }
@@ -165,7 +160,7 @@ object ReminderNotification {
             showTitle = prefs["flutter.pref_notification_show_title"] as? Boolean ?: true,
             showContent = prefs["flutter.pref_notification_show_content"] as? Boolean ?: true,
             lockScreenContent = prefs["flutter.pref_notification_lock_screen_content"] as? Boolean ?: true,
-            headsUp = prefs["flutter.pref_notification_heads_up"] as? Boolean ?: true,
+            headsUp = prefs["flutter.pref_notification_heads_up"] as? Boolean ?: false,
             badge = prefs["flutter.pref_notification_badge"] as? Boolean ?: true,
         )
     }

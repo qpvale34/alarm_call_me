@@ -9,8 +9,6 @@ class PermissionStatusCard extends StatelessWidget {
   final IconData icon;
   final Future<void> Function()? onGrant;
   final Future<void> Function()? onManage;
-  final bool showStatusLabel;
-  final String? statusLabel;
 
   const PermissionStatusCard({
     super.key,
@@ -20,8 +18,6 @@ class PermissionStatusCard extends StatelessWidget {
     required this.icon,
     this.onGrant,
     this.onManage,
-    this.showStatusLabel = false,
-    this.statusLabel,
   });
 
   @override
@@ -34,7 +30,6 @@ class PermissionStatusCard extends StatelessWidget {
       null => ('alarm_health_unknown', Icons.help_outline, theme.hintColor),
     };
     final action = onManage ?? (isGranted == false ? onGrant : null);
-    final visibleStatus = statusLabel ?? status.tr();
     return Padding(
       padding: const EdgeInsets.only(bottom: 16),
       child: Neumorphic(
@@ -88,16 +83,11 @@ class PermissionStatusCard extends StatelessWidget {
                       ),
                       const SizedBox(width: 6),
                       Tooltip(
-                        message: visibleStatus,
+                        message: status.tr(),
                         child: Icon(statusIcon, color: statusColor, size: 16),
                       ),
                     ],
                   ),
-                  if (showStatusLabel || statusLabel != null)
-                    Text(
-                      visibleStatus,
-                      style: theme.textTheme.labelMedium,
-                    ),
                   const SizedBox(height: 4),
                   Text(
                     description,

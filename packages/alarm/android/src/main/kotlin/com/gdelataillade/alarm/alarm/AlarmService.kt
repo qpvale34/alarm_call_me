@@ -1,7 +1,6 @@
 package com.gdelataillade.alarm.alarm
 
 import com.gdelataillade.alarm.services.AudioService
-import com.gdelataillade.alarm.services.RingingVolumeMonitor
 import com.gdelataillade.alarm.services.AlarmStorage
 import com.gdelataillade.alarm.services.VibrationService
 import com.gdelataillade.alarm.services.VolumeService
@@ -19,7 +18,6 @@ import android.os.Build
 import com.gdelataillade.alarm.models.AlarmSettings
 import com.gdelataillade.alarm.services.AlarmRingingLiveData
 import com.gdelataillade.alarm.services.NotificationHandler
-import com.gdelataillade.alarm.services.alarmLaunchIntent
 import com.gdelataillade.alarm.services.NotificationOnKillService
 import io.flutter.Log
 import kotlinx.serialization.json.Json
@@ -43,13 +41,11 @@ class AlarmService : Service() {
     private var showSystemVolumeUi = false
     private var audioFocusRequested = false
     private val vibratingAlarmIds = mutableSetOf<Int>()
-    private lateinit var volumeMonitor: RingingVolumeMonitor
 
     override fun onCreate() {
         super.onCreate()
 
         instance = this
-        volumeMonitor = RingingVolumeMonitor(this) { silenceRingingAlarm(it) }
         audioService = AudioService(this)
         vibrationService = VibrationService(this)
         volumeService = VolumeService(this)
@@ -72,7 +68,8 @@ class AlarmService : Service() {
 
         // Build the notification
         val notificationHandler = NotificationHandler(this)
-        val appIntent = applicationContext.alarmLaunchIntent()
+        val appIntent =
+            applicationContext.packageManager.getLaunchIntentForPackage(applicationContext.packageName)
         val pendingIntent = PendingIntent.getActivity(
             this,
             id,
@@ -96,58 +93,27 @@ class AlarmService : Service() {
             return START_NOT_STICKY
         }
 
-        if (id in ringingAlarmIds) return START_STICKY
-
-        val effectiveNoteId =
-            alarmSettings.notificationSettings.androidNoteId?.takeIf { it.isNotBlank() }
-        val isCallAlarm =
-            effectiveNoteId != null &&
-                !alarmSettings.notificationSettings.androidNotificationOnly
-        if (!isCallAlarm && !alarmSettings.allowAlarmOverlap && ringingAlarmIds.isNotEmpty()) {
-            unsaveAlarm(id)
+        // A running service already satisfies the foreground start requirement.
+        if (!alarmSettings.allowAlarmOverlap && ringingAlarmIds.isNotEmpty()) {
+            Log.d(TAG, "An alarm is already ringing. Ignoring new alarm with id: $id")
+            if (id !in ringingAlarmIds) unsaveAlarm(id)
             return START_NOT_STICKY
         }
-        val effectivePendingIntent = if (isCallAlarm) {
-            notificationHandler.buildCallOpenPendingIntent(effectiveNoteId!!, id)
-        } else {
-            pendingIntent
-        }
-        val effectiveNotificationSettings = if (isCallAlarm &&
-            !alarmSettings.notificationSettings.androidUseCallStyle
-        ) {
-            alarmSettings.notificationSettings.copy(androidUseCallStyle = true)
-        } else {
-            alarmSettings.notificationSettings
-        }
+
         val notification = notificationHandler.buildNotification(
-            effectiveNotificationSettings,
+            alarmSettings.notificationSettings,
             alarmSettings.androidFullScreenIntent,
-            effectivePendingIntent,
+            pendingIntent,
             id
         )
 
         // Start the service in the foreground
-        val previousAlarmId = alarmId
-        val previousRingingAlarmIds = ringingAlarmIds
-        // Ringing is independent of playback, including silent and vibration-only calls.
-        alarmId = id
-        ringingAlarmIds = (ringingAlarmIds + id).distinct()
-
-        if (alarmSettings.androidFullScreenIntent) {
-            AlarmRingingLiveData.instance.update(true)
-        }
         try {
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
                 try {
                     startAlarmService(id, notification)
                 } catch (e: ForegroundServiceStartNotAllowedException) {
                     Log.e(TAG, "Foreground service start not allowed", e)
-                    alarmId = previousAlarmId
-                    ringingAlarmIds = previousRingingAlarmIds
-                    if (ringingAlarmIds.isEmpty()) {
-                        AlarmRingingLiveData.instance.update(false)
-                    }
-                    stopSelf()
                     return START_NOT_STICKY
                 }
             } else {
@@ -155,22 +121,15 @@ class AlarmService : Service() {
             }
         } catch (e: Exception) {
             Log.e(TAG, "Exception while starting foreground service: ${e.message}", e)
-            alarmId = previousAlarmId
-            ringingAlarmIds = previousRingingAlarmIds
-            if (ringingAlarmIds.isEmpty()) {
-                AlarmRingingLiveData.instance.update(false)
-            }
-            stopSelf()
             return START_NOT_STICKY
         }
 
-        // An unanswered or silenced call still has an actionable notification.
-        // Retire it only after the next call has successfully entered foreground.
-        if (isCallAlarm && !alarmSettings.allowAlarmOverlap) {
-            previousRingingAlarmIds.forEach { previous ->
-                unsaveAlarm(previous)
-                getSystemService(android.app.NotificationManager::class.java).cancel(previous)
-            }
+        // Ringing is independent of playback, including silent and vibration-only calls.
+        alarmId = id
+        ringingAlarmIds = (ringingAlarmIds + id).distinct()
+
+        if (alarmSettings.androidFullScreenIntent) {
+            AlarmRingingLiveData.instance.update(true)
         }
 
         // Notify the plugin about the alarm ringing
@@ -223,24 +182,14 @@ class AlarmService : Service() {
                 volumeSettings.fadeDuration,
                 volumeSettings.fadeSteps
             ) {
-                volumeMonitor.remove(id)
                 stopVibration(id)
                 releaseIdleAudio()
             }
         }
         releaseIdleAudio()
 
-        // Restored calls may predate androidNoteId. Track the occurrence even
-        // when MediaPlayer has not yet reported isPlaying on the first frame.
-        if (!alarmSettings.notificationSettings.androidNotificationOnly &&
-            (vibrate || (!silent && volume != 0.0))) {
-            volumeMonitor.start(id, preferences,
-                if (!silent && volume != null && volume > 0.0) volumeService?.targetVolume else null)
-        }
-
-        // Reminder calls remain actionable after the user removes the app task.
-        shouldStopAlarmOnTermination =
-            alarmSettings.androidStopAlarmOnTermination && !isCallAlarm
+        // Retrieve whether the alarm should be stopped on task termination
+        shouldStopAlarmOnTermination = alarmSettings.androidStopAlarmOnTermination
 
         // Acquire a wake lock to wake up the device
         val wakeLock = (getSystemService(Context.POWER_SERVICE) as PowerManager)
@@ -309,19 +258,7 @@ class AlarmService : Service() {
         }
     }
 
-    fun silenceActiveCalls(): Boolean = volumeMonitor.silenceActive()
-
-    fun silenceRingingAlarm(id: Int): Boolean {
-        if (id !in ringingAlarmIds) return false
-        volumeMonitor.remove(id)
-        audioService?.stopAudio(id)
-        stopVibration(id)
-        releaseIdleAudio()
-        return true
-    }
-
     private fun stopAlarm(id: Int) {
-        volumeMonitor.remove(id)
         try {
             audioService?.stopAudio(id)
             ringingAlarmIds = ringingAlarmIds - id
@@ -357,7 +294,6 @@ class AlarmService : Service() {
     }
 
     override fun onDestroy() {
-        volumeMonitor.close()
         ringingAlarmIds = listOf()
         vibratingAlarmIds.clear()
 

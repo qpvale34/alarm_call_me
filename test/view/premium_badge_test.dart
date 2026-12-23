@@ -7,8 +7,6 @@ import 'package:clock_analog/view/common_widget/premium_badge.dart';
 import 'package:flutter_neumorphic_plus/flutter_neumorphic.dart';
 import 'package:flutter_test/flutter_test.dart';
 
-const _testOwnerCode = 'owner-code-test-fixture';
-
 void main() {
   testWidgets('corner badge preserves icon size and passes taps to the feature',
       (tester) async {
@@ -90,10 +88,7 @@ void main() {
   testWidgets('unlock hides every badge style and keeps controls usable',
       (tester) async {
     SharedPreferences.setMockInitialValues({});
-    final service = PremiumService(
-      ownerCode: _testOwnerCode,
-      publishEntitlement: (_) async {},
-    );
+    final service = PremiumService(publishEntitlement: (_) async {});
     addTearDown(service.dispose);
     final semantics = tester.ensureSemantics();
     var taps = 0;
@@ -116,7 +111,7 @@ void main() {
     ))));
     expect(find.byIcon(Icons.workspace_premium_rounded), findsNWidgets(3));
     final labelWidth = tester.getSize(find.byType(PremiumLabel)).width;
-    await service.unlockWithOwnerCode(_testOwnerCode);
+    await service.unlockWithOwnerCode('123456');
     await tester.pumpAndSettle();
     expect(find.byIcon(Icons.workspace_premium_rounded), findsNothing);
     expect(find.byTooltip('premium.badgeLabel'), findsNothing);

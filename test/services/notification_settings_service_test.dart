@@ -28,7 +28,7 @@ void main() {
     expect(settings.showTitle, isTrue);
     expect(settings.showContent, isTrue);
     expect(settings.lockScreenContent, isTrue);
-    expect(settings.headsUp, isTrue);
+    expect(settings.headsUp, isFalse);
     expect(settings.badge, isTrue);
   });
 
@@ -39,7 +39,7 @@ void main() {
       final storage = await SharedPreferences.getInstance();
       await storage.reload();
       expect(storage.getBool('pref_notification_sound_enabled'), isFalse);
-      expect(storage.getBool('pref_notification_heads_up'), isFalse);
+      expect(storage.getBool('pref_notification_heads_up'), isTrue);
       return true;
     });
 
@@ -47,7 +47,7 @@ void main() {
       (current) => current.copyWith(soundEnabled: false),
     );
     final headsUp = service.update(
-      (current) => current.copyWith(headsUp: false),
+      (current) => current.copyWith(headsUp: true),
     );
     expect(await service.preview(title: 'Sample title', body: 'Sample body'),
         isTrue);
@@ -63,7 +63,7 @@ void main() {
     service.resetForTesting();
     final loaded = await service.load(force: true);
     expect(loaded.soundEnabled, isFalse);
-    expect(loaded.headsUp, isFalse);
+    expect(loaded.headsUp, isTrue);
   });
 
   test('picker seeds current sound, preserves cancellation and resets',

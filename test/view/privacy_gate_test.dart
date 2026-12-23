@@ -1,5 +1,4 @@
 import 'package:clock_analog/services/privacy_service.dart';
-import 'package:clock_analog/view/common_widget/neumorphic_controls.dart';
 import 'package:clock_analog/view/common_widget/privacy_gate.dart';
 import 'package:clock_analog/view/settings_view/privacy_settings_page.dart';
 import 'package:easy_localization/easy_localization.dart';
@@ -26,21 +25,9 @@ void main() {
     await tester.pumpAndSettle();
 
     final surfaces = find.byType(Neumorphic);
-    expect(surfaces, findsNWidgets(2));
+    expect(surfaces, findsNWidgets(4));
     for (final surface in tester.widgetList<Neumorphic>(surfaces)) {
       expect(surface.style?.color, background);
-    }
-
-    final badges = find.byType(NeumorphicIconBadge);
-    expect(badges, findsNWidgets(2));
-    for (final badge in tester.widgetList<NeumorphicIconBadge>(badges)) {
-      final box = tester.widget<DecoratedBox>(
-        find.descendant(
-          of: find.byWidget(badge),
-          matching: find.byType(DecoratedBox),
-        ),
-      );
-      expect((box.decoration as BoxDecoration).color, background);
     }
   });
 

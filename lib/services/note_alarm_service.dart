@@ -2,8 +2,6 @@ import 'dart:async';
 import 'dart:convert';
 
 import 'package:alarm/alarm.dart';
-import 'package:alarm/utils/alarm_exception.dart';
-import 'package:flutter/services.dart' show PlatformException;
 import 'package:clock_analog/core/logger.dart';
 import 'package:clock_analog/core/performance_trace.dart';
 import 'package:clock_analog/model/note_model.dart';
@@ -67,23 +65,6 @@ class NoteAlarmService {
       if (identical(_noteOperationGates[note.id], gate)) {
         _noteOperationGates.remove(note.id);
       }
-    }
-  }
-
-  /// Retry a transient platform write once, in the same note queue and with
-  /// the same Android request ID. A second failure must reach the sync state.
-  static Future<void> _registerAlarm(AlarmSettings settings) async {
-    try {
-      await _gateway.setAlarm(settings);
-    } catch (error) {
-      if (error is! AlarmException && error is! PlatformException) rethrow;
-      if (settings.dateTime.difference(DateTime.now()) <
-          const Duration(seconds: 1)) {
-        rethrow;
-      }
-      invalidateAlarmsCache();
-      await Future<void>.delayed(const Duration(milliseconds: 250));
-      await _gateway.setAlarm(settings);
     }
   }
 
@@ -238,7 +219,6 @@ class NoteAlarmService {
     return AlarmSettings(
       id: resolvedAlarmId,
       dateTime: scheduledTime,
-      warningNotificationOnKill: false,
       assetAudioPath: resolveRingtonePath(note),
       notificationSettings: NotificationSettings(
         title: note.deliveryMode == NoteDeliveryMode.notification
@@ -427,15 +407,11 @@ class NoteAlarmService {
     DateTime scheduledTime, {
     int? alarmId,
   }) {
-    if (note.snoozeAsNotification) {
-      note = note.copyWith(deliveryMode: NoteDeliveryMode.notification);
-    }
     final resolvedAlarmId = alarmId ?? snoozeAlarmId(note, scheduledTime);
     final snoozedSuffix = trOrFallback('call.snoozedSuffix', '(Ertelendi)');
     return AlarmSettings(
       id: resolvedAlarmId,
       dateTime: scheduledTime,
-      warningNotificationOnKill: false,
       assetAudioPath: resolveRingtonePath(note),
       notificationSettings: NotificationSettings(
         title: note.deliveryMode == NoteDeliveryMode.notification
@@ -538,14 +514,8 @@ class NoteAlarmService {
       return false;
     }
 
-    return _sameDelivery(note, alarm) &&
-        alarm.dateTime.millisecondsSinceEpoch ==
-            scheduledTime.millisecondsSinceEpoch;
+    return alarm.dateTime.toIso8601String() == scheduledTime.toIso8601String();
   }
-
-  static bool _sameDelivery(NoteModel note, AlarmSettings alarm) =>
-      alarm.notificationSettings.androidNotificationOnly ==
-      (note.deliveryMode == NoteDeliveryMode.notification);
 
   static bool hasFutureAlarmForNote(
     NoteModel note,
@@ -557,7 +527,7 @@ class NoteAlarmService {
       if (!_alarmBelongsToNote(alarm, note) || isSnoozeAlarm(alarm)) {
         return false;
       }
-      return _sameDelivery(note, alarm) && alarm.dateTime.isAfter(current);
+      return alarm.dateTime.isAfter(current);
     });
   }
 
@@ -584,18 +554,16 @@ class NoteAlarmService {
       return const <AlarmSettings>[];
     }
 
-    final scheduledKeys = <int>{};
+    final scheduledKeys = <String>{};
     for (final alarm in alarms) {
-      if (_alarmBelongsToNote(alarm, note) &&
-          !isSnoozeAlarm(alarm) &&
-          _sameDelivery(note, alarm)) {
-        scheduledKeys.add(alarm.dateTime.millisecondsSinceEpoch);
+      if (_alarmBelongsToNote(alarm, note) && !isSnoozeAlarm(alarm)) {
+        scheduledKeys.add(alarm.dateTime.toIso8601String());
       }
     }
 
     final pendingSettings = <AlarmSettings>[];
     for (final scheduledTime in scheduleWindow) {
-      if (scheduledKeys.contains(scheduledTime.millisecondsSinceEpoch)) {
+      if (scheduledKeys.contains(scheduledTime.toIso8601String())) {
         continue;
       }
 
@@ -625,43 +593,6 @@ class NoteAlarmService {
     await _stopAlarmsInBatches(matchingIds);
   }
 
-  // Repair is also used after a process interruption during an edit. Keep the
-  // valid slots, but retire old dates, delivery modes and abandoned snoozes.
-  static Future<void> _retireObsoleteAlarms(
-    NoteModel note,
-    DateTime now,
-    List<DateTime> occurrences,
-  ) async {
-    final expected = <int, int>{
-      for (final time in occurrences)
-        (isRollingRepeating(note)
-            ? dailyOccurrenceAlarmId(note, time)
-            : note.alarmId): time.millisecondsSinceEpoch,
-    };
-    final saved = await getAlarmsCached(forceRefresh: true);
-    final ringing = Alarm.ringing.value.alarms.map((alarm) => alarm.id).toSet();
-    final obsolete = <int>[];
-    for (final alarm in saved) {
-      if (!_alarmBelongsToNote(alarm, note) ||
-          isAlarmCurrentlyRingingOrDue(alarm, now, activeRingingIds: ringing)) {
-        continue;
-      }
-      if (isSnoozeAlarm(alarm)) {
-        if (alarm.id == note.snoozeAlarmId &&
-            note.snoozeUntil?.millisecondsSinceEpoch ==
-                alarm.dateTime.millisecondsSinceEpoch &&
-            alarm.dateTime.isAfter(now)) {
-          continue;
-        }
-      } else if (expected[alarm.id] == alarm.dateTime.millisecondsSinceEpoch &&
-          _sameDelivery(note, alarm)) {
-        continue;
-      }
-      obsolete.add(alarm.id);
-    }
-    await _stopAlarmsInBatches(obsolete);
-  }
-
   static Future<void> _pruneStaleDailyAlarms(
     NoteModel note, {
     required DateTime now,
@@ -685,9 +616,7 @@ class NoteAlarmService {
       if (!_alarmBelongsToNote(alarm, note)) {
         continue;
       }
-      if (isSnoozeAlarm(alarm) ||
-          isAlarmCurrentlyRingingOrDue(alarm, now,
-              activeRingingIds: Alarm.ringing.value.alarms.map((a) => a.id))) {
+      if (isSnoozeAlarm(alarm)) {
         continue;
       }
 
@@ -760,7 +689,7 @@ class NoteAlarmService {
           alarms ?? await getAlarmsCached(forceRefresh: replaceExisting);
       final pendingSettings = _missingInWindow(note, allAlarms, scheduleWindow);
 
-      await _runAlarmBatches(pendingSettings, _registerAlarm);
+      await _runAlarmBatches(pendingSettings, _gateway.setAlarm);
 
       if (!replaceExisting && allAlarms.isNotEmpty) {
         await _pruneStaleDailyAlarms(
@@ -829,8 +758,10 @@ class NoteAlarmService {
           return;
         }
 
-        if (owned
-            .any((alarm) => isAlarmCurrentlyRingingOrDue(alarm, current))) {
+        if (isWeeklyRepeating(note)) {
+          if (!hasFutureAlarmForNote(note, owned, now: current)) {
+            await _scheduleWeeklyAlarmUnserialized(note, now: current);
+          }
           return;
         }
 
@@ -842,17 +773,11 @@ class NoteAlarmService {
           return;
         }
 
-        // A snooze or a stale call at another time cannot cover this reminder.
-        if (owned.any((alarm) =>
-            alarm.id == note.alarmId &&
-            isAlarmScheduledForNoteAt(alarm, note, scheduledTime))) {
+        if (owned.isNotEmpty) {
           return;
         }
 
-        // Normal startup only fills a missing base alarm. An independent snooze
-        // can already be armed while its persistence is still in flight.
-        await _scheduleNoteUnserialized(note,
-            now: current, replaceExisting: false);
+        await _scheduleNoteUnserialized(note, now: current);
       } catch (error, stackTrace) {
         failures[note.id] = error;
         AppLogger.error(
@@ -865,9 +790,7 @@ class NoteAlarmService {
 
     await Future.wait([
       for (final note in enabledNotes)
-        if (note.isEnabled &&
-            !note.isMarkedForDelete &&
-            !skipNoteIds.contains(note.id))
+        if (!skipNoteIds.contains(note.id))
           _serializeForNote(note, () => reconcile(note)),
     ]);
     invalidateAlarmsCache();
@@ -899,7 +822,7 @@ class NoteAlarmService {
       return null;
     }
 
-    await _registerAlarm(buildAlarmSettings(note, scheduledTime));
+    await _gateway.setAlarm(buildAlarmSettings(note, scheduledTime));
     invalidateAlarmsCache();
 
     AppLogger.log(
@@ -926,22 +849,15 @@ class NoteAlarmService {
   static Future<DateTime?> _scheduleNoteUnserialized(
     NoteModel note, {
     DateTime? now,
-    required bool replaceExisting,
+    bool replaceExisting = true,
   }) async {
     final current = now ?? DateTime.now();
 
-    final rolling = isRollingRepeating(note);
-    final scheduleWindow =
-        rolling ? dailyOccurrences(note, now: current) : null;
-    final next = rolling ? null : resolveScheduledTime(note, now: current);
-    if (replaceExisting) {
-      await _retireObsoleteAlarms(
+    if (isRollingRepeating(note)) {
+      final scheduleWindow = dailyOccurrences(
         note,
-        current,
-        scheduleWindow ?? [if (next != null) next],
+        now: current,
       );
-    }
-    if (scheduleWindow != null) {
       if (scheduleWindow.isEmpty) {
         AppLogger.log(
           '⏭️ [NoteAlarmService] Skipping daily schedule for note=${note.id}',
@@ -952,8 +868,11 @@ class NoteAlarmService {
       // Install only the nearest alarm on the response path. Daily callers
       // must invoke and observe ensureDailyAlarmCoverage after this succeeds;
       // AlarmCoordinator.scheduleTrackedNote exposes that work safely.
+      if (replaceExisting) {
+        await _cancelScheduledAlarmsUnserialized(note);
+      }
       final firstOccurrence = scheduleWindow.first;
-      await _registerAlarm(
+      await _gateway.setAlarm(
         buildAlarmSettings(
           note,
           firstOccurrence,
@@ -968,7 +887,11 @@ class NoteAlarmService {
       return firstOccurrence;
     }
 
-    final scheduledTime = next;
+    if (isWeeklyRepeating(note)) {
+      return _scheduleWeeklyAlarmUnserialized(note, now: current);
+    }
+
+    final scheduledTime = resolveScheduledTime(note, now: current);
     if (scheduledTime == null) {
       AppLogger.log(
         '⏭️ [NoteAlarmService] Skipping schedule for alarm ID: ${note.alarmId}',
@@ -976,7 +899,7 @@ class NoteAlarmService {
       return null;
     }
 
-    await _registerAlarm(buildAlarmSettings(note, scheduledTime));
+    await _gateway.setAlarm(buildAlarmSettings(note, scheduledTime));
     invalidateAlarmsCache();
 
     AppLogger.log(
@@ -1049,7 +972,7 @@ class NoteAlarmService {
         snoozeUntil,
         alarmId: note.snoozeAlarmId,
       );
-      await _registerAlarm(snoozeSettings);
+      await _gateway.setAlarm(snoozeSettings);
       invalidateAlarmsCache();
 
       if (reconcileRepeatingNote && note.isRepeating) {
@@ -1069,14 +992,10 @@ class NoteAlarmService {
         return;
       }
       final existing = await _gateway.getAlarm(snoozeId);
-      if (existing != null &&
-          existing.dateTime == snoozeUntil &&
-          existing.notificationSettings.androidNotificationOnly ==
-              (note.snoozeAsNotification ||
-                  note.deliveryMode == NoteDeliveryMode.notification)) {
+      if (existing != null && existing.dateTime == snoozeUntil) {
         return;
       }
-      await _registerAlarm(
+      await _gateway.setAlarm(
         buildSnoozeSettings(note, snoozeUntil, alarmId: snoozeId),
       );
       invalidateAlarmsCache();

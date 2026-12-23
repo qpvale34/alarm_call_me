@@ -380,7 +380,7 @@ class _NotificationPreview extends StatelessWidget {
             Text(
               preferences.showTitle
                   ? _sampleTitle
-                  : _t('genericTitle', 'Notes Assistant reminder'),
+                  : _t('genericTitle', 'NoteCaller reminder'),
               key: const Key('notification_preview_title'),
               style: theme.textTheme.titleSmall,
             ),

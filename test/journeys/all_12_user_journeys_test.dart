@@ -780,7 +780,6 @@ void main() {
 
         TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
             .setMockMethodCallHandler(homeWidgetChannel, (call) async {
-          if (call.method == 'getWidgetData') return 0;
           return true;
         });
 

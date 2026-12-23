@@ -6,7 +6,6 @@ import 'package:archive/archive.dart';
 import 'package:clock_analog/model/note_model.dart';
 import 'package:clock_analog/model/template_contact.dart';
 import 'package:clock_analog/services/alarm_coordinator.dart';
-import 'package:clock_analog/services/alarm_minute_conflict.dart';
 import 'package:clock_analog/utils/imported_alarm_time.dart';
 import 'package:clock_analog/view_model/database_helper/note_db_helper.dart';
 import 'package:path/path.dart' as p;
@@ -24,7 +23,6 @@ class KeepImportInputFile {
 }
 
 class KeepImportResult {
-  final int notificationFallbacks;
   final int added;
   final int updated;
   final int skipped;
@@ -34,7 +32,6 @@ class KeepImportResult {
   final int missingMedia;
 
   const KeepImportResult({
-    this.notificationFallbacks = 0,
     required this.added,
     required this.updated,
     required this.skipped,
@@ -127,7 +124,6 @@ class KeepImportService {
     var attachedMedia = 0;
     var missingMedia = 0;
     var recognizedNotes = 0;
-    var notificationFallbacks = 0;
 
     for (final file in files) {
       final lower = file.name.toLowerCase();
@@ -146,7 +142,6 @@ class KeepImportService {
         );
       }
       added += stats.added;
-      notificationFallbacks += stats.notificationFallbacks;
       updated += stats.updated;
       skipped += stats.skipped;
       trashedSkipped += stats.trashedSkipped;
@@ -161,7 +156,6 @@ class KeepImportService {
     }
 
     return KeepImportResult(
-      notificationFallbacks: notificationFallbacks,
       added: added,
       updated: updated,
       skipped: skipped,
@@ -346,10 +340,6 @@ class KeepImportService {
     }
 
     final existingNotes = await _database.getAll();
-    final calls = existingNotes
-        .where((n) => n.isEnabled && n.deliveryMode == NoteDeliveryMode.call)
-        .toList();
-    var notificationFallbacks = 0;
     final usedAlarmIds = existingNotes.map((note) => note.alarmId).toSet();
     final seenIdsInBatch = <String>{};
 
@@ -447,7 +437,7 @@ class KeepImportService {
         final noteTimestamp =
             effectiveUpdatedAt.isAfter(now) ? now : effectiveUpdatedAt;
         final alarmId = _allocateAlarmId(usedAlarmIds);
-        var note = NoteModel(
+        final note = NoteModel(
           id: noteId,
           title: resolvedTitle,
           textContent: textContent,
@@ -473,12 +463,6 @@ class KeepImportService {
           updatedAt: effectiveUpdatedAt,
           isPinned: isPinned,
         );
-        if (shouldSchedule && hasAlarmMinuteConflict(note, calls, now: now)) {
-          note = note.copyWith(deliveryMode: NoteDeliveryMode.notification);
-          notificationFallbacks++;
-        } else if (shouldSchedule) {
-          calls.add(note);
-        }
         await _database.insert(note);
         added++;
         if (shouldSchedule) {
@@ -488,7 +472,6 @@ class KeepImportService {
     }
 
     return _BatchStats(
-      notificationFallbacks: notificationFallbacks,
       added: added,
       updated: updated,
       skipped: skipped,
@@ -908,7 +891,6 @@ class _PendingKeepNote {
 }
 
 class _BatchStats {
-  final int notificationFallbacks;
   final int added;
   final int updated;
   final int skipped;
@@ -919,7 +901,6 @@ class _BatchStats {
   final int recognizedNotes;
 
   const _BatchStats({
-    this.notificationFallbacks = 0,
     this.added = 0,
     this.updated = 0,
     this.skipped = 0,
@@ -932,7 +913,6 @@ class _BatchStats {
 
   KeepImportResult toResult() {
     return KeepImportResult(
-      notificationFallbacks: notificationFallbacks,
       added: added,
       updated: updated,
       skipped: skipped,

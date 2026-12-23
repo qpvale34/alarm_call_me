@@ -22,9 +22,9 @@ Android odaklı akıllı hatırlatıcı ve çoklu medya not uygulaması. Planlan
 
 ## Gereksinimler
 
-- **Flutter SDK**: Flutter 3.47.0
+- **Flutter SDK**: `>=3.2.6 <4.0.0` (test edilen sürüm: Flutter 3.47.0 / Dart 3.13.0)
 - **Java / JDK**: JDK 17 (Android Studio JBR)
-- **Android SDK**: `compileSdk 36`, `targetSdk 36`, `minSdkVersion flutter.minSdkVersion`
+- **Android SDK**: `compileSdk 36`, `targetSdk 34`, `minSdkVersion flutter.minSdkVersion`
 
 ## Kurulum ve Çalıştırma
 
@@ -77,12 +77,15 @@ packages/
 
 ## İlgili Belgeler
 
-- [Google Play izin beyanları](docs/GOOGLE_PLAY_PERMISSION_DECLARATIONS.md)
+- [Ajan Talimatları (AGENTS.md)](AGENTS.md)
+- [Mimari İnceleme (PROJECT_ARCHITECTURE_REVIEW.md)](PROJECT_ARCHITECTURE_REVIEW.md)
+- [Android Test Planı (docs/ANDROID_TEST_PLAN.md)](docs/ANDROID_TEST_PLAN.md)
+- [Performans Bütçesi (docs/PERFORMANCE_BUDGET.md)](docs/PERFORMANCE_BUDGET.md)
 
 ## Paket Bilgileri
 
 | Alan | Değer |
 |------|-------|
 | Pub paketi | `clock_analog` |
-| Android `applicationId` | `com.notecaller.app` |
+| Android `applicationId` | `com.example.notecaller` |
 | Uygulama adı | NoteCaller / Not Asistanı |

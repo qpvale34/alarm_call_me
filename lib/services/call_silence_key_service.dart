@@ -16,9 +16,6 @@ class CallSilenceKeyService {
 
   final SoundSettingsService _settings;
   final MethodChannel _channel;
-
-  Future<bool> silenceRingingAlarm(int id) async =>
-      await _channel.invokeMethod<bool>('silenceRingingAlarm', id) ?? false;
   Future<void> Function()? _onSilence;
   int _generation = 0;
 

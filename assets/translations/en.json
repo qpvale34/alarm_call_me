@@ -1,6 +1,6 @@
 {
   "app": {
-    "name": "Notes Assistant",
+    "name": "NoteCaller",
     "settings": "Settings",
     "myNotes": "My Notes",
     "permissions": "App Permissions",
@@ -16,7 +16,8 @@
   "language": {
     "title": "Language Selection",
     "turkish": "Türkçe",
-    "english": "English"
+    "english": "English",
+    "arabic": "العربية"
   },
   "permissions": {
     "microphone": "Microphone",
@@ -28,7 +29,7 @@
     "overlay": "Display Over Other Apps",
     "overlayDesc": "Required for fullscreen call view",
     "battery": "Battery Optimization",
-    "batteryDesc": "Changing battery optimization is optional and may improve background reminder delivery. On MIUI, select 'No restrictions'.",
+    "batteryDesc": "Exemption required for background alarms",
     "camera": "Camera",
     "cameraDesc": "Optional for taking photos",
     "autoStart": "Auto Start",
@@ -40,28 +41,7 @@
     "checkAll": "Check All Permissions",
     "fullScreenIntent": "Full Screen Call",
     "fullScreenIntentDesc": "Required for call screen on lock screen (Android 14+)",
-    "miuiOtherTitle": "MIUI Other Permissions",
-    "miuiOtherDesc": "Enable Start in background, Home screen shortcuts, and Show on Lock screen permissions.",
-    "xiaomiWarning": "On Xiaomi/Redmi devices, you must manually grant 'Start in background', 'Home screen shortcuts', and 'Show on Lock screen' in 'Other Permissions'."
-  },
-  "reminderSetup": {
-    "title": "Set up reminders",
-    "intro": "Check the Android settings that affect your reminders. You can continue now and change these later in Settings.",
-    "notification": "Turn on notifications to see reminders and answer incoming reminder calls.",
-    "exactAlarm": "Allow alarms and reminders so Android can schedule reminders at the time you choose.",
-    "fullScreenIntent": "Allow full-screen notifications to see incoming reminder calls when your phone is locked.",
-    "battery": "If Android delays reminders in the background, you can turn off battery optimization for Notes Assistant in the Android settings list.",
-    "done": "Continue",
-    "later": "Set up later",
-    "close": "Close",
-    "callChannelTitle": "Reminder call channel",
-    "callChannel": "Android controls incoming reminder calls separately. Turn this category on and allow it to pop on screen.",
-    "callChannelStatus": {
-      "notCreated": "Created when a call reminder first rings",
-      "blocked": "Blocked",
-      "reduced": "Reduced priority",
-      "enabled": "High priority"
-    }
+    "xiaomiWarning": "On Xiaomi/Redmi devices, you must manually grant 'Show on Lock Screen' in 'Other Permissions'."
   },
   "info": {
     "manualPermission": "Some permissions may need to be granted manually from system settings.",
@@ -109,9 +89,7 @@
     "repeat": "Repeat",
     "resume": "Resume",
     "pause": "Pause",
-    "exitConfirmTitle": "Exit the application?",
-    "checkingVoiceNotes": "I’m checking for voice recordings.",
-    "playingVoiceNotes": "I’m playing your voice notes."
+    "exitConfirmTitle": "Exit the application?"
   },
   "contact": {
     "assistant": "Digital Assistant",
@@ -125,7 +103,6 @@
     "soldier": "Soldier",
     "teacher": "Teacher",
     "imam": "Imam",
-    "priest": "Priest",
     "pharmacist": "Pharmacist",
     "custom": "Custom Contact",
     "customLabel": "Custom"
@@ -186,23 +163,16 @@
     "errorPlay": "Could not play audio:",
     "links": "Links",
     "linkHint": "Add URL (https://...)",
-    "addLink": "Add link",
-    "recordStopHint": "Tap to stop, hold to cancel",
     "invalidLink": "Invalid web link",
     "ok": "OK",
     "errorUpdate": "Error updating note",
     "errorSave": "Error saving note",
-    "alarmImportConflict": "Overlapping alarms set to notifications: {count}.",
-    "alarmNotificationPreview": "A call reminder is already scheduled for this time. This reminder will be saved as a notification.",
-    "alarmNotificationFallback": "A call reminder is already scheduled for this time. This reminder was saved as a notification.",
-    "syncPending": "Syncing alarm…",
-    "deleting": "Deleting…",
     "errorPick": "Could not select file:",
     "active": "Active",
     "past": "Past",
     "searchActive": "Search in Active Notes...",
     "searchPast": "Search in Past Notes...",
-    "save": "Save note",
+    "save": "Save",
     "noNotesWidgetTitle": "No Notes",
     "noNotesWidgetSubtitle": "You have no scheduled notes.",
     "activeEmptyTitle": "No Active Notes",
@@ -216,14 +186,6 @@
     "retry": "Retry",
     "snoozedUntil": "Snoozed:",
     "syncPendingDelete": "Deletion could not be completed",
-    "syncSaved": "Your note was saved, but the reminder could not be scheduled. Retry from the note list.",
-    "syncRetryFailed": "Could not reschedule this reminder.",
-    "syncCoverageFailed": "Some repeating reminders could not be scheduled. Retry from the note list.",
-    "calendarError": "Could not open the calendar.",
-    "calendarSaved": "Saved to your calendar.",
-    "calendarOpened": "Calendar opened. Tap Save to finish.",
-    "calendarTitle": "Notes Assistant reminder",
-    "calendarDescription": "Notes Assistant note",
     "syncError": "Alarm sync failed",
     "infoBannerTitle": "What you can add to your notes:",
     "infoFeatureText": "Text",
@@ -245,7 +207,9 @@
     "changePhoto": "Choose New Photo",
     "rotatePhoto": "Rotate",
     "resetCalibration": "Reset",
-    "applyCalibration": "Apply"
+    "applyCalibration": "Apply",
+    "discardDraftTitle": "Delete Draft",
+    "discardDraftConfirm": "This new note draft will be deleted. Are you sure?"
   },
   "picker": {
     "cancel": "Cancel",
@@ -270,7 +234,7 @@
     "title": "Portable Backup",
     "subtitle": "Encrypted backup includes media files and requires a password to restore. Plain JSON contains no media, only text and alarm data.",
     "encryptedExport": "Create Encrypted Backup",
-    "plainExport": "Create Unencrypted Backup",
+    "plainExport": "Create Plain JSON Backup",
     "restore": "Restore Backup",
     "too_large": "The backup exceeds the safe size limit.",
     "invalid": "The backup is invalid or corrupted.",
@@ -280,7 +244,7 @@
     "password": "Password",
     "passwordHelp": "Use at least 8 characters. The password is never stored.",
     "passwordConfirm": "Confirm password",
-    "encryptedShareTitle": "Notes Assistant encrypted backup",
+    "encryptedShareTitle": "NoteCaller encrypted backup",
     "encryptedShareDone": "Save the encrypted backup in the app you selected.",
     "plainShareTitle": "Unencrypted JSON export",
     "plainShareWarning": "Anyone who receives this unencrypted file can read its note titles, text, and alarm details. Media files are excluded. Use an encrypted backup for private data.",
@@ -369,6 +333,7 @@
     "hapticsEnabled": "Haptic vibration feedback",
     "volumeButtonMutes": "Volume button mutes incoming call",
     "confirmExitCall": "Ask confirmation on back press during call",
+    "autoFocusEditor": "Auto-open keyboard for new notes",
     "showInfoBanner": "Show tip banner in new note editor",
     "showHomeInfoBanner": "Always show info banners on Active tab",
     "snoozePresetsTitle": "Snooze Button Durations",
@@ -388,12 +353,11 @@
     "onlineVoice": "Online",
     "tuningSubtitle": "Adjust how your notes are read aloud.",
     "sample_tr": "Saat üçte eczaneye uğrayıp ilacını almayı unutma.",
-    "sample_en": "Your train leaves at nine. Remember to take your ticket."
+    "sample_en": "Your train leaves at nine. Remember to take your ticket.",
+    "sample_ar": "موعدك غدًا في المكتبة. تذكّر أن تحضر كتابك المفضّل."
   },
   "homeHeader": {
-    "brandTitle": "Notes Assistant",
-    "sloganTitle": "Notes Assistant",
-    "sloganBody": "Let Notes Assistant call you and read your saved notes aloud as a reminder.",
+    "brandTitle": "NoteCaller",
     "activeCount": "{count} active",
     "infoTooltip": "Show / hide info banner"
   },
@@ -419,7 +383,7 @@
     "silent": "Silent mode",
     "silentHelp": "Silences the ringtone; vibration is managed separately. Note reading is separate.",
     "keyTitle": "Hardware silence key",
-    "keyHelp": "The selected key silences ringing and vibration. If the volume is already at its limit in another app, tap Silence in the call notification. You can still answer afterward.",
+    "keyHelp": "The selected key silences an incoming call.",
     "key_both": "Both volume keys",
     "key_volumeUp": "Volume up",
     "key_volumeDown": "Volume down",
@@ -448,7 +412,7 @@
     "preview": "Preview",
     "sampleTitle": "Reminder: Water the plants",
     "sampleBody": "Water the plants on the balcony.",
-    "genericTitle": "Notes Assistant reminder",
+    "genericTitle": "NoteCaller reminder",
     "genericBody": "You have a reminder.",
     "test": "Send test notification",
     "systemSettings": "Android notification settings",
@@ -458,101 +422,6 @@
     "actionUnavailable": "This action is unavailable.",
     "preferencesError": "Could not save notification settings.",
     "soundSelected": "Notification sound updated."
-  },
-  "appSupport": {
-    "help": {
-      "title": "Help",
-      "summary": "Learn how to use notes, reminders, and backups",
-      "notes": {
-        "title": "Create a note",
-        "body": "Use the add button to write a note, attach media, or schedule a reminder."
-      },
-      "reminders": {
-        "title": "Check a reminder",
-        "body": "Open Alarm health in Settings to check notification, exact alarm, full-screen, and battery settings. Confirm the note is active and that its scheduled time is in the future."
-      },
-      "backup": {
-        "title": "Move your notes",
-        "body": "Open the backup page in Settings to export or restore a supported archive. Keep your encrypted backup file and password in separate safe places."
-      }
-    },
-    "feedback": {
-      "title": "Send feedback",
-      "summary": "Contact the Notes Assistant team by email",
-      "description": "Describe your issue or suggestion. Include your Android version and the steps that led to the issue if relevant. Review the message for private information before sending.",
-      "subject": "Notes Assistant feedback",
-      "open": "Open email app",
-      "copy": "Copy email address",
-      "unavailable": "No email app could be opened. Copy the address to send your message manually.",
-      "copied": "Email address copied.",
-      "copyFailed": "Could not copy the email address."
-    },
-    "terms": {
-      "title": "Terms of use",
-      "summary": "Read the terms for using Notes Assistant",
-      "use": {
-        "title": "Using Notes Assistant",
-        "body": "Use Notes Assistant lawfully and only with content you have permission to store, record, or share."
-      },
-      "reminders": {
-        "title": "Reminder availability",
-        "body": "Delivery depends on device settings, permissions, and Android background restrictions. Verify reminders that matter to you. Use an independent method for critical deadlines or emergencies."
-      },
-      "content": {
-        "title": "Your content and backups",
-        "body": "You control what you save, export, and share. Keep a copy of important content and retain the password you need to restore each encrypted export."
-      },
-      "store": {
-        "title": "Purchases and external services",
-        "body": "Google Play processes purchases. Store purchase and refund terms apply. External services have their own terms. These terms do not limit your rights under applicable consumer law."
-      }
-    },
-    "privacy": {
-      "title": "Privacy policy",
-      "summary": "See how Notes Assistant handles your data",
-      "storage": {
-        "title": "Notes and storage",
-        "body": "Notes Assistant stores notes and reminder settings on your device. The note database is encrypted. Attached media is kept as files, and app settings are stored locally."
-      },
-      "permissions": {
-        "title": "Permissions",
-        "body": "Microphone access records audio when you start a voice note. The app accesses media and files you select and uses the camera when you take an attachment photo. Notification, exact alarm, and full-screen permissions support reminders."
-      },
-      "display": {
-        "title": "Visible content",
-        "body": "Notifications, the lock screen, and the home screen widget can display note content. Use Notification settings and Privacy settings to choose what appears."
-      },
-      "exports": {
-        "title": "Exporting and sharing",
-        "body": "Password-protected backups can contain notes and attachments. Plain JSON exports are unencrypted and omit attachments. Apps and locations you choose for saving and sharing handle their copies under their own policies. Review event details before saving to an external calendar."
-      },
-      "providers": {
-        "title": "Voice engines, media, and feedback",
-        "body": "Read-aloud passes text to your chosen Android text-to-speech engine, which may use a network connection. Embedded YouTube playback connects to YouTube. When you send feedback, the support team receives your email address and the information you include."
-      },
-      "ads": {
-        "title": "Advertising and purchases",
-        "body": "Google Mobile Ads may process device identifiers, IP addresses, and ad interactions for advertising and measurement. When available, you can review or change Google consent choices in Premium under ad privacy options. Google Play handles purchases and provides purchase status to Notes Assistant."
-      },
-      "rights": {
-        "title": "Deleting data and contacting us",
-        "body": "Delete notes and empty the trash to remove them from the app. Manage exported copies where you saved them. Use the address below for privacy questions or requests about information sent to support."
-      }
-    },
-    "share": {
-      "title": "Share app",
-      "summary": "Send the Notes Assistant Google Play link",
-      "description": "Share the Google Play link through an app of your choice.",
-      "message": "Try Notes Assistant on Google Play\n{}",
-      "unavailable": "Could not open the share sheet."
-    },
-    "otherApps": {
-      "title": "Other apps",
-      "summary": "Find apps from the developer on Google Play",
-      "empty": "A Google Play developer page is currently unavailable from this app.",
-      "open": "Open developer page",
-      "unavailable": "Could not open the Google Play developer page."
-    }
   },
   "settingsHub": {
     "subtitle": "Select a category to open its settings page",
@@ -564,16 +433,14 @@
       "dataTitle": "Notes & Backup",
       "dataSummary": "Backups, Google Keep, trash, and data cleanup",
       "appTitle": "App",
-      "appSummary": "Language and update preferences",
-      "supportTitle": "Support & about",
-      "supportSummary": "Help, feedback, policies, and sharing"
+      "appSummary": "Language and update preferences"
     },
     "soundTitle": "Sound & Calls",
     "soundSubtitle": "Volume, ringtone, vibration, and silence key",
     "personalizationTitle": "Call & Editor Personalization",
     "personalizationSubtitle": "Snooze times, default contact, haptic feedback and editor preferences",
     "languageTitle": "App Language",
-    "languageSubtitle": "Switch interface language between Türkçe and English",
+    "languageSubtitle": "Switch interface language between Türkçe, English, and العربية",
     "permissionsTitle": "Permissions & System",
     "permissionsSubtitle": "Alarms, notifications, full-screen call, battery, and auto-start",
     "backupTitle": "Backup & Google Keep Import",
@@ -628,12 +495,10 @@
     "useDefault": "Default"
   },
   "quickNote": {
-    "showHint": "Show reminder info",
-    "hideHint": "Hide reminder info",
     "imageNoteTitle": "Image note",
     "imageOnlyFallback": "Image note",
     "title": "Quick Note",
-    "hint": "Notes without a date or with a past date repeat daily at {time}. You can change this time in Settings. If several notes are scheduled for the same minute, all but the first are delivered as notifications.",
+    "hint": "Write a reminder with a date and time. Past or undated notes repeat daily at {time}.",
     "inputHint": "E.g. Pay the bill tomorrow at 09:00",
     "call": "Call",
     "notification": "Notification",
@@ -659,12 +524,7 @@
     "missingWeekday": "Enter a weekday for weekly repetition.",
     "yearlyUnsupported": "Yearly repetition is not supported yet.",
     "repeatUnsupported": "This interval is not supported by the current repeat system.",
-    "saveError": "Could not save note.",
-    "voiceTimeTitle": "Voice note reminder time",
-    "voiceTimeSummary": "Remind about voice notes daily at the selected time",
-    "dictateHint": "Requires an internet connection",
-    "dictate": "Dictate",
-    "speechUnavailable": "Speech recognition is unavailable."
+    "saveError": "Could not save note."
   },
   "premium": {
     "title": "Premium",
@@ -701,23 +561,9 @@
     "codeFailed": "Premium access could not be saved.",
     "adPrivacy": "Ad privacy options",
     "privacyFailed": "Ad privacy options could not be opened.",
-    "rewardQuestion": "Would you like to watch an ad to unlock Premium for 30 minutes?",
-    "rewardAccept": "Yes, watch ad",
-    "rewardDecline": "Not now",
-    "options": "Premium options",
-    "rewardDescription": "Finish one ad to enjoy all Premium features ad-free for 30 minutes.",
-    "rewardAction": "Watch ad · 30 min of Premium",
-    "rewardUnavailable": "An ad is unavailable right now. Try again later.",
-    "rewardDismissed": "Complete the rewarded ad to unlock 30 minutes of Premium.",
-    "rewardFailed": "Your 30 minutes of Premium could not be saved.",
-    "rewardActive": "Premium features and ad-free use are active until {}.",
     "noteTools": "Calendar, sharing and colors",
-    "noteToolsDescription": "Choose a custom caller photo, personalize note colors, share notes, and add them to your calendar.",
-    "badgeLabel": "Premium feature",
-    "playComingSoon": "One-time purchase coming soon. You won’t be charged.",
-    "playPlaceholderTitle": "Premium on Google Play",
-    "testAdLabel": "Test ad",
-    "testAdDescription": "This version uses Google test ads."
+    "noteToolsDescription": "Add notes to your calendar, share text and attachments, and personalize title and note colors.",
+    "badgeLabel": "Premium feature"
   },
   "appUpdate": {
     "title": "App update",
@@ -744,18 +590,18 @@
   },
   "privacy": "Privacy",
   "privacyLock": "Lock app",
-  "privacyLockExplanation": "Require device authentication after leaving Notes Assistant. Blocks screenshots and hides the app preview in Recents. Incoming reminder calls and their reading screen remain accessible while locked. Set widget content privacy separately below.",
+  "privacyLockExplanation": "Require device authentication after leaving NoteCaller. Blocks screenshots and hides the app preview in Recents. Incoming reminder calls and their reading screen remain accessible while locked. Set widget content privacy separately below.",
   "privacyWidget": "Widget privacy",
   "privacyFull": "Full content",
   "privacyTitleOnly": "Title only",
   "privacyHidden": "Hidden",
   "privacyUnlock": "Unlock",
-  "privacyLocked": "Notes Assistant is locked",
+  "privacyLocked": "NoteCaller is locked",
   "privacyLoading": "Loading privacy settings",
   "privacyCancel": "Cancel",
-  "privacyUnlockReason": "Unlock Notes Assistant",
-  "privacyEnableReason": "Enable the Notes Assistant lock",
-  "privacyDisableReason": "Disable the Notes Assistant lock",
+  "privacyUnlockReason": "Unlock NoteCaller",
+  "privacyEnableReason": "Enable the NoteCaller lock",
+  "privacyDisableReason": "Disable the NoteCaller lock",
   "privacyAuthenticationFailed": "Authentication was not completed.",
   "privacyAuthenticationUnavailable": "Set up a device screen lock or supported biometric authentication first.",
   "privacyWidgetUpdateFailed": "Widget privacy could not be updated.",
@@ -831,21 +677,208 @@
     "trashSubtitle": "Restore deleted notes within 30 days",
     "moveConfirm": "The note will move to Trash. You can restore it within 30 days."
   },
-  "quickVoice": {
-    "title": "Quick Voice Note",
-    "recording": "Recording",
-    "tapToRecord": "Tap the microphone to record",
-    "dailyAt": "Daily at {} • Notification",
-    "changeTime": "Change time",
-    "save": "Save voice note",
-    "permissionError": "Microphone permission was not granted",
-    "saveError": "Could not save voice note",
-    "playError": "Could not play recording.",
-    "saving": "Saving…",
-    "stop": "Stop",
-    "play": "Play",
-    "pause": "Pause",
-    "delete": "Delete recording",
-    "again": "Add another recording"
+  "tutorial": {
+    "hubTitle": "Learning Corner",
+    "hubSubtitle": "Discover every superpower in short, fun, kid-friendly steps!",
+    "settingsTitle": "How to Use?",
+    "settingsSubtitle": "Quick Note, sharing, and home screen widget guides",
+    "progressLabel": "{done} / {total} lessons done",
+    "allDoneBanner": "Awesome! You finished every lesson. You are a NoteCaller pro now!",
+    "completedBadge": "Done",
+    "resetButton": "Reset Progress",
+    "resetTitle": "Reset All Lessons?",
+    "resetConfirm": "Your completed lesson checkmarks will be cleared. You can finish them again anytime!",
+    "cancel": "Cancel",
+    "minutesShort": "{min} min",
+    "prevStep": "Back",
+    "nextStep": "Next",
+    "doneSnack": "Awesome! Lesson completed +1 star!",
+    "finishLesson": "Finish Lesson",
+    "nextLesson": "Next Lesson",
+    "backToHub": "Back to Lessons",
+    "tryItTitle": "Try It Yourself!",
+    "tryOpenEditor": "Open New Note",
+    "premiumNote": "Note: Quick Note and the 1×1 Quick Note widget may show a small Premium lock icon if not unlocked yet.",
+    "easyBadge": "Easy",
+    "tipLabel": "Tip",
+    "tryItHint": "Tap the example below to try it yourself!",
+    "cat": {
+      "all": "All",
+      "basics": "Basics",
+      "quick_note": "Quick Note",
+      "text_selection": "Select & Save Text",
+      "share_link": "Share Links",
+      "share_image": "Share Images",
+      "widgets": "Home Widgets"
+    },
+    "lessons": {
+      "basics_first_note": {
+        "title": "Create Your First Note",
+        "summary": "Learn how to write your first note with a reminder in seconds.",
+        "s1Title": "Tap the Plus (+) Button",
+        "s1Body": "Tap the big plus (+) button on the home screen to open a fresh note page.",
+        "s2Title": "Write & Pick a Time",
+        "s2Body": "Type what you want to remember, then pick when you want your reminder to ring.",
+        "s3Title": "Save and Relax!",
+        "s3Body": "Tap Save and you are all set! NoteCaller will gently remind you right on time.",
+        "tip": "You can also add voice recordings, photos, or links inside any note."
+      },
+      "basics_edit_delete": {
+        "title": "Edit or Delete a Note",
+        "summary": "Changed your mind? Update a note or send it to Trash anytime.",
+        "s1Title": "Tap to Edit",
+        "s1Body": "Tap any note in your list to open it. You can change the text, time, or sound right away.",
+        "s2Title": "Find the Trash Icon",
+        "s2Body": "Tap the little trash can icon at the top of the note page when you want to remove it.",
+        "s3Title": "Safe in Trash!",
+        "s3Body": "Deleted notes stay safe in Trash, so you can bring them back if you change your mind.",
+        "tip": "If you leave a brand-new draft without saving, \"Delete Draft\" asks first so nothing gets lost by mistake."
+      },
+      "quick_natural_time": {
+        "title": "Magic Time Typing",
+        "summary": "Type \"Buy milk tomorrow at 9\" and watch it understand the time!",
+        "s1Title": "Type Like You Talk",
+        "s1Body": "Open Quick Note and type your reminder as a normal sentence without hunting for clock dials.",
+        "s2Title": "Instant Time Magic",
+        "s2Body": "Write \"in 20 minutes\", \"tomorrow evening\", or \"Friday 14:30\" and the time sets itself!",
+        "s3Title": "One Tap to Save",
+        "s3Body": "Check the detected time below the box and tap Save. Super fast and easy!",
+        "tip": "Quick Note may show a small Premium lock icon if Premium is not unlocked."
+      },
+      "quick_note_settings": {
+        "title": "Set Quick Note Times",
+        "summary": "Pick what clock time \"morning\" or \"evening\" means to you!",
+        "s1Title": "Open Settings",
+        "s1Body": "Go to Settings and open the Quick Note & default times section.",
+        "s2Title": "Choose Your Hours",
+        "s2Body": "Should \"morning\" mean 08:00 or 09:00? Pick the exact times that fit your day.",
+        "s3Title": "Tailored Just for You!",
+        "s3Body": "Now whenever you type \"tomorrow morning\" in Quick Note, it uses your favorite time.",
+        "tip": "You can also change your default reminder time here anytime."
+      },
+      "select_words_sentences": {
+        "title": "Select Words to Save",
+        "summary": "Turn text from another app into a note without copy-pasting.",
+        "s1Title": "Press and Hold Text",
+        "s1Body": "In a browser, chat, or story, press and hold your finger on a word you want to keep.",
+        "s2Title": "Drag to Highlight",
+        "s2Body": "Slide the little handles to select just the words or sentences you want.",
+        "s3Title": "Tap Quick Note (\"Hızlı Not Ekle\")",
+        "s3Body": "In the pop-up menu, tap the Quick Note button (\"Hızlı Not Ekle\").",
+        "s4Title": "Ready in One Second!",
+        "s4Body": "Your selected words jump straight into Quick Note. Add a time if you like and save!",
+        "tip": "If you do not see the Quick Note button right away, tap the three dots (⋮) in the menu."
+      },
+      "share_links_guide": {
+        "title": "Share Links Fast",
+        "summary": "Save a cool video or webpage with one tap using Share.",
+        "s1Title": "Tap the Share Button",
+        "s1Body": "In your browser or video app, tap the Share icon on the page you like.",
+        "s2Title": "Pick Quick Note (\"Hızlı Not Ekle\")",
+        "s2Body": "Choose NoteCaller or \"Hızlı Not Ekle\" from the share sheet.",
+        "s3Title": "Remind Yourself Later",
+        "s3Body": "The link lands inside your note right away. You can even set an alarm to watch it later!",
+        "tip": "No need to ever type long web addresses by hand."
+      },
+      "share_links_inside_note": {
+        "title": "Add Links Inside a Note",
+        "summary": "Drop a helpful web link straight into any existing note.",
+        "s1Title": "Tap the Link Icon",
+        "s1Body": "While writing or editing a note, tap the little chain-link button at the bottom.",
+        "s2Title": "Paste and Save",
+        "s2Body": "Paste your web link and save. It turns into a neat clickable card inside your note!",
+        "tip": "Great for keeping homework, recipe, or game links tidy in one place."
+      },
+      "share_single_image": {
+        "title": "Share One Image",
+        "summary": "Send a photo from your gallery straight into a reminder note.",
+        "s1Title": "Pick Your Photo",
+        "s1Body": "Open a single photo in your gallery that you want to remember later.",
+        "s2Title": "Tap Share",
+        "s2Body": "Tap Share and pick NoteCaller (or \"Hızlı Not Ekle\") from the list.",
+        "s3Title": "Add a Title and Save",
+        "s3Body": "Write a short note about the photo, pick a reminder time if you want, and hit Save!",
+        "tip": "Awesome for homework boards, receipts, or fun ideas you snapped!"
+      },
+      "share_multi_images": {
+        "title": "Share Multiple Images",
+        "summary": "Bundle up to 10 photos together into one neat note!",
+        "s1Title": "Select Several Photos",
+        "s1Body": "Press and hold in your gallery to pick up to 10 photos at once.",
+        "s2Title": "Share Them Together",
+        "s2Body": "Tap Share and choose NoteCaller. Each image can be up to 20 MB.",
+        "s3Title": "All Packed in One Note!",
+        "s3Body": "Every photo lines up neatly inside a single note, ready whenever you need them.",
+        "tip": "Up to 10 images (20 MB each) keeps your notes super fast and smooth."
+      },
+      "widget_what_is": {
+        "title": "What Is a Widget?",
+        "summary": "A magic window on your home screen so you see notes without opening the app!",
+        "s1Title": "A Mini Window on Your Screen",
+        "s1Body": "A widget sits right on your phone's home screen and shows your notes live.",
+        "s2Title": "Two Handy Sizes",
+        "s2Body": "Use the 5×4 Main Widget to browse notes and quick buttons, or the tiny 1×1 Quick Note widget for instant writing.",
+        "tip": "Widgets are free to add and make your home screen super helpful."
+      },
+      "widget_how_to_add": {
+        "title": "Add a Widget to Home Screen",
+        "summary": "Place your favorite NoteCaller widget on your screen in 4 easy steps.",
+        "s1Title": "Press an Empty Spot",
+        "s1Body": "Press and hold an empty space on your phone's home screen for a couple of seconds.",
+        "s2Title": "Open Widgets",
+        "s2Body": "Tap the \"Widgets\" button that pops up on your screen.",
+        "s3Title": "Find NoteCaller",
+        "s3Body": "Scroll to NoteCaller and pick either the 5×4 Main Notes widget or the 1×1 Quick Note widget.",
+        "s4Title": "Drop and Resize!",
+        "s4Body": "Drag the widget onto your home screen. On the 5×4 widget, you can drag its edges to resize it!",
+        "tip": "You can move or resize the 5×4 main widget anytime you want."
+      },
+      "widget_main_notes": {
+        "title": "5×4 Main Notes Widget",
+        "summary": "Active/Past tabs, List/Grid toggle, arrows, refresh, and 4 quick buttons!",
+        "s1Title": "Active & Past Tabs",
+        "s1Body": "Switch easily between \"Active\" upcoming notes and \"Past\" finished notes right at the top.",
+        "s2Title": "List / Grid, Arrows & Refresh",
+        "s2Body": "Toggle between List and Grid view, flip pages with the arrows, or tap Refresh to update.",
+        "s3Title": "4 Quick Create Buttons",
+        "s3Body": "Use the 4 quick buttons to start a Note, Voice, Image, or Link note with one tap!",
+        "tip": "Remember: the 5×4 widget is resizable so it fits any home screen layout."
+      },
+      "widget_quick_note": {
+        "title": "1×1 Quick Note Widget",
+        "summary": "Takes just one icon spot and opens Quick Note with a single tap!",
+        "s1Title": "Tiny 1×1 Shortcut",
+        "s1Body": "This cute 1×1 widget fits in a single app icon square on your home screen.",
+        "s2Title": "One Tap to Write",
+        "s2Body": "Tap it anytime to pop open Quick Note right away and catch your idea fast!",
+        "tip": "If Premium is not unlocked, the 1×1 Quick Note widget shows a small lock icon."
+      }
+    },
+    "demo": {
+      "selectSample1": "Guitar lesson tomorrow at 4:00 PM.",
+      "selectSample2": "Remember colored paper for science project!",
+      "actionCopy": "Copy",
+      "actionShare": "Share",
+      "actionQuickNote": "Quick Note (Hızlı Not Ekle)",
+      "addedPreview": "Sent to Quick Note!",
+      "tapToTry": "Tap a sentence to try it",
+      "quickSampleInput": "Pack my school bag tomorrow morning at 9",
+      "quickSampleTime": "Tomorrow • 09:00",
+      "linkSampleUrl": "https://example.com/science-fun",
+      "linkSampleNote": "Cool science video to watch tonight",
+      "widgetTabActive": "Active",
+      "widgetTabPast": "Past",
+      "widgetSample1": "17:00 • Soccer practice",
+      "widgetSample2": "Tomorrow • Bring math notebook",
+      "widgetSamplePast1": "Yesterday • Brush teeth (Done)",
+      "widgetToggleHint": "View: List ↔ Grid",
+      "quickWidgetLabel": "Quick Note",
+      "editorTitle": "My Sample Note",
+      "editorDeleteBtn": "Trash",
+      "editorBody": "Reading time: 20:00",
+      "trashSaved": "Moved to Trash (you can restore it!)",
+      "galleryLabel": "Gallery Preview",
+      "multiCountLabel": "3 / 10 images picked (max 20 MB each)"
+    }
   }
 }

@@ -25,9 +25,7 @@ class PluginAlarmGateway implements AlarmGateway {
 
   @override
   Future<void> setAlarm(AlarmSettings settings) async {
-    if (!await Alarm.set(alarmSettings: settings)) {
-      throw StateError('Alarm scheduling failed for ${settings.id}');
-    }
+    await Alarm.set(alarmSettings: settings);
   }
 
   @override

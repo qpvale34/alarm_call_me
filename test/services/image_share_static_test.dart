@@ -32,7 +32,7 @@ void main() {
   });
 
   test('quick note chooser label exists for all supported Android locales', () {
-    for (final locale in ['values', 'values-tr']) {
+    for (final locale in ['values', 'values-en', 'values-ar']) {
       final declarations = Directory('android/app/src/main/res/$locale')
           .listSync()
           .whereType<File>()

@@ -20,17 +20,6 @@ class NotificationOnKillService : Service() {
         private const val CHANNEL_ID = "com.gdelataillade.alarm.alarm_channel"
 
         var isRunning = false
-
-        fun clearPostedWarning(context: Context) {
-            if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return
-            val manager = context.getSystemService(NotificationManager::class.java) ?: return
-            // Numeric IDs can also belong to a live reminder.
-            if (manager.activeNotifications.any {
-                    it.id == NOTIFICATION_ID && it.tag == null && it.notification.channelId == CHANNEL_ID
-                }) {
-                manager.cancel(NOTIFICATION_ID)
-            }
-        }
     }
 
     private lateinit var title: String
@@ -57,7 +46,7 @@ class NotificationOnKillService : Service() {
     @RequiresApi(Build.VERSION_CODES.O)
     override fun onTaskRemoved(rootIntent: Intent?) {
         try {
-            val notificationIntent = alarmLaunchIntent()
+            val notificationIntent = packageManager.getLaunchIntentForPackage(packageName)
             val pendingIntent = PendingIntent.getActivity(
                 this,
                 0,

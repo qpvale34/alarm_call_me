@@ -13,10 +13,10 @@ import 'package:clock_analog/view/settings_view/app_update_page.dart';
 import 'package:clock_analog/view/settings_view/privacy_settings_page.dart';
 import 'package:clock_analog/services/privacy_service.dart';
 import 'package:clock_analog/view/settings_view/alarm_health_page.dart';
-import 'package:clock_analog/view/settings_view/app_support_page.dart';
 import 'package:clock_analog/view/settings_view/trash_page.dart';
 import 'package:clock_analog/view/settings_view/sound_settings_page.dart';
 import 'package:clock_analog/view/settings_view/notification_settings_page.dart';
+import 'package:clock_analog/view/tutorial_view/tutorial_view.dart';
 import 'package:clock_analog/view_model/bloc/note_bloc/note_cubit.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:easy_localization/easy_localization.dart';
@@ -27,14 +27,12 @@ class SettingsView extends StatefulWidget {
   final VoiceCustomizationService? prefsService;
   final PermissionService? permissionService;
   final AppUpdateService? updateService;
-  final PremiumService? premiumService;
 
   const SettingsView({
     super.key,
     this.prefsService,
     this.permissionService,
     this.updateService,
-    this.premiumService,
   });
 
   @override
@@ -48,8 +46,6 @@ class _SettingsViewState extends State<SettingsView> {
       widget.permissionService ?? PermissionService();
   late final AppUpdateService _updateService =
       widget.updateService ?? AppUpdateService.shared;
-  PremiumService get _premiumService =>
-      widget.premiumService ?? PremiumService.instance;
 
   late final AppLifecycleListener _lifecycleListener;
   final _permissionCount = ValueNotifier<int?>(null);
@@ -106,7 +102,9 @@ class _SettingsViewState extends State<SettingsView> {
   String _currentLanguageLabel(BuildContext context) {
     switch (context.locale.languageCode) {
       case 'en':
-        return '🇺🇸 English';
+        return '🇬🇧 English';
+      case 'ar':
+        return '🇸🇦 العربية';
       default:
         return '🇹🇷 Türkçe';
     }
@@ -117,33 +115,20 @@ class _SettingsViewState extends State<SettingsView> {
     required IconData icon,
     required Color accentColor,
     required Color background,
-    required bool isDark,
   }) {
-    return DecoratedBox(
+    return Neumorphic(
       key: key,
-      decoration: BoxDecoration(
+      style: NeumorphicStyle(
+        depth: 3.5,
+        intensity: 0.72,
+        surfaceIntensity: 0.25,
+        shape: NeumorphicShape.convex,
         color: background,
-        borderRadius: BorderRadius.circular(14),
-        border: Border.all(
+        boxShape: NeumorphicBoxShape.roundRect(BorderRadius.circular(14)),
+        border: NeumorphicBorder(
           color: accentColor.withValues(alpha: 0.24),
           width: 1.0,
         ),
-        boxShadow: [
-          BoxShadow(
-            color: isDark
-                ? Colors.white.withValues(alpha: 0.06)
-                : Colors.white.withValues(alpha: 0.85),
-            offset: const Offset(-2.5, -2.5),
-            blurRadius: 5,
-          ),
-          BoxShadow(
-            color: isDark
-                ? Colors.black.withValues(alpha: 0.45)
-                : Colors.black.withValues(alpha: 0.14),
-            offset: const Offset(2.5, 2.5),
-            blurRadius: 5,
-          ),
-        ],
       ),
       child: SizedBox(
         width: 48,
@@ -184,7 +169,6 @@ class _SettingsViewState extends State<SettingsView> {
     required VoidCallback onTap,
   }) {
     final bg = Theme.of(context).scaffoldBackgroundColor;
-    final isDark = Theme.of(context).brightness == Brightness.dark;
     final resolvedBadgeColor = badgeColor ?? accentColor;
     final titleLabel = Text(
       title,
@@ -199,77 +183,53 @@ class _SettingsViewState extends State<SettingsView> {
         key: key,
         onTap: onTap,
         child: RepaintBoundary(
-          child: DecoratedBox(
-            decoration: BoxDecoration(
+          child: Neumorphic(
+            style: NeumorphicStyle(
+              depth: 4,
+              intensity: 0.65,
               color: bg,
-              borderRadius: BorderRadius.circular(18),
-              border: Border.all(
-                color: isDark
-                    ? Colors.white.withValues(alpha: 0.07)
-                    : Colors.black.withValues(alpha: 0.05),
-              ),
-              boxShadow: [
-                BoxShadow(
-                  color: isDark
-                      ? Colors.white.withValues(alpha: 0.06)
-                      : Colors.white.withValues(alpha: 0.85),
-                  offset: const Offset(-3, -3),
-                  blurRadius: 6,
+              boxShape: NeumorphicBoxShape.roundRect(BorderRadius.circular(18)),
+            ),
+            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 16),
+            child: Row(
+              children: [
+                _buildCategoryIcon(
+                  key: Key('settings_icon_${(key as ValueKey).value}'),
+                  icon: icon,
+                  accentColor: accentColor,
+                  background: bg,
                 ),
-                BoxShadow(
-                  color: isDark
-                      ? Colors.black.withValues(alpha: 0.45)
-                      : Colors.black.withValues(alpha: 0.14),
-                  offset: const Offset(3, 3),
-                  blurRadius: 6,
+                const SizedBox(width: 14),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      isPremium ? PremiumLabel(child: titleLabel) : titleLabel,
+                      const SizedBox(height: 4),
+                      Text(
+                        subtitle,
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          fontSize: 12.5,
+                          height: 1.3,
+                          color: Colors.grey.shade600,
+                        ),
+                      ),
+                      if (badgeText != null) ...[
+                        const SizedBox(height: 6),
+                        _buildCategoryBadge(badgeText, resolvedBadgeColor),
+                      ],
+                    ],
+                  ),
+                ),
+                const SizedBox(width: 6),
+                Icon(
+                  Icons.chevron_right_rounded,
+                  color: Colors.grey.shade500,
+                  size: 24,
                 ),
               ],
-            ),
-            child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 16),
-              child: Row(
-                children: [
-                  _buildCategoryIcon(
-                    key: Key('settings_icon_${(key as ValueKey).value}'),
-                    icon: icon,
-                    accentColor: accentColor,
-                    background: bg,
-                    isDark: isDark,
-                  ),
-                  const SizedBox(width: 14),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        isPremium
-                            ? PremiumLabel(child: titleLabel)
-                            : titleLabel,
-                        const SizedBox(height: 4),
-                        Text(
-                          subtitle,
-                          maxLines: 2,
-                          overflow: TextOverflow.ellipsis,
-                          style: TextStyle(
-                            fontSize: 12.5,
-                            height: 1.3,
-                            color: Colors.grey.shade600,
-                          ),
-                        ),
-                        if (badgeText != null) ...[
-                          const SizedBox(height: 6),
-                          _buildCategoryBadge(badgeText, resolvedBadgeColor),
-                        ],
-                      ],
-                    ),
-                  ),
-                  const SizedBox(width: 6),
-                  Icon(
-                    Icons.chevron_right_rounded,
-                    color: Colors.grey.shade500,
-                    size: 24,
-                  ),
-                ],
-              ),
             ),
           ),
         ),
@@ -470,7 +430,7 @@ class _SettingsViewState extends State<SettingsView> {
           children: [
             _buildHeader(context),
             ListenableBuilder(
-              listenable: _premiumService,
+              listenable: PremiumService.instance,
               builder: (context, _) => _buildCategoryTile(
                 key: const Key('settings_tab_premium'),
                 isPremium: true,
@@ -478,13 +438,19 @@ class _SettingsViewState extends State<SettingsView> {
                 accentColor: Colors.deepOrange,
                 title: 'premium.title'.tr(),
                 subtitle: 'premium.summary'.tr(),
-                badgeText:
-                    _premiumService.unlocked ? 'premium.active'.tr() : null,
-                onTap: () => PremiumPage.open(
-                  Navigator.of(context),
-                  service: _premiumService,
-                ),
+                badgeText: PremiumService.instance.unlocked
+                    ? 'premium.active'.tr()
+                    : null,
+                onTap: () => PremiumPage.open(Navigator.of(context)),
               ),
+            ),
+            _buildCategoryTile(
+              key: const Key('settings_tab_tutorial'),
+              icon: Icons.school_rounded,
+              accentColor: Colors.teal,
+              title: 'tutorial.settingsTitle'.tr(),
+              subtitle: 'tutorial.settingsSubtitle'.tr(),
+              onTap: () => _openSubpage(const TutorialView()),
             ),
           ],
         ),
@@ -666,7 +632,7 @@ class _SettingsViewState extends State<SettingsView> {
               ),
               subtitle: trOrFallback(
                 'settingsHub.languageSubtitle',
-                'Switch interface language between Türkçe and English',
+                'Arayüz dilini Türkçe, English veya العربية olarak değiştirin',
               ),
               badgeText: _currentLanguageLabel(context),
               badgeColor: Colors.indigo,
@@ -680,22 +646,6 @@ class _SettingsViewState extends State<SettingsView> {
               subtitle: 'appUpdate.summary'.tr(),
               onTap: () => _openSubpage(AppUpdatePage(service: _updateService)),
             ),
-          ],
-        ),
-        _buildCategoryGroup(
-          group: 'support',
-          icon: Icons.help_outline_rounded,
-          accentColor: Colors.teal,
-          buildChildren: () => [
-            for (final section in AppSupportSection.values)
-              _buildCategoryTile(
-                key: Key('settings_tab_support_${section.name}'),
-                icon: section.icon,
-                accentColor: Colors.teal,
-                title: section.titleKey.tr(),
-                subtitle: '${section.translationKey}.summary'.tr(),
-                onTap: () => _openSubpage(AppSupportPage(section: section)),
-              ),
           ],
         ),
       ];

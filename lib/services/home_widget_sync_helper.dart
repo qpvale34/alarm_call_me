@@ -1,10 +1,10 @@
 import 'dart:async';
 import 'dart:convert';
+import 'dart:ui';
 
 import 'package:clock_analog/core/logger.dart';
 import 'package:clock_analog/core/performance_trace.dart';
 import 'package:clock_analog/model/note_model.dart';
-import 'package:clock_analog/services/app_language.dart';
 import 'package:clock_analog/services/privacy_service.dart';
 import 'package:clock_analog/utils/bounded_selection.dart';
 import 'package:clock_analog/services/voice_customization_service.dart';
@@ -32,6 +32,8 @@ class HomeWidgetSyncHelper {
       MethodChannel('com.notecaller.app/widget');
 
   static const int snapshotSchemaVersion = 2;
+  static const int maxActiveWidgetItems = 25;
+  static const int maxPastWidgetItems = 25;
   static const int maxWidgetTitleLength = 120;
   static const int maxWidgetPreviewLength = 100;
 
@@ -43,7 +45,7 @@ class HomeWidgetSyncHelper {
   String? _lastWidgetContent;
   String? _lastWidgetLocale;
   Future<void>? _widgetUpdateDrain;
-  List<NoteModel> Function()? _pendingNotesProvider;
+  bool _widgetUpdatePending = false;
   bool _forceNextWrite = false;
   BuildContext? _pendingWidgetContext;
   int _revisionCounter = 0;
@@ -64,12 +66,14 @@ class HomeWidgetSyncHelper {
     return scheduledTime;
   }
 
-  /// All cards are scrollable. Only per-card preview text is truncated.
+  /// Builds the bounded, pre-split v2 snapshot JSON consumed by the Android widget.
+  /// Keeps SharedPreferences XML (<15 KB) and Binder IPC payloads tiny regardless
+  /// of total SQLite database size (e.g. hundreds of alarm or imported Keep notes).
   static Map<String, dynamic> buildSnapshotObject(
     List<NoteModel> notes,
     DateTime now, {
-    int? maxActive,
-    int? maxPast,
+    int maxActive = maxActiveWidgetItems,
+    int maxPast = maxPastWidgetItems,
     WidgetPrivacyMode privacyMode = WidgetPrivacyMode.full,
   }) {
     if (privacyMode == WidgetPrivacyMode.hidden) {
@@ -88,7 +92,7 @@ class HomeWidgetSyncHelper {
             note.isEnabled &&
             effectiveTimes[note.id] != null &&
             note.alarmSyncState != AlarmSyncState.pendingDelete),
-        maxActive ?? notes.length, (a, b) {
+        maxActive, (a, b) {
       if (a.isPinned != b.isPinned) {
         return a.isPinned ? -1 : 1;
       }
@@ -100,11 +104,11 @@ class HomeWidgetSyncHelper {
     final pastNotes = boundedSorted(
         notes.where((note) {
           if (note.alarmSyncState == AlarmSyncState.pendingDelete) return false;
-          if (note.isRepeating && note.isEnabled) return false;
+          if (note.isRepeating) return false;
           final isExpired = effectiveTimes[note.id] == null;
           return !note.isEnabled || isExpired;
         }),
-        maxPast ?? notes.length,
+        maxPast,
         (a, b) {
           if (a.isPinned != b.isPinned) {
             return a.isPinned ? -1 : 1;
@@ -113,7 +117,7 @@ class HomeWidgetSyncHelper {
         });
 
     final activeItems = activeNotes
-        .take(maxActive ?? notes.length)
+        .take(maxActive)
         .map(
           (note) => _toWidgetItem(
             note,
@@ -123,7 +127,7 @@ class HomeWidgetSyncHelper {
         .toList(growable: false);
 
     final pastItems = pastNotes
-        .take(maxPast ?? notes.length)
+        .take(maxPast)
         .map(
           (note) => _toWidgetItem(
             note,
@@ -159,33 +163,45 @@ class HomeWidgetSyncHelper {
     BuildContext? context,
     bool force = false,
   ]) {
-    _pendingNotesProvider = notesProvider;
+    _widgetUpdatePending = true;
     _forceNextWrite = _forceNextWrite || force;
     _pendingWidgetContext = context ?? _pendingWidgetContext;
 
-    return _widgetUpdateDrain ??= _drainWidgetUpdates();
+    return _widgetUpdateDrain ??=
+        _drainWidgetUpdates(notesProvider).whenComplete(() {
+      _widgetUpdateDrain = null;
+      if (_widgetUpdatePending) {
+        scheduleUpdate(notesProvider, _pendingWidgetContext, _forceNextWrite);
+      }
+    });
   }
 
-  Future<void> _drainWidgetUpdates() async {
-    try {
-      while (_pendingNotesProvider != null) {
-        final notesProvider = _pendingNotesProvider!;
-        _pendingNotesProvider = null;
-        final force = _forceNextWrite;
-        _forceNextWrite = false;
-        final context = _pendingWidgetContext;
-        _pendingWidgetContext = null;
-        await _writeHomeWidget(notesProvider(), context, force);
-      }
-    } finally {
-      _widgetUpdateDrain = null;
+  Future<void> _drainWidgetUpdates(
+    List<NoteModel> Function() notesProvider,
+  ) async {
+    while (_widgetUpdatePending) {
+      _widgetUpdatePending = false;
+      final force = _forceNextWrite;
+      _forceNextWrite = false;
+      final context = _pendingWidgetContext;
+      _pendingWidgetContext = null;
+      await _writeHomeWidget(notesProvider(), context, force);
     }
   }
 
-  Future<void> _saveValue<T>(String key, T value) async {
-    final saved =
-        await HomeWidget.saveWidgetData<T>(key, value).timeout(_channelTimeout);
-    if (saved != true) throw StateError('Widget write failed: $key');
+  String _resolveFallbackLocale() {
+    final candidate =
+        (_lastWidgetLocale ?? PlatformDispatcher.instance.locale.languageCode)
+            .toLowerCase();
+    if (candidate == 'en' || candidate == 'ar') {
+      return candidate;
+    }
+    return 'tr';
+  }
+
+  Future<void> _saveStringWithTimeout(String key, String value) {
+    return HomeWidget.saveWidgetData<String>(key, value)
+        .timeout(_channelTimeout);
   }
 
   Future<void> _writeHomeWidget(
@@ -212,7 +228,7 @@ class HomeWidgetSyncHelper {
           locale = null;
         }
       }
-      final resolvedLocale = locale ?? (await AppLanguage.load()).languageCode;
+      final resolvedLocale = locale ?? _resolveFallbackLocale();
 
       final activeList = snapshotObject['active'] as List<dynamic>;
       final pastList = snapshotObject['past'] as List<dynamic>;
@@ -304,21 +320,33 @@ class HomeWidgetSyncHelper {
   }
 
   Future<void> _writeLegacyFallback(Map<String, dynamic> payload) async {
-    for (final entry in payload.entries) {
-      if (entry.value is String) {
-        await _saveValue<String>(entry.key, entry.value as String);
-      }
-    }
-    final slot = await HomeWidget.getWidgetData<int>('widget_grid_slot')
-        .timeout(_channelTimeout);
-    await _saveValue<int>('widget_grid_slot', ((slot ?? 0) + 1) % 4);
-    await _saveValue<int>('widget_revision', payload['widget_revision'] as int);
-    final updated = await HomeWidget.updateWidget(
+    await _saveStringWithTimeout(
+      'widget_snapshot_v2',
+      payload['widget_snapshot_v2'] as String,
+    );
+    await _saveStringWithTimeout(
+      'app_locale',
+      payload['app_locale'] as String,
+    );
+    await _saveStringWithTimeout(
+      'text_passed',
+      payload['text_passed'] as String,
+    );
+    await _saveStringWithTimeout(
+      'text_untitled',
+      payload['text_untitled'] as String,
+    );
+    await _saveStringWithTimeout(
+      'text_media_note',
+      payload['text_media_note'] as String,
+    );
+    await _saveStringWithTimeout('title', payload['title'] as String);
+    await _saveStringWithTimeout('content', payload['content'] as String);
+    await HomeWidget.updateWidget(
       name: 'HomeNoteWidgetProvider',
       qualifiedAndroidName: 'com.notecaller.app.HomeNoteWidgetProvider',
       iOSName: 'HomeNoteWidget',
     ).timeout(_channelTimeout);
-    if (updated != true) throw StateError('Widget provider update failed');
   }
 
   static Map<String, dynamic> _toWidgetItem(
@@ -383,16 +411,19 @@ class HomeWidgetSyncHelper {
 
   static String _defaultPassedText(String locale) {
     if (locale == 'en') return 'Passed';
+    if (locale == 'ar') return 'مضى';
     return 'Geçti';
   }
 
   static String _defaultUntitledText(String locale) {
     if (locale == 'en') return 'Untitled';
+    if (locale == 'ar') return 'بدون عنوان';
     return 'Başlıksız';
   }
 
   static String _defaultMediaText(String locale) {
     if (locale == 'en') return 'Media Note';
+    if (locale == 'ar') return 'ملاحظة وسائط';
     return 'Medya Notu';
   }
 }

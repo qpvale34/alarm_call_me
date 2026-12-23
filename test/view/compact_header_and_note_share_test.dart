@@ -1,4 +1,5 @@
 import 'package:clock_analog/services/premium_service.dart';
+import 'package:clock_analog/view/settings_view/premium_page.dart';
 import 'package:flutter/services.dart';
 import 'dart:convert';
 import 'dart:io';
@@ -25,11 +26,11 @@ import 'package:share_plus/share_plus.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 class _MemAssetLoader extends AssetLoader {
-  const _MemAssetLoader();
+  const _MemAssetLoader(this._tr);
+  final Map<String, dynamic> _tr;
 
   @override
-  Future<Map<String, dynamic>> load(String path, Locale locale) async =>
-      locale.languageCode == 'en' ? _enJson : _trJson;
+  Future<Map<String, dynamic>> load(String path, Locale locale) async => _tr;
 }
 
 class _TestPremium extends PremiumService {
@@ -64,19 +65,14 @@ class _NoOpWidgetSync extends HomeWidgetSyncHelper {
 }
 
 late Map<String, dynamic> _trJson;
-late Map<String, dynamic> _enJson;
 
-Widget _wrapWithApp(
-  Widget child, {
-  required NoteCubit cubit,
-  Locale locale = const Locale('tr'),
-}) {
+Widget _wrapWithApp(Widget child, {required NoteCubit cubit}) {
   return EasyLocalization(
-    supportedLocales: const <Locale>[Locale('tr'), Locale('en')],
+    supportedLocales: const <Locale>[Locale('tr'), Locale('en'), Locale('ar')],
     path: 'assets/translations',
     fallbackLocale: const Locale('tr'),
-    startLocale: locale,
-    assetLoader: const _MemAssetLoader(),
+    startLocale: const Locale('tr'),
+    assetLoader: _MemAssetLoader(_trJson),
     saveLocale: false,
     child: BlocProvider<NoteCubit>.value(
       value: cubit,
@@ -105,84 +101,8 @@ void main() {
     SharedPreferences.setMockInitialValues(<String, Object>{});
     _trJson = jsonDecode(File('assets/translations/tr.json').readAsStringSync())
         as Map<String, dynamic>;
-    _enJson = jsonDecode(File('assets/translations/en.json').readAsStringSync())
-        as Map<String, dynamic>;
     await EasyLocalization.ensureInitialized();
     await initializeDateFormatting('tr');
-  });
-
-  testWidgets('Active header and expanded info are English and hide cleanly',
-      (tester) async {
-    SharedPreferences.setMockInitialValues(<String, Object>{});
-    VoiceCustomizationService().resetForTesting();
-    final db = _FakeDb();
-    final now = DateTime.now();
-    db.store['english-note'] = NoteModel(
-      id: 'english-note',
-      title: 'Meeting',
-      textContent: 'Prepare slides',
-      contactId: 'manager',
-      contactName: 'Manager',
-      alarmTime: now.add(const Duration(hours: 2)),
-      alarmId: 102,
-      createdAt: now,
-      updatedAt: now,
-    );
-    final cubit = NoteCubit(
-      dbHelper: db,
-      alarmCoordinator: const AlarmCoordinator(),
-      widgetSyncHelper: _NoOpWidgetSync(),
-    );
-    addTearDown(cubit.close);
-    await cubit.loadNotes(showLoading: false);
-    await tester.pumpWidget(_wrapWithApp(
-      const ActiveNotesView(),
-      cubit: cubit,
-      locale: const Locale('en'),
-    ));
-    await tester.pumpAndSettle();
-
-    expect(find.text('1 active'), findsOneWidget);
-    expect(find.byTooltip('Show / hide info banner'), findsOneWidget);
-    expect(find.text('Notes Assistant'), findsOneWidget);
-    expect(find.text('What you can add to your notes:'), findsNothing);
-    await tester.tap(find.byKey(const Key('active_notes_info_toggle_btn')));
-    await tester.pumpAndSettle();
-    expect(find.text('What you can add to your notes:'), findsOneWidget);
-    expect(
-        find.text(
-            'Let Notes Assistant call you and read your saved notes aloud as a reminder.'),
-        findsOneWidget);
-    for (final label in [
-      'Text',
-      'Photo',
-      'Video',
-      'Voice',
-      'Audio file',
-      'Link & YouTube',
-      'Ringtone'
-    ]) {
-      expect(find.text(label), findsOneWidget,
-          reason: 'expanded panel label: $label');
-    }
-    final activeContext = tester.element(find.byType(ActiveNotesView));
-    await activeContext.setLocale(const Locale('tr'));
-    await tester.pumpAndSettle();
-    expect(find.text('Notlarına ekleyebileceklerin:'), findsOneWidget);
-    expect(find.text('1 aktif'), findsOneWidget);
-    expect(find.text('What you can add to your notes:'), findsNothing);
-    await activeContext.setLocale(const Locale('en'));
-    await tester.pumpAndSettle();
-    expect(find.text('What you can add to your notes:'), findsOneWidget);
-    expect(find.text('1 active'), findsOneWidget);
-    await tester.tap(find.byKey(const Key('active_notes_info_toggle_btn')));
-    await tester.pumpAndSettle();
-    expect(find.text('What you can add to your notes:'), findsNothing);
-    expect(
-        find.text(
-            'Let Notes Assistant call you and read your saved notes aloud as a reminder.'),
-        findsNothing);
-    await tester.pumpWidget(const SizedBox.shrink());
   });
 
   group('NoteShareService', () {
@@ -314,92 +234,10 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.byType(NoteContentInfoBanner), findsOneWidget);
-
-    // Tapping info toggle hides empty onboarding banner, tapping again restores it
-    await tester.tap(find.byKey(const Key('active_notes_info_toggle_btn')));
-    await tester.pumpAndSettle();
-    expect(find.byType(NoteContentInfoBanner), findsNothing);
-
-    await tester.tap(find.byKey(const Key('active_notes_info_toggle_btn')));
-    await tester.pumpAndSettle();
-    expect(find.byType(NoteContentInfoBanner), findsOneWidget);
   });
 
   testWidgets(
-      'ActiveNotesView keeps toggle button when showHomeInfoBanner is true and persists hide on tap',
-      (tester) async {
-    SharedPreferences.setMockInitialValues(<String, Object>{});
-    final customization = VoiceCustomizationService();
-    customization.resetForTesting();
-    await customization.update(
-      customization.current.copyWith(showHomeInfoBanner: true),
-    );
-
-    final db = _FakeDb();
-    final now = DateTime.now();
-    db.store['n1'] = NoteModel(
-      id: 'n1',
-      title: 'Toplantı',
-      textContent: 'Sunum hazırla',
-      contactId: 'manager',
-      contactName: 'Müdür',
-      alarmTime: now.add(const Duration(hours: 2)),
-      alarmId: 101,
-      createdAt: now,
-      updatedAt: now,
-    );
-
-    final cubit = NoteCubit(
-      dbHelper: db,
-      alarmCoordinator: const AlarmCoordinator(),
-      widgetSyncHelper: _NoOpWidgetSync(),
-    );
-    addTearDown(cubit.close);
-    await cubit.loadNotes(showLoading: false);
-
-    await tester.pumpWidget(
-      _wrapWithApp(const ActiveNotesView(), cubit: cubit),
-    );
-    await tester.pumpAndSettle();
-
-    expect(
-        find.byKey(const Key('active_notes_info_toggle_btn')), findsOneWidget);
-    expect(find.byType(SloganWidget), findsOneWidget);
-    expect(find.byType(NoteContentInfoBanner), findsOneWidget);
-
-    await tester.tap(find.byKey(const Key('active_notes_info_toggle_btn')));
-    await tester.pumpAndSettle();
-
-    expect(find.byType(SloganWidget), findsNothing);
-    expect(find.byType(NoteContentInfoBanner), findsNothing);
-    expect(customization.current.showHomeInfoBanner, isFalse);
-  });
-
-  testWidgets(
-      'ActiveNotesView renders CircularProgressIndicator while NoteCubit is in NoteInitial before loadNotes',
-      (tester) async {
-    SharedPreferences.setMockInitialValues(<String, Object>{});
-    VoiceCustomizationService().resetForTesting();
-
-    final db = _FakeDb();
-    final cubit = NoteCubit(
-      dbHelper: db,
-      alarmCoordinator: const AlarmCoordinator(),
-      widgetSyncHelper: _NoOpWidgetSync(),
-    );
-    addTearDown(cubit.close);
-
-    await tester.pumpWidget(
-      _wrapWithApp(const ActiveNotesView(), cubit: cubit),
-    );
-    await tester.pump();
-
-    expect(find.byType(CircularProgressIndicator), findsOneWidget);
-    expect(find.byType(NoteContentInfoBanner), findsNothing);
-  });
-
-  testWidgets(
-      'NoteListContent share button shares text and links directly without media or prompt sheet',
+      'NoteListContent share button shares text-only directly and prompts choice sheet for media notes',
       (tester) async {
     final tempDir = Directory.systemTemp.createTempSync('share_widget_test_');
     addTearDown(() {
@@ -429,7 +267,6 @@ void main() {
       alarmTime: now.add(const Duration(hours: 2)),
       alarmId: 202,
       imagePaths: <String>[imgFile.path],
-      links: const <String>['https://ornek.com/fis'],
       createdAt: now,
       updatedAt: now,
     );
@@ -471,17 +308,19 @@ void main() {
     expect(captured.first.text, contains('Markete uğra'));
     expect(captured.first.files, isNull);
 
-    // 2. Media+link note shares directly (text + links only, no media files or prompt sheet)
+    // 2. Media note opens choice sheet -> selecting "with media" sends file + text
     await tester.ensureVisible(find.byKey(const Key('share_note_btn_med-1')));
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const Key('share_note_btn_med-1')));
     await tester.pumpAndSettle();
-    expect(find.byKey(const Key('share_with_media_option')), findsNothing);
-    expect(find.byKey(const Key('share_text_only_option')), findsNothing);
+    expect(find.byKey(const Key('share_with_media_option')), findsOneWidget);
+    expect(find.byKey(const Key('share_text_only_option')), findsOneWidget);
+
+    await tester.tap(find.byKey(const Key('share_with_media_option')));
+    await tester.pumpAndSettle();
     expect(captured, hasLength(2));
-    expect(captured.last.files, isNull);
+    expect(captured.last.files, hasLength(1));
     expect(captured.last.text, contains('Fiş fotoğrafı ekli'));
-    expect(captured.last.text, contains('https://ornek.com/fis'));
   });
   testWidgets('active card opens only the attachments saved on that note',
       (tester) async {
@@ -587,11 +426,10 @@ void main() {
       await tester.ensureVisible(find.byKey(Key(key)));
       await tester.tap(find.byKey(Key(key)));
       await tester.pumpAndSettle();
-      final rewardDialog = find.byKey(const Key('premium-reward-dialog'));
-      expect(rewardDialog, findsOneWidget);
+      expect(find.byType(PremiumPage), findsOneWidget);
       expect(calendarCalls, 0);
       expect(captured, isEmpty);
-      await tester.tap(find.byKey(const Key('premium-reward-decline')));
+      Navigator.of(tester.element(find.byType(PremiumPage))).pop();
       await tester.pumpAndSettle();
     }
     premium.allowed = true;
@@ -603,96 +441,7 @@ void main() {
     expect(captured, hasLength(1));
     await tester.tap(find.byKey(const Key('note_color_btn_gated')));
     await tester.pumpAndSettle();
-    expect(find.byKey(const Key('premium-reward-dialog')), findsNothing);
+    expect(find.byType(PremiumPage), findsNothing);
     expect(find.byKey(const Key('note_color_default_gated')), findsOneWidget);
-  });
-
-  testWidgets(
-      'ActiveNotesView narrow phone header aligns info, list, grid controls without overflow',
-      (tester) async {
-    tester.view.physicalSize = const Size(320, 760);
-    tester.view.devicePixelRatio = 1.0;
-    addTearDown(tester.view.reset);
-
-    SharedPreferences.setMockInitialValues(<String, Object>{});
-    VoiceCustomizationService().resetForTesting();
-    final db = _FakeDb();
-    final now = DateTime.now();
-    db.store['narrow-note'] = NoteModel(
-      id: 'narrow-note',
-      title: 'Meeting',
-      textContent: 'Prepare slides',
-      contactId: 'manager',
-      contactName: 'Manager',
-      alarmTime: now.add(const Duration(hours: 2)),
-      alarmId: 103,
-      createdAt: now,
-      updatedAt: now,
-    );
-    final cubit = NoteCubit(
-      dbHelper: db,
-      alarmCoordinator: const AlarmCoordinator(),
-      widgetSyncHelper: _NoOpWidgetSync(),
-    );
-    addTearDown(cubit.close);
-    await cubit.loadNotes(showLoading: false);
-
-    await tester.pumpWidget(_wrapWithApp(
-      const ActiveNotesView(),
-      cubit: cubit,
-      locale: const Locale('tr'),
-    ));
-    await tester.pumpAndSettle();
-
-    expect(tester.takeException(), isNull);
-    expect(find.byIcon(Icons.phone_in_talk_rounded), findsOneWidget);
-
-    final infoFinder = find.byKey(const Key('active_notes_info_toggle_btn'));
-    final listFinder = find.byKey(const ValueKey('notes-layout-list'));
-    final gridFinder = find.byKey(const ValueKey('notes-layout-grid'));
-
-    expect(infoFinder, findsOneWidget);
-    expect(listFinder, findsOneWidget);
-    expect(gridFinder, findsOneWidget);
-
-    final listBtn = tester.widget<IconButton>(listFinder);
-    final gridBtn = tester.widget<IconButton>(gridFinder);
-    expect(listBtn.iconSize, 18);
-    expect(gridBtn.iconSize, 18);
-
-    final listSize = tester.getSize(listFinder);
-    final gridSize = tester.getSize(gridFinder);
-    expect(listSize.width, greaterThanOrEqualTo(48));
-    expect(listSize.height, greaterThanOrEqualTo(48));
-    expect(gridSize.width, greaterThanOrEqualTo(48));
-    expect(gridSize.height, greaterThanOrEqualTo(48));
-
-    final infoRect = tester.getRect(infoFinder);
-    final listRect = tester.getRect(listFinder);
-    final gridRect = tester.getRect(gridFinder);
-
-    final brand = tester.getCenter(find.byIcon(Icons.phone_in_talk_rounded));
-    expect(brand.dy, closeTo(infoRect.center.dy, 1));
-    expect((infoRect.center.dy - listRect.center.dy).abs(), lessThan(1));
-    expect((listRect.center.dy - gridRect.center.dy).abs(), lessThan(8));
-    expect(infoRect.left, lessThan(listRect.left));
-    expect(listRect.left, lessThan(gridRect.left));
-    expect(gridRect.right, greaterThan(260));
-    expect(gridRect.right, lessThanOrEqualTo(320));
-
-    await tester.tap(gridFinder);
-    await tester.pumpAndSettle();
-    expect(tester.takeException(), isNull);
-    expect(find.byType(SliverGrid), findsOneWidget);
-    final more = find.byKey(const Key('grid_note_show_more_narrow-note'));
-    final copy = find.byKey(const Key('grid_note_copy_narrow-note'));
-    expect(more.hitTestable(), findsOneWidget);
-    expect(copy.hitTestable(), findsOneWidget);
-    expect(tester.getRect(more).overlaps(tester.getRect(copy)), isFalse);
-
-    await tester.tap(listFinder);
-    await tester.pumpAndSettle();
-    expect(tester.takeException(), isNull);
-    expect(find.byType(SliverGrid), findsNothing);
   });
 }

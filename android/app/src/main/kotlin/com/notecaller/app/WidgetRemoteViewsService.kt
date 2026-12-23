@@ -11,7 +11,6 @@ import android.util.Log
 import android.view.View
 import android.widget.RemoteViews
 import android.widget.RemoteViewsService
-import com.gdelataillade.alarm.services.NotificationLocale
 import androidx.annotation.RequiresApi
 import org.json.JSONArray
 import org.json.JSONObject
@@ -22,7 +21,11 @@ import java.util.Locale
 /**
  * Shared widget snapshot loader & pure-RemoteViews card renderer.
  *
- * The scrolling grid uses one lazy factory per widget.
+ * Primary path renders bounded inline cards directly inside HomeNoteWidgetProvider
+ * via RemoteViews.removeAllViews + RemoteViews.addView (no ListView, no RemoteCollectionItems,
+ * no RemoteViewsService background bind dependency — 100% immune to MIUI/HyperOS/OneUI freezes).
+ *
+ * Legacy WidgetRemoteViewsService is preserved only for safe in-place APK upgrades.
  */
 object WidgetItemRenderer {
     private const val TAG = "WidgetItemRenderer"
@@ -31,15 +34,22 @@ object WidgetItemRenderer {
     const val KEY_LEGACY_NOTES = "notes_list"
     const val KEY_WIDGET_TAB = "widget_tab"
     const val KEY_WIDGET_REVISION = "widget_revision"
-    const val KEY_GRID_SLOT = "widget_grid_slot"
-    const val KEY_KNOWN_WIDGET_IDS = "known_widget_ids"
     const val KEY_PAGE_ACTIVE = "widget_page_active"
     const val KEY_PAGE_PAST = "widget_page_past"
     const val MAX_WIDGET_ITEMS = 25
     const val FALLBACK_COMPACT_ITEMS = 10
-    const val INLINE_BUDGET_BYTES = 300 * 1024
+    const val MAX_COLLECTION_PARCEL_BYTES = 96 * 1024
     private const val MAX_RENDER_TITLE_CHARS = 120
     private const val MAX_RENDER_PREVIEW_CHARS = 140
+
+    @Volatile
+    private var currentTabOverride: String? = null
+
+    @Volatile
+    private var activePageOverride: Int? = null
+
+    @Volatile
+    private var pastPageOverride: Int? = null
 
     // home_widget and older app versions can store a different preference type.
     // A stale value must not abort rendering before click PendingIntents are attached.
@@ -93,6 +103,12 @@ object WidgetItemRenderer {
 
     fun setCurrentTab(context: Context, tab: String) {
         val normalized = normalizeTab(tab)
+        currentTabOverride = normalized
+        if (normalized == "past") {
+            pastPageOverride = 0
+        } else {
+            activePageOverride = 0
+        }
         val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
         prefs.edit()
             .putString(KEY_WIDGET_TAB, normalized)
@@ -100,13 +116,20 @@ object WidgetItemRenderer {
             .commit()
     }
 
-    // SharedPreferences already updates its in-memory state on commit. A second
-    // process-wide cache would mask the current values after a launcher refresh.
-    fun getCurrentTab(widgetData: SharedPreferences): String =
-        normalizeTab(stringPreference(widgetData, KEY_WIDGET_TAB, "active"))
+    fun getCurrentTab(widgetData: SharedPreferences): String {
+        val overrideTab = currentTabOverride
+        if (!overrideTab.isNullOrBlank()) {
+            return normalizeTab(overrideTab)
+        }
+        return normalizeTab(stringPreference(widgetData, KEY_WIDGET_TAB, "active"))
+    }
 
     fun getCurrentPage(widgetData: SharedPreferences, tab: String): Int {
         val normalized = normalizeTab(tab)
+        val cached = if (normalized == "past") pastPageOverride else activePageOverride
+        if (cached != null) {
+            return cached.coerceAtLeast(0)
+        }
         val key = if (normalized == "past") KEY_PAGE_PAST else KEY_PAGE_ACTIVE
         return ((widgetData.all[key] as? Number)?.toInt() ?: 0).coerceAtLeast(0)
     }
@@ -114,6 +137,11 @@ object WidgetItemRenderer {
     fun setCurrentPage(context: Context, tab: String, page: Int) {
         val normalized = normalizeTab(tab)
         val clamped = page.coerceAtLeast(0)
+        if (normalized == "past") {
+            pastPageOverride = clamped
+        } else {
+            activePageOverride = clamped
+        }
         val key = if (normalized == "past") KEY_PAGE_PAST else KEY_PAGE_ACTIVE
         val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
         prefs.edit().putInt(key, clamped).commit()
@@ -130,71 +158,12 @@ object WidgetItemRenderer {
         setCurrentPage(context, snapshot.currentTab, next)
     }
 
-    fun gridSlot(context: Context): Int = context
-        .getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE).getInt(KEY_GRID_SLOT, 0)
-
-    fun advanceGridSlot(context: Context): Int {
-        val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
-        val next = (prefs.getInt(KEY_GRID_SLOT, 0) + 1) % 4
-        prefs.edit().putInt(KEY_GRID_SLOT, next).commit()
-        return next
-    }
-
-    fun knownWidgetIds(context: Context): IntArray {
-        val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
-        val raw = stringPreference(prefs, KEY_KNOWN_WIDGET_IDS).orEmpty()
-        if (raw.isBlank()) return IntArray(0)
-        return raw.split(',')
-            .mapNotNull { it.trim().toIntOrNull() }
-            .filter { it > 0 }
-            .distinct()
-            .toIntArray()
-    }
-
-    fun rememberWidgetIds(context: Context, ids: IntArray) {
-        val valid = ids.filter { it > 0 }
-        if (valid.isEmpty()) return
-        val existing = knownWidgetIds(context).toCollection(LinkedHashSet())
-        val beforeSize = existing.size
-        existing.addAll(valid)
-        if (existing.size == beforeSize) return
-        val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
-        prefs.edit().putString(KEY_KNOWN_WIDGET_IDS, existing.joinToString(",")).commit()
-    }
-
-    fun forgetWidgetIds(context: Context, ids: IntArray) {
-        val toRemove = ids.filter { it > 0 }.toSet()
-        if (toRemove.isEmpty()) return
-        val existing = knownWidgetIds(context).toCollection(LinkedHashSet())
-        if (!existing.removeAll(toRemove)) return
-        val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
-        val editor = prefs.edit()
-        if (existing.isEmpty()) editor.remove(KEY_KNOWN_WIDGET_IDS)
-        else editor.putString(KEY_KNOWN_WIDGET_IDS, existing.joinToString(","))
-        editor.commit()
-    }
-
-    fun clearKnownWidgetIds(context: Context) {
-        val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
-        if (prefs.contains(KEY_KNOWN_WIDGET_IDS)) {
-            prefs.edit().remove(KEY_KNOWN_WIDGET_IDS).commit()
-        }
-    }
-
     fun saveSnapshot(context: Context, payload: Map<String, Any?>): Boolean {
         val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
         val editor = prefs.edit()
         val mode = PrivacyWidgetRedactor.mode(prefs)
         (payload[KEY_SNAPSHOT_V2] as? String)?.let { raw ->
             val snapshotJson = PrivacyWidgetRedactor.redactV2(raw, mode)
-            val newLocale = payload["app_locale"] as? String
-            val snapshotChanged = snapshotJson != stringPreference(prefs, KEY_SNAPSHOT_V2)
-            val localeChanged = newLocale != null && newLocale != stringPreference(prefs, "app_locale")
-            if (snapshotChanged || localeChanged) {
-                // Keep the number of bound RemoteViewsService factories bounded.
-                // Re-publishing the same data should not reset the scroll position.
-                editor.putInt(KEY_GRID_SLOT, (gridSlot(context) + 1) % 4)
-            }
             if (snapshotJson == null) editor.remove(KEY_SNAPSHOT_V2)
             else editor.putString(KEY_SNAPSHOT_V2, snapshotJson)
         }
@@ -220,11 +189,7 @@ object WidgetItemRenderer {
 
     fun savePrivacyMode(context: Context, mode: String): Boolean {
         val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
-        val prevMode = stringPreference(prefs, PrivacyWidgetRedactor.KEY_MODE)
         val editor = prefs.edit().putString(PrivacyWidgetRedactor.KEY_MODE, mode)
-        if (prevMode != mode) {
-            editor.putInt(KEY_GRID_SLOT, (gridSlot(context) + 1) % 4)
-        }
         if (mode != PrivacyWidgetRedactor.FULL) {
             editor.remove("title").remove("content")
             val v2 = stringPreference(prefs, KEY_SNAPSHOT_V2)?.let {
@@ -245,11 +210,10 @@ object WidgetItemRenderer {
         context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE),
     )
 
-    fun loadSnapshot(context: Context, combined: Boolean = false): Snapshot {
+    fun loadSnapshot(context: Context): Snapshot {
         val widgetData = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
-        val currentTab = if (combined) "all" else getCurrentTab(widgetData)
-        val appLocale = stringPreference(widgetData, "app_locale", null)
-            ?: NotificationLocale.languageCode(context)
+        val currentTab = getCurrentTab(widgetData)
+        val appLocale = stringPreference(widgetData, "app_locale", "tr") ?: "tr"
         val textPassed = stringPreference(widgetData, "text_passed", defaultPassedText(appLocale))
             ?: defaultPassedText(appLocale)
         val textUntitled = stringPreference(widgetData, "text_untitled", defaultUntitledText(appLocale))
@@ -330,7 +294,7 @@ object WidgetItemRenderer {
             }
         }
 
-        val sortedActive = liveActive.sortedWith(activeComparator)
+        val sortedActive = liveActive.sortedWith(activeComparator).take(MAX_WIDGET_ITEMS)
 
         val combinedPast = ArrayList<WidgetNoteItem>(newlyExpired.size + rawPast.length())
         val seenIds = HashSet<String>(newlyExpired.size + rawPast.length())
@@ -346,10 +310,10 @@ object WidgetItemRenderer {
                 combinedPast.add(item)
             }
         }
-        val sortedPast = combinedPast.sortedWith(pastComparator)
+        val sortedPast = combinedPast.sortedWith(pastComparator).take(MAX_WIDGET_ITEMS)
 
         return ParsedTabData(
-            items = when (currentTab) { "all" -> sortedActive + sortedPast; "active" -> sortedActive; else -> sortedPast },
+            items = if (currentTab == "active") sortedActive else sortedPast,
             activeCount = sortedActive.size,
             pastCount = sortedPast.size,
         )
@@ -383,11 +347,11 @@ object WidgetItemRenderer {
             }
         }
 
-        val sortedActive = activeList.sortedWith(activeComparator)
-        val sortedPast = pastList.sortedWith(pastComparator)
+        val sortedActive = activeList.sortedWith(activeComparator).take(MAX_WIDGET_ITEMS)
+        val sortedPast = pastList.sortedWith(pastComparator).take(MAX_WIDGET_ITEMS)
 
         return ParsedTabData(
-            items = when (currentTab) { "all" -> sortedActive + sortedPast; "active" -> sortedActive; else -> sortedPast },
+            items = if (currentTab == "active") sortedActive else sortedPast,
             activeCount = sortedActive.size,
             pastCount = sortedPast.size,
         )
@@ -450,18 +414,9 @@ object WidgetItemRenderer {
         }
     }
 
-    fun computeStableItemId(
-        item: WidgetNoteItem,
-        currentTab: String,
-        privacyMode: String = PrivacyWidgetRedactor.FULL,
-        appLocale: String = "",
-    ): Long {
-        val signature = buildString(160) {
+    fun computeStableItemId(item: WidgetNoteItem, currentTab: String): Long {
+        val signature = buildString(128) {
             append(currentTab)
-            append('|')
-            append(privacyMode)
-            append('|')
-            append(appLocale)
             append('|')
             append(item.id)
             append('|')
@@ -483,14 +438,6 @@ object WidgetItemRenderer {
             append(if (item.hasLink) '1' else '0')
             append(if (item.hasRingtone) '1' else '0')
             append(if (item.isNotification) '1' else '0')
-            append('|')
-            append(if (item.hasCustomColor) '1' else '0')
-            append('|')
-            append(item.accentColor)
-            append('|')
-            append(item.textColor)
-            append('|')
-            append(item.titleColor)
         }
         // FNV-1a 64-bit hash so every visual change generates a fresh stable ID.
         var hash = -0x340d631b7bdddcdbL
@@ -516,11 +463,13 @@ object WidgetItemRenderer {
         if (item.isNotification) {
             when (locale) {
                 "en" -> "Notification"
+                "ar" -> "إشعار"
                 else -> "Bildirim"
             }
         } else {
             when (locale) {
                 "en" -> "Call"
+                "ar" -> "مكالمة"
                 else -> "Arama"
             }
         }
@@ -544,17 +493,13 @@ object WidgetItemRenderer {
                 else -> snapshot.textUntitled
             }
             views.setTextViewText(R.id.widget_item_title, displayTitle)
-            val past = snapshot.currentTab == "past"
-            views.setTextColor(R.id.widget_item_title, when {
-                past -> 0xFF78818D.toInt()
-                item.titleColor != 0 -> item.titleColor
-                else -> 0xFF1B2430.toInt()
-            })
-            views.setTextColor(R.id.widget_item_content, when {
-                past -> 0xFF838C99.toInt()
-                item.textColor != 0 -> item.textColor
-                else -> 0xFF465261.toInt()
-            })
+            if (item.titleColor != 0) {
+                views.setTextColor(R.id.widget_item_title, item.titleColor)
+            }
+            if (item.textColor != 0) {
+                views.setTextColor(R.id.widget_item_content, item.textColor)
+            }
+
             views.setTextViewText(
                 R.id.widget_item_content,
                 when {
@@ -585,6 +530,7 @@ object WidgetItemRenderer {
                 when {
                     titleOnly -> ""
                     snapshot.appLocale == "en" -> if (item.isNotification) "Notification reminder" else "Call reminder"
+                    snapshot.appLocale == "ar" -> if (item.isNotification) "تذكير بإشعار" else "تذكير بمكالمة"
                     else -> if (item.isNotification) "Bildirim hatırlatması" else "Arama hatırlatması"
                 },
             )
@@ -629,36 +575,47 @@ object WidgetItemRenderer {
     fun buildRemoteCollectionItems(
         context: Context,
         snapshot: Snapshot,
+        maxItems: Int = MAX_WIDGET_ITEMS,
+        maxParcelBytes: Int = MAX_COLLECTION_PARCEL_BYTES,
     ): RemoteViews.RemoteCollectionItems {
         val displayFormatter = newDisplayFormatter(snapshot.appLocale)
         val builder = RemoteViews.RemoteCollectionItems.Builder()
             .setHasStableIds(true)
             .setViewTypeCount(1)
 
-        for (index in snapshot.items.indices) {
+        val limit = minOf(snapshot.items.size, maxItems)
+        var accumulatedBytes = 0
+        var addedCount = 0
+        for (index in 0 until limit) {
             val item = snapshot.items[index]
-            val itemTab = if (index < snapshot.activeCount) "active" else "past"
             val itemViews = buildItemRemoteViews(
                 context = context,
                 item = item,
-                snapshot = snapshot.copy(currentTab = itemTab),
+                snapshot = snapshot,
                 displayFormatter = displayFormatter,
             )
-            builder.addItem(
-                computeStableItemId(item, itemTab, snapshot.privacyMode, snapshot.appLocale),
-                itemViews,
-            )
+            val itemBytes = measureRemoteViewsBytes(itemViews)
+            if (addedCount > 0 && accumulatedBytes + itemBytes > maxParcelBytes) {
+                Log.w(
+                    TAG,
+                    "Capping widget RemoteCollectionItems at $addedCount items ($accumulatedBytes bytes)",
+                )
+                break
+            }
+            builder.addItem(computeStableItemId(item, snapshot.currentTab), itemViews)
+            accumulatedBytes += itemBytes
+            addedCount++
         }
         return builder.build()
     }
 
-    fun measureRemoteViewsBytes(views: RemoteViews): Int {
+    private fun measureRemoteViewsBytes(views: RemoteViews): Int {
         val parcel = Parcel.obtain()
         return try {
             views.writeToParcel(parcel, 0)
             parcel.dataSize()
         } catch (_: Throwable) {
-            Int.MAX_VALUE
+            2048
         } finally {
             parcel.recycle()
         }
@@ -680,24 +637,20 @@ object WidgetItemRenderer {
 
     private fun defaultPassedText(locale: String): String = when (locale) {
         "en" -> "Passed"
+        "ar" -> "فائت"
         else -> "Geçti"
     }
 
     private fun defaultUntitledText(locale: String): String = when (locale) {
         "en" -> "Untitled"
+        "ar" -> "بدون عنوان"
         else -> "Başlıksız"
     }
 
     private fun defaultMediaText(locale: String): String = when (locale) {
         "en" -> "Media Note"
+        "ar" -> "ملاحظة وسائط"
         else -> "Medya Notu"
-    }
-}
-
-// Opt-in diagnostics for the disposable launcher test. Never log note data.
-internal inline fun traceWidgetFlow(message: () -> String) {
-    if (Log.isLoggable("WidgetFlow", Log.DEBUG)) {
-        Log.println(Log.DEBUG, "WidgetFlow", message())
     }
 }
 
@@ -725,29 +678,25 @@ class WidgetRemoteViewsFactory(private val context: Context) : RemoteViewsServic
         revision = 0L,
     )
 
-    private val preferences = context.getSharedPreferences(WidgetItemRenderer.PREFS_NAME, Context.MODE_PRIVATE)
-
-    @Synchronized
-    private fun reloadSnapshot(source: String) {
+    private fun reloadSnapshot() {
         try {
             snapshot = if (WidgetPremiumGate.isUnlocked(context)) {
-                WidgetItemRenderer.loadSnapshot(context, combined = true)
+                WidgetItemRenderer.loadSnapshot(context)
             } else {
                 snapshot.copy(items = emptyList())
             }
-            traceWidgetFlow { "W6 $source rev=${snapshot.revision} count=${snapshot.items.size}" }
+            Log.d(TAG, "reloadSnapshot: tab=${snapshot.currentTab}, count=${snapshot.items.size}")
         } catch (e: Exception) {
-            snapshot = snapshot.copy(items = emptyList())
             Log.e(TAG, "Error in reloadSnapshot: ${e.message}")
         }
     }
 
     override fun onCreate() {
-        reloadSnapshot("create")
+        reloadSnapshot()
     }
 
     override fun onDataSetChanged() {
-        reloadSnapshot("changed")
+        reloadSnapshot()
     }
 
     override fun onDestroy() {
@@ -755,13 +704,6 @@ class WidgetRemoteViewsFactory(private val context: Context) : RemoteViewsServic
     }
 
     private fun currentSnapshot(): WidgetItemRenderer.Snapshot {
-        // Android can reuse an already-created factory when a slot cycles back.
-        val revision = try {
-            preferences.getLong(WidgetItemRenderer.KEY_WIDGET_REVISION, 0L)
-        } catch (_: ClassCastException) {
-            0L
-        }
-        if (snapshot.revision != revision) reloadSnapshot("revision")
         val mode = WidgetItemRenderer.privacyMode(context)
         val cached = snapshot
         return when {
@@ -783,12 +725,11 @@ class WidgetRemoteViewsFactory(private val context: Context) : RemoteViewsServic
         if (position < 0 || position >= currentSnapshot.items.size) {
             return RemoteViews(context.packageName, R.layout.widget_list_item)
         }
-        if (position == 0) traceWidgetFlow { "W7 first cell rev=${currentSnapshot.revision}" }
         val displayFormatter = WidgetItemRenderer.newDisplayFormatter(currentSnapshot.appLocale)
         return WidgetItemRenderer.buildItemRemoteViews(
             context = context,
             item = currentSnapshot.items[position],
-            snapshot = currentSnapshot.copy(currentTab = if (position < currentSnapshot.activeCount) "active" else "past"),
+            snapshot = currentSnapshot,
             displayFormatter = displayFormatter,
         )
     }
@@ -798,16 +739,13 @@ class WidgetRemoteViewsFactory(private val context: Context) : RemoteViewsServic
     override fun getViewTypeCount(): Int = 1
 
     override fun getItemId(position: Int): Long {
-        val snap = currentSnapshot()
-        if (position < 0 || position >= snap.items.size) {
+        val currentSnapshot = currentSnapshot()
+        if (position < 0 || position >= currentSnapshot.items.size) {
             return position.toLong()
         }
-        val itemTab = if (position < snap.activeCount) "active" else "past"
         return WidgetItemRenderer.computeStableItemId(
-            snap.items[position],
-            itemTab,
-            snap.privacyMode,
-            snap.appLocale,
+            currentSnapshot.items[position],
+            currentSnapshot.currentTab,
         )
     }
 

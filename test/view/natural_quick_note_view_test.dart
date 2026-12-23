@@ -1,7 +1,5 @@
-import 'dart:convert';
-import 'dart:io';
-
 import 'package:flutter/services.dart';
+import 'package:clock_analog/view/settings_view/premium_page.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:clock_analog/services/premium_service.dart';
 import 'package:clock_analog/services/quick_note_preferences.dart';
@@ -91,7 +89,7 @@ void main() {
             initialText: 'yarın saat 10 faturayı öde',
             initialImagePaths: const ['shared/photo.jpg']));
     await tester.pumpAndSettle();
-    expect(find.byKey(const Key('premium-reward-dialog')), findsOneWidget);
+    expect(find.byType(PremiumPage), findsOneWidget);
     expect(find.byKey(const Key('natural_quick_note_input')), findsNothing);
     expect(find.byKey(const Key('natural_quick_note_save')), findsNothing);
     nav.currentState!.pop();
@@ -125,7 +123,7 @@ void main() {
     premium.allowed = true;
     nav.currentState!.pop();
     await tester.pumpAndSettle();
-    expect(find.byKey(const Key('premium-reward-dialog')), findsNothing);
+    expect(find.byType(PremiumPage), findsNothing);
     final input = tester
         .widget<TextField>(find.byKey(const Key('natural_quick_note_input')));
     expect(input.controller!.text, raw);
@@ -151,46 +149,6 @@ void main() {
     expect(note.links, ['https://example.com']);
   });
 
-  testWidgets('quick note hint starts closed and toggling keeps the draft',
-      (tester) async {
-    await tester.pumpWidget(MaterialApp(
-      home: BlocProvider(
-        create: (_) => NoteCubit(),
-        child: const NaturalQuickNoteView(),
-      ),
-    ));
-    await tester.pumpAndSettle();
-    final info = find.byKey(const Key('natural_quick_note_hint_toggle'));
-    final speed = find.byKey(const Key('quick_note_speed'));
-    final close = find.byIcon(Icons.close_rounded);
-    expect(
-        find.descendant(of: speed, matching: find.byIcon(Icons.speed_rounded)),
-        findsOneWidget);
-    expect(tester.getCenter(speed).dx, lessThan(tester.getCenter(info).dx));
-    expect(tester.getCenter(info).dx, lessThan(tester.getCenter(close).dx));
-    expect(tester.getCenter(info).dy, tester.getCenter(close).dy);
-    final hint = find.byKey(const Key('natural_quick_note_hint'));
-    final input = find.byKey(const Key('natural_quick_note_input'));
-    expect(hint, findsNothing);
-    Finder buttonIcon(IconData icon) =>
-        find.descendant(of: info, matching: find.byIcon(icon));
-    expect(tester.widget<IconButton>(info).color, isNull);
-    expect(find.byKey(const Key('quick_note_dictate')), findsOneWidget);
-    expect(buttonIcon(Icons.info_outline_rounded), findsOneWidget);
-    expect(buttonIcon(Icons.expand_more_rounded), findsNothing);
-    await tester.enterText(input, 'Toplantı');
-    await tester.tap(info);
-    await tester.pumpAndSettle();
-    expect(hint, findsOneWidget);
-    expect(buttonIcon(Icons.info_rounded), findsOneWidget);
-    expect(buttonIcon(Icons.expand_less_rounded), findsNothing);
-    await tester.tap(info);
-    await tester.pumpAndSettle();
-    expect(hint, findsNothing);
-    expect(buttonIcon(Icons.expand_more_rounded), findsNothing);
-    expect(tester.widget<TextField>(input).controller!.text, 'Toplantı');
-  });
-
   testWidgets('renders natural quick note controls and themed input', (
     tester,
   ) async {
@@ -210,16 +168,6 @@ void main() {
 
     expect(find.byType(Dialog), findsOneWidget);
     expect(find.byKey(const Key('natural_quick_note_input')), findsOneWidget);
-    final closeFinder = find.byKey(const Key('natural_quick_note_close'));
-    final close = tester.widget<IconButton>(closeFinder);
-    expect(close.constraints!.minWidth, 48);
-    expect(close.constraints!.minHeight, 48);
-    expect(
-        close.tooltip,
-        MaterialLocalizations.of(tester.element(closeFinder))
-            .closeButtonTooltip);
-    expect(find.byKey(const Key('natural_quick_note_close_surface')),
-        findsOneWidget);
     const deliveryKey = Key('natural_quick_note_delivery');
     final deliveryFrame = find.byWidgetPredicate(
       (widget) => widget is Neumorphic && widget.child?.key == deliveryKey,
@@ -541,68 +489,5 @@ void main() {
     expect(db.notes, hasLength(1));
     expect(db.notes.values.single.repeatDays, const [0]);
     expect(db.notes.values.single.alarmTime.hour, 9);
-  });
-
-  testWidgets(
-      'dialog neumorphic outer padding is zero and listView padding and clip are correct',
-      (
-    tester,
-  ) async {
-    await tester.pumpWidget(
-      MaterialApp(
-        home: BlocProvider(
-          create: (_) => NoteCubit(),
-          child: const NaturalQuickNoteView(),
-        ),
-      ),
-    );
-    await tester.pump();
-
-    final dialogNeumorphic = tester.widget<Neumorphic>(
-      find
-          .descendant(
-              of: find.byType(Dialog), matching: find.byType(Neumorphic))
-          .first,
-    );
-    expect(dialogNeumorphic.padding, EdgeInsets.zero);
-
-    final listView = tester.widget<ListView>(find.byType(ListView));
-    expect(listView.padding, const EdgeInsets.fromLTRB(20, 14, 20, 18));
-    expect(find.byType(ClipRRect), findsWidgets);
-
-    // Verify preview card sits strictly inside dialog bounds with shadow margin
-    await tester.enterText(
-      find.byKey(const Key('natural_quick_note_input')),
-      "bugün saat 15'te toplantı",
-    );
-    await tester.pump(const Duration(milliseconds: 300));
-    expect(find.byKey(const Key('natural_quick_note_preview')), findsOneWidget);
-
-    final dialogRect = tester.getRect(find.byType(Dialog));
-    final previewRect =
-        tester.getRect(find.byKey(const Key('natural_quick_note_preview')));
-    expect(previewRect.left >= dialogRect.left + 16, isTrue);
-    expect(previewRect.right <= dialogRect.right - 16, isTrue);
-    expect(tester.takeException(), isNull);
-  });
-
-  test('quick note hints keep the time and explain how to change it', () {
-    String hint(String language) {
-      final data = jsonDecode(
-        File('assets/translations/$language.json').readAsStringSync(),
-      ) as Map<String, dynamic>;
-      return (data['quickNote'] as Map<String, dynamic>)['hint'] as String;
-    }
-
-    final tr = hint('tr');
-    final en = hint('en');
-    expect(tr, isNot(contains('Hatırlatmayı tarih ve saatiyle yazın')));
-    expect(en, isNot(contains('Write a reminder with a date and time')));
-    expect(tr, contains('{time}'));
-    expect(en, contains('{time}'));
-    expect(tr, contains('ayarlardan değiştirilebilir.'));
-    expect(en, contains('in Settings.'));
-    expect(tr, endsWith('bildirim şeklinde hatırlatılır.'));
-    expect(en, endsWith('all but the first are delivered as notifications.'));
   });
 }

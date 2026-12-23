@@ -14,8 +14,9 @@ import 'package:file_picker/file_picker.dart';
 import 'package:clock_analog/model/note_model.dart';
 import 'package:clock_analog/model/template_contact.dart';
 import 'package:clock_analog/utils/repeat_utils.dart';
+import 'package:clock_analog/view/note_view/note_delivery_switch.dart';
 import 'package:clock_analog/services/quick_note_preferences.dart';
-import 'package:clock_analog/view/note_view/alarm_conflict_notice.dart';
+import 'package:clock_analog/services/trash_preferences.dart';
 import 'package:clock_analog/view/note_view/note_editor_time_presets.dart';
 import 'package:clock_analog/view/note_view/note_reader_voice_picker.dart';
 import 'package:clock_analog/services/audio_record_service.dart';
@@ -24,7 +25,7 @@ import 'package:clock_analog/services/voice_customization_service.dart';
 import 'package:clock_analog/view/common_widget/attachment_source_sheet.dart';
 import 'package:clock_analog/view/common_widget/neumorphic_pickers.dart';
 import 'package:clock_analog/view/common_widget/neumorphic_controls.dart';
-import 'package:clock_analog/view/common_widget/premium_badge.dart';
+import 'package:clock_analog/view/common_widget/note_content_info_banner.dart';
 import 'package:clock_analog/view/common_widget/premium_feature_gate.dart';
 import 'package:clock_analog/view/common_widget/ringtone_picker_widget.dart';
 import 'package:clock_analog/view/note_view/widgets/caller_avatar_calibration_dialog.dart';
@@ -47,24 +48,6 @@ class NoteEditorView extends StatefulWidget {
   const NoteEditorView(
       {super.key, this.existingNote, this.initialAction, this.premiumService});
 
-  /// Return the saved ID, or the viewed note's ID on back. Wait for the
-  /// transition so the highlight is visible for the full second.
-  static Future<String?> open(
-    NavigatorState navigator, {
-    NoteModel? existingNote,
-    String? initialAction,
-  }) async {
-    final route = MaterialPageRoute<String>(
-      builder: (_) => NoteEditorView(
-        existingNote: existingNote,
-        initialAction: initialAction,
-      ),
-    );
-    final savedId = await navigator.push(route);
-    await route.completed;
-    return savedId ?? existingNote?.id;
-  }
-
   @override
   State<NoteEditorView> createState() => _NoteEditorViewState();
 }
@@ -85,16 +68,13 @@ class _NoteEditorViewState extends State<NoteEditorView> {
   final FocusNode _contentFocusNode =
       FocusNode(); // Added focus node for content input
 
-  final GlobalKey _toolsKey = GlobalKey();
-  final GlobalKey _linksSectionKey = GlobalKey();
-  bool _addingLink = false;
+  final GlobalKey _voiceSectionKey = GlobalKey();
+  final GlobalKey _mediaSectionKey = GlobalKey();
+  final GlobalKey _linksSectionKey = GlobalKey(); // Added key for links section
 
   TemplateContact? _selectedContact;
   String? _customImagePath;
-  List<String> _voiceNotePaths = [];
-  String? get _voiceNotePath =>
-      _voiceNotePaths.isEmpty ? null : _voiceNotePaths.first;
-  int? _playingVoiceIndex;
+  String? _voiceNotePath;
   List<String> _imagePaths = [];
   List<String> _videoPaths = [];
   List<String> _links = [];
@@ -114,6 +94,8 @@ class _NoteEditorViewState extends State<NoteEditorView> {
   bool _isRecording = false;
   bool _isEditing = false;
   bool _isSaving = false;
+  bool _isDeleting = false;
+  String _initialCallerName = '';
   String?
       _audioFilePath; // For picked audio files (separate from voice recording)
   bool _isPlayingVoice = false; // Track voice note playback
@@ -141,8 +123,19 @@ class _NoteEditorViewState extends State<NoteEditorView> {
     _selectedContact = TemplateContacts.getById(userPrefs.defaultContactId) ??
         TemplateContacts.defaultContact;
     _callerNameController.text = _selectedContact?.name.tr() ?? '';
+    _initialCallerName = _callerNameController.text;
     if (widget.existingNote == null && userPrefs.defaultRingtonePath != null) {
       _ringtonePath = userPrefs.defaultRingtonePath;
+    }
+
+    // Auto-focus content field if new note and no specific action (like voice/camera)
+    if (widget.existingNote == null &&
+        widget.initialAction == null &&
+        userPrefs.autoFocusContentOnNewNote) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!mounted) return;
+        _contentFocusNode.requestFocus();
+      });
     }
 
     if (widget.existingNote != null) {
@@ -150,14 +143,20 @@ class _NoteEditorViewState extends State<NoteEditorView> {
       _loadExistingNote();
     }
 
+    // Widget'tan gelen aksiyonları işle (kamera veya ses kaydı)
+    // Kısa gecikme ekliyoruz çünkü:
+    //   1. Scroll'un çalışması için layout'un tamamen render olması gerekir
+    //   2. Kamera/ses izin diyaloglarının hemen açılması kullanıcı deneyimini iyileştirir
     if (widget.initialAction != null) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (!mounted) return;
+        // Kısa bekleme: Sayfa animasyonu tamamlansın, scroll hazır olsun
         _initialActionTimer = Timer(const Duration(milliseconds: 400), () {
           if (!mounted) return;
 
           if (widget.initialAction == 'voice') {
-            _scrollToSection(_toolsKey);
+            // Ses sekmesine scroll et ve kaydı başlat
+            _scrollToSection(_voiceSectionKey);
             _initialActionFollowupTimer = Timer(
               const Duration(milliseconds: 200),
               () {
@@ -165,7 +164,8 @@ class _NoteEditorViewState extends State<NoteEditorView> {
               },
             );
           } else if (widget.initialAction == 'camera') {
-            _scrollToSection(_toolsKey);
+            // Medya sekmesine scroll et ve kamerayı aç
+            _scrollToSection(_mediaSectionKey);
             _initialActionFollowupTimer = Timer(
               const Duration(milliseconds: 200),
               () {
@@ -173,7 +173,16 @@ class _NoteEditorViewState extends State<NoteEditorView> {
               },
             );
           } else if (widget.initialAction == 'link') {
-            _openLinkInput();
+            // Link sekmesine scroll et ve inputa odaklan
+            _scrollToSection(_linksSectionKey);
+            _initialActionFollowupTimer = Timer(
+              const Duration(milliseconds: 200),
+              () {
+                if (mounted) {
+                  FocusScope.of(context).requestFocus(_linkFocusNode);
+                }
+              },
+            );
           }
         });
       });
@@ -196,7 +205,7 @@ class _NoteEditorViewState extends State<NoteEditorView> {
     final note = widget.existingNote!;
     _titleController.text = note.title;
     _textContentController.text = note.textContent ?? '';
-    _voiceNotePaths = List<String>.from(note.allVoiceNotePaths);
+    _voiceNotePath = note.voiceNotePath;
     _imagePaths = List<String>.from(note.imagePaths ?? const <String>[]);
     _videoPaths = List<String>.from(note.videoPaths ?? const <String>[]);
     _links = List<String>.from(note.links ?? const <String>[]);
@@ -326,23 +335,6 @@ class _NoteEditorViewState extends State<NoteEditorView> {
     }
   }
 
-  void _openLinkInput() {
-    setState(() => _addingLink = true);
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (!mounted || !_addingLink) return;
-      _scrollToSection(_linksSectionKey);
-    });
-  }
-
-  void _toggleLinkInput() {
-    if (!_addingLink) {
-      _openLinkInput();
-      return;
-    }
-    _linkFocusNode.unfocus();
-    setState(() => _addingLink = false);
-  }
-
   Future<void> _startRecording() async {
     final started = await _audioService.startRecording();
     if (!mounted) return;
@@ -369,7 +361,7 @@ class _NoteEditorViewState extends State<NoteEditorView> {
     if (!mounted) return;
     if (path != null) {
       setState(() {
-        if (!_voiceNotePaths.contains(path)) _voiceNotePaths.add(path);
+        _voiceNotePath = path;
         _isRecording = false;
       });
     } else {
@@ -400,7 +392,7 @@ class _NoteEditorViewState extends State<NoteEditorView> {
         maxHeight: 2048,
         imageQuality: 90,
       );
-      if (result != null && mounted) {
+      if (result != null) {
         setState(() {
           _imagePaths.add(result.path);
         });
@@ -439,11 +431,6 @@ class _NoteEditorViewState extends State<NoteEditorView> {
   }
 
   Future<void> _pickCustomContactImage() async {
-    if (!await ensurePremiumAccess(Navigator.of(context),
-            service: widget.premiumService) ||
-        !mounted) {
-      return;
-    }
     final source = await _sourceSheet(
       trOrFallback('note.selectPhotoTitle', 'Fotoğraf Seç'),
       trOrFallback('note.takePhoto', 'Resim Çek'),
@@ -512,11 +499,6 @@ class _NoteEditorViewState extends State<NoteEditorView> {
   }
 
   Future<void> _recalibrateCurrentCustomImage() async {
-    if (!await ensurePremiumAccess(Navigator.of(context),
-            service: widget.premiumService) ||
-        !mounted) {
-      return;
-    }
     final currentPath = _customImagePath;
     if (currentPath == null || !mounted) return;
     final calibratedPath = await CallerAvatarCalibrationDialog.show(
@@ -534,11 +516,9 @@ class _NoteEditorViewState extends State<NoteEditorView> {
       _showLinkError('note.invalidLink', 'Geçersiz bağlantı');
       return;
     }
-    _linkFocusNode.unfocus();
     setState(() {
       _links.add(uri.toString());
       _linkController.clear();
-      _addingLink = false;
     });
   }
 
@@ -579,29 +559,161 @@ class _NoteEditorViewState extends State<NoteEditorView> {
     _thumbnailFutures.remove(removedPath);
   }
 
-  Future<void> _removeVoiceNoteAt(int index) async {
-    if (index < 0 || index >= _voiceNotePaths.length) return;
-    final path = _voiceNotePaths.removeAt(index);
+  void _removeVoiceNote() {
     setState(() {
-      _playingVoiceIndex = null;
-      _isPlayingVoice = false;
+      _voiceNotePath = null;
     });
-    await _audioService.stop();
-    if (widget.existingNote?.allVoiceNotePaths.contains(path) ?? false) return;
-    try {
-      final file = File(path);
-      final parent = file.parent;
-      if (parent.path.endsWith('${Platform.pathSeparator}voice_notes') &&
-          await file.exists()) {
-        await file.delete();
+  }
+
+  Future<void> _stopActiveAudio() async {
+    if (_isPlayingVoice || _isPlayingAudio) {
+      await _audioService.stop();
+      if (mounted) {
+        setState(() {
+          _isPlayingVoice = false;
+          _isPlayingAudio = false;
+        });
       }
-    } on FileSystemException {
-      // A missing/unavailable recording should not block note editing.
+    }
+    if (_isRecording) {
+      await _cancelRecording();
+    }
+  }
+
+  bool _hasDraftContent() {
+    final callerName = _callerNameController.text.trim();
+    final callerChanged =
+        callerName.isNotEmpty && callerName != _initialCallerName.trim();
+    return _titleController.text.trim().isNotEmpty ||
+        callerChanged ||
+        _textContentController.text.trim().isNotEmpty ||
+        _linkController.text.trim().isNotEmpty ||
+        _links.isNotEmpty ||
+        _imagePaths.isNotEmpty ||
+        _videoPaths.isNotEmpty ||
+        _voiceNotePath != null ||
+        _audioFilePath != null ||
+        _customImagePath != null ||
+        _isRecording;
+  }
+
+  Future<void> _confirmAndDeleteNote() async {
+    if (_isSaving || _isDeleting) return;
+    if (_isEditing && widget.existingNote != null) {
+      final trashEnabled = await TrashPreferences().enabled;
+      if (!mounted) return;
+      final confirmed = await showDialog<bool>(
+        context: context,
+        builder: (dialogContext) => AlertDialog(
+          title: Text('note.deleteTitle'.tr()),
+          content: Text(
+            (trashEnabled ? 'recovery.moveConfirm' : 'trash.delete_body').tr(),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(dialogContext, false),
+              child: Text('picker.cancel'.tr()),
+            ),
+            TextButton(
+              key: const Key('note_editor_delete_confirm'),
+              onPressed: () => Navigator.pop(dialogContext, true),
+              style: TextButton.styleFrom(foregroundColor: Colors.red.shade600),
+              child: Text('note.delete'.tr()),
+            ),
+          ],
+        ),
+      );
+      if (confirmed != true || !mounted) return;
+
+      setState(() => _isDeleting = true);
+      final messenger = ScaffoldMessenger.of(context);
+      final navigator = Navigator.of(context);
+      final cubit = context.read<NoteCubit>();
+      final noteId = widget.existingNote!.id;
+
+      await _stopActiveAudio();
+      final ok = await cubit.deleteNote(noteId);
+      if (!ok) {
+        if (mounted) setState(() => _isDeleting = false);
+        if (messenger.mounted) {
+          messenger.hideCurrentSnackBar();
+          messenger.showSnackBar(
+            SnackBar(content: Text('recovery.deleteFailed'.tr())),
+          );
+        }
+        return;
+      }
+
+      if (messenger.mounted) {
+        messenger.hideCurrentSnackBar();
+        messenger.showSnackBar(
+          SnackBar(
+            duration: const Duration(seconds: 8),
+            content: Text('recovery.deleted'.tr()),
+            action: cubit.canUndoDeletion(noteId)
+                ? SnackBarAction(
+                    label: 'recovery.undo'.tr(),
+                    onPressed: () async {
+                      var restored = false;
+                      try {
+                        restored = await cubit.restoreTrashedNote(noteId);
+                      } catch (_) {}
+                      if (!messenger.mounted) return;
+                      messenger.showSnackBar(
+                        SnackBar(
+                          content: Text(
+                            (restored
+                                    ? 'recovery.restored'
+                                    : 'recovery.restoreFailed')
+                                .tr(),
+                          ),
+                        ),
+                      );
+                    },
+                  )
+                : null,
+          ),
+        );
+      }
+      if (mounted) {
+        await navigator.maybePop(false);
+      }
+      return;
+    }
+
+    if (!_hasDraftContent()) {
+      await Navigator.of(context).maybePop(false);
+      return;
+    }
+
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: Text('note.discardDraftTitle'.tr()),
+        content: Text('note.discardDraftConfirm'.tr()),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext, false),
+            child: Text('picker.cancel'.tr()),
+          ),
+          TextButton(
+            key: const Key('note_editor_delete_confirm'),
+            onPressed: () => Navigator.pop(dialogContext, true),
+            style: TextButton.styleFrom(foregroundColor: Colors.red.shade600),
+            child: Text('note.delete'.tr()),
+          ),
+        ],
+      ),
+    );
+    if (confirmed == true && mounted) {
+      setState(() => _isDeleting = true);
+      await _stopActiveAudio();
+      if (mounted) Navigator.of(context).pop(false);
     }
   }
 
   Future<void> _saveNote() async {
-    if (_isSaving || !_formKey.currentState!.validate()) return;
+    if (_isSaving || _isDeleting || !_formKey.currentState!.validate()) return;
     if (_repeatType == 'weekly' && _selectedWeekDays.isEmpty) {
       ScaffoldMessenger.of(context)
           .showSnackBar(SnackBar(content: Text('note.selectDays'.tr())));
@@ -610,9 +722,8 @@ class _NoteEditorViewState extends State<NoteEditorView> {
 
     setState(() => _isSaving = true);
     try {
-      final savedId = await _persistNote();
-      if (savedId != null) {
-        if (mounted) Navigator.pop(context, savedId);
+      if (await _persistNote()) {
+        if (mounted) Navigator.pop(context);
         return;
       }
     } catch (error, stackTrace) {
@@ -628,7 +739,7 @@ class _NoteEditorViewState extends State<NoteEditorView> {
     }
   }
 
-  Future<String?> _persistNote() async {
+  Future<bool> _persistNote() async {
     final noteCubit = context.read<NoteCubit>();
     final contactId = _selectedContact?.id ?? TemplateContacts.customContactId;
     final contactName = _callerNameController.text.isNotEmpty
@@ -652,7 +763,7 @@ class _NoteEditorViewState extends State<NoteEditorView> {
             notificationImagePath: savedAvatarPath,
           )
         : await _callerAvatarService.prepare(selectedImagePath);
-    if (!mounted) return null;
+    if (!mounted) return false;
     final contactImagePath = preparedAvatar.displayImagePath;
     final notificationAvatarPath = preparedAvatar.notificationImagePath;
 
@@ -677,8 +788,7 @@ class _NoteEditorViewState extends State<NoteEditorView> {
         readerVoiceLocale: _readerVoiceLocale,
         clearReaderVoice: _readerVoiceName == null,
         voiceNotePath: _voiceNotePath,
-        voiceNotePaths: _voiceNotePaths.skip(1).toList(),
-        clearVoiceNotePath: _voiceNotePaths.isEmpty,
+        clearVoiceNotePath: _voiceNotePath == null,
         audioFilePath: _audioFilePath,
         clearAudioFilePath: _audioFilePath == null,
         imagePaths: _imagePaths.isNotEmpty ? _imagePaths : null,
@@ -705,9 +815,7 @@ class _NoteEditorViewState extends State<NoteEditorView> {
         clearTitleColorPalette: _titleColorPalette == null,
         updatedAt: DateTime.now(),
       );
-      final saved =
-          await noteCubit.updateNote(updatedNote, waitForAlarmSync: false);
-      return saved ? updatedNote.id : null;
+      return noteCubit.updateNote(updatedNote, waitForAlarmSync: false);
     }
 
     final note = await noteCubit.createNote(
@@ -718,7 +826,6 @@ class _NoteEditorViewState extends State<NoteEditorView> {
           ? _textContentController.text.trim()
           : null,
       voiceNotePath: _voiceNotePath,
-      voiceNotePaths: _voiceNotePaths.skip(1).toList(),
       audioFilePath: _audioFilePath,
       imagePaths: _imagePaths.isNotEmpty ? _imagePaths : null,
       videoPaths: _videoPaths.isNotEmpty ? _videoPaths : null,
@@ -736,7 +843,7 @@ class _NoteEditorViewState extends State<NoteEditorView> {
       colorPalette: _noteColorPalette,
       titleColorPalette: _titleColorPalette,
     );
-    return note?.id;
+    return note != null;
   }
 
   Widget _buildContactSelector() {
@@ -774,7 +881,6 @@ class _NoteEditorViewState extends State<NoteEditorView> {
           padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
           child: TextFormField(
             controller: _callerNameController,
-            onTapOutside: (_) => FocusManager.instance.primaryFocus?.unfocus(),
             minLines: 1,
             maxLines: 2,
             style: TextStyle(
@@ -847,7 +953,6 @@ class _NoteEditorViewState extends State<NoteEditorView> {
               Padding(
                 padding: const EdgeInsets.only(right: 16),
                 child: GestureDetector(
-                  key: const Key('editor-custom-caller'),
                   onTap: _pickCustomContactImage,
                   child: Neumorphic(
                     style: NeumorphicStyle(
@@ -921,16 +1026,15 @@ class _NoteEditorViewState extends State<NoteEditorView> {
                               ),
                             ),
                           const SizedBox(height: 8),
-                          PremiumLabel(
-                            service: widget.premiumService,
-                            child: Text(
-                              'contact.customLabel'.tr(),
-                              style: const TextStyle(
-                                  fontSize: 13, fontWeight: FontWeight.w500),
-                              textAlign: TextAlign.center,
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
+                          Text(
+                            'contact.customLabel'.tr(),
+                            style: const TextStyle(
+                              fontSize: 13,
+                              fontWeight: FontWeight.w500,
                             ),
+                            textAlign: TextAlign.center,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
                           ),
                         ],
                       ),
@@ -1049,24 +1153,18 @@ class _NoteEditorViewState extends State<NoteEditorView> {
     _audioService.stop();
   }
 
-  Future<void> _playVoiceNote([int index = 0]) async {
-    if (index >= _voiceNotePaths.length) return;
+  Future<void> _playVoiceNote() async {
+    if (_voiceNotePath == null) return;
     setState(() {
-      _playingVoiceIndex = index;
       _isPlayingVoice = true;
       _isPlayingAudio = false;
     });
-    await _audioService.play(_voiceNotePaths[index]);
+    await _audioService.play(_voiceNotePath!);
   }
 
   Future<void> _stopVoiceNote() async {
     await _audioService.stop();
-    if (mounted) {
-      setState(() {
-        _isPlayingVoice = false;
-        _playingVoiceIndex = null;
-      });
-    }
+    if (mounted) setState(() => _isPlayingVoice = false);
   }
 
   Future<void> _playAudioFile() async {
@@ -1122,18 +1220,51 @@ class _NoteEditorViewState extends State<NoteEditorView> {
     }
   }
 
-  Widget _buildVoiceAttachments() {
+  Widget _buildVoiceRecorder() {
     return Column(
       children: [
-        for (var i = 0; i < _voiceNotePaths.length; i++) ...[
+        if (_isRecording)
+          GestureDetector(
+            onTap: _stopRecording,
+            onLongPress: _cancelRecording,
+            child: Neumorphic(
+              style: NeumorphicStyle(
+                depth: -2,
+                intensity: 0.8,
+                color: Colors.red.shade50,
+                boxShape: NeumorphicBoxShape.roundRect(
+                  BorderRadius.circular(12),
+                ),
+                border: const NeumorphicBorder(color: Colors.red, width: 1),
+              ),
+              padding: const EdgeInsets.all(12),
+              child: Row(
+                children: [
+                  const NeumorphicIconBadge(
+                    icon: Icons.stop,
+                    iconColor: Colors.pinkAccent,
+                  ),
+                  const SizedBox(width: 12),
+                  Expanded(child: Text('note.recordStop'.tr())),
+                ],
+              ),
+            ),
+          )
+        else
+          AttachmentSourceButton(
+            icon: Icons.mic,
+            label: 'note.addVoiceNote'.tr(),
+            onPressed: _showVoiceSourcePicker,
+          ),
+        if (_voiceNotePath != null) ...[
           const SizedBox(height: 12),
           _buildVoiceAttachment(
-            path: _voiceNotePaths[i],
+            path: _voiceNotePath!,
             icon: Icons.mic,
-            playing: _isPlayingVoice && _playingVoiceIndex == i,
-            onPlay: () => _playVoiceNote(i),
+            playing: _isPlayingVoice,
+            onPlay: _playVoiceNote,
             onStop: _stopVoiceNote,
-            onRemove: () => _removeVoiceNoteAt(i),
+            onRemove: _removeVoiceNote,
           ),
         ],
         if (_audioFilePath != null) ...[
@@ -1208,10 +1339,86 @@ class _NoteEditorViewState extends State<NoteEditorView> {
     );
   }
 
-  Widget _buildMediaAttachments() {
+  Widget _buildMediaSection() {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
+        Text(
+          'note.addMedia'.tr(),
+          style: TextStyle(
+            fontSize: 16,
+            fontWeight: FontWeight.w600,
+            color: Theme.of(context).textTheme.bodyLarge?.color,
+          ),
+        ),
+        const SizedBox(height: 12),
+        Row(
+          children: [
+            Expanded(
+              child: NeumorphicButton(
+                onPressed: _pickImage,
+                style: NeumorphicStyle(
+                  depth: 4,
+                  intensity: 0.6,
+                  color: Theme.of(context).scaffoldBackgroundColor,
+                  boxShape: NeumorphicBoxShape.roundRect(
+                    BorderRadius.circular(12),
+                  ),
+                ),
+                child: Row(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    const NeumorphicIconBadge(
+                      icon: Icons.image,
+                      iconColor: Colors.pinkAccent,
+                    ),
+                    const SizedBox(width: 8),
+                    Flexible(
+                      child: Text(
+                        'note.image'.tr(),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+            const SizedBox(width: 12),
+            Expanded(
+              child: NeumorphicButton(
+                key: const ValueKey('editor-add-video'),
+                onPressed: _pickVideo,
+                style: NeumorphicStyle(
+                  depth: 4,
+                  intensity: 0.6,
+                  color: Theme.of(context).scaffoldBackgroundColor,
+                  boxShape: NeumorphicBoxShape.roundRect(
+                    BorderRadius.circular(12),
+                  ),
+                ),
+                child: Row(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    const NeumorphicIconBadge(
+                      icon: Icons.videocam,
+                      iconColor: Colors.pinkAccent,
+                    ),
+                    const SizedBox(width: 8),
+                    Flexible(
+                      child: Text(
+                        'note.video'.tr(),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ],
+        ),
+        // Show added media
         if (_imagePaths.isNotEmpty || _videoPaths.isNotEmpty) ...[
           const SizedBox(height: 12),
           SizedBox(
@@ -1335,54 +1542,53 @@ class _NoteEditorViewState extends State<NoteEditorView> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        if (_addingLink) ...[
-          const SizedBox(height: 12),
-          Row(
-            children: [
-              Expanded(
-                child: Neumorphic(
-                  style: NeumorphicStyle(
-                    depth: -4,
-                    intensity: 0.6,
-                    color: Theme.of(context).scaffoldBackgroundColor,
-                    boxShape: NeumorphicBoxShape.roundRect(
-                      BorderRadius.circular(12),
-                    ),
-                  ),
-                  padding: const EdgeInsets.symmetric(horizontal: 12),
-                  child: TextField(
-                    key: _linksSectionKey,
-                    focusNode: _linkFocusNode,
-                    onTapOutside: (_) => _linkFocusNode.unfocus(),
-                    keyboardType: TextInputType.url,
-                    textInputAction: TextInputAction.done,
-                    onSubmitted: (_) => _addLink(),
-                    controller: _linkController,
-                    decoration: InputDecoration(
-                      hintText: 'note.linkHint'.tr(),
-                      border: InputBorder.none,
-                      contentPadding: const EdgeInsets.symmetric(vertical: 12),
-                    ),
-                  ),
-                ),
-              ),
-              const SizedBox(width: 12),
-              NeumorphicButton(
-                onPressed: _addLink,
+        Text(
+          'note.links'.tr(),
+          style: TextStyle(
+            fontSize: 16,
+            fontWeight: FontWeight.w600,
+            color: Theme.of(context).textTheme.bodyLarge?.color,
+          ),
+        ),
+        const SizedBox(height: 12),
+        Row(
+          children: [
+            Expanded(
+              child: Neumorphic(
                 style: NeumorphicStyle(
-                  depth: 4,
+                  depth: -4,
                   intensity: 0.6,
                   color: Theme.of(context).scaffoldBackgroundColor,
-                  boxShape: NeumorphicBoxShape.circle(),
+                  boxShape: NeumorphicBoxShape.roundRect(
+                    BorderRadius.circular(12),
+                  ),
                 ),
-                padding: const EdgeInsets.all(12),
-                child: Icon(Icons.add,
-                    color: Colors.pinkAccent,
-                    semanticLabel: 'note.addLink'.tr()),
+                padding: const EdgeInsets.symmetric(horizontal: 12),
+                child: TextField(
+                  focusNode: _linkFocusNode,
+                  controller: _linkController,
+                  decoration: InputDecoration(
+                    hintText: 'note.linkHint'.tr(),
+                    border: InputBorder.none,
+                    contentPadding: const EdgeInsets.symmetric(vertical: 12),
+                  ),
+                ),
               ),
-            ],
-          ),
-        ],
+            ),
+            const SizedBox(width: 12),
+            NeumorphicButton(
+              onPressed: _addLink,
+              style: NeumorphicStyle(
+                depth: 4,
+                intensity: 0.6,
+                color: Theme.of(context).scaffoldBackgroundColor,
+                boxShape: NeumorphicBoxShape.circle(),
+              ),
+              padding: const EdgeInsets.all(12),
+              child: const Icon(Icons.add, color: Colors.pinkAccent),
+            ),
+          ],
+        ),
         if (_links.isNotEmpty) ...[
           const SizedBox(height: 12),
           ...List.generate(_links.length, (index) {
@@ -1428,7 +1634,8 @@ class _NoteEditorViewState extends State<NoteEditorView> {
     );
   }
 
-  void _showRepeatSelector() {
+  /// Build repeat selector with same style as alarm time section
+  Widget _buildRepeatSelector() {
     final repeatOptions = {
       'none': 'note.repeatNone'.tr(),
       'daily': 'note.repeatDaily'.tr(),
@@ -1442,167 +1649,219 @@ class _NoteEditorViewState extends State<NoteEditorView> {
       return DateFormat.E(context.locale.toString()).format(date);
     });
 
-    showModalBottomSheet<void>(
-      context: context,
-      backgroundColor: Theme.of(context).scaffoldBackgroundColor,
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
-      ),
-      builder: (context) => StatefulBuilder(
-        builder: (context, setModalState) => Padding(
-          padding: const EdgeInsets.all(20),
-          child: SingleChildScrollView(
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  'note.repeatTitle'.tr(),
-                  style: const TextStyle(
-                    fontSize: 18,
-                    fontWeight: FontWeight.w600,
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        NeumorphicButton(
+          key: const ValueKey('note-repeat-picker'),
+          onPressed: () {
+            showModalBottomSheet(
+              context: context,
+              backgroundColor: Theme.of(context).scaffoldBackgroundColor,
+              shape: const RoundedRectangleBorder(
+                borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+              ),
+              builder: (context) => StatefulBuilder(
+                builder: (context, setModalState) => Padding(
+                  padding: const EdgeInsets.all(20),
+                  child: SingleChildScrollView(
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          'note.repeatTitle'.tr(),
+                          style: const TextStyle(
+                            fontSize: 18,
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                        const SizedBox(height: 20),
+                        ...repeatOptions.entries.map(
+                          (entry) => Neumorphic(
+                            margin: const EdgeInsets.only(bottom: 8),
+                            style: NeumorphicStyle(
+                              depth: _repeatType == entry.key ? -2 : 2,
+                              color: Theme.of(context).scaffoldBackgroundColor,
+                              boxShape: NeumorphicBoxShape.roundRect(
+                                BorderRadius.circular(10),
+                              ),
+                            ),
+                            child: ListTile(
+                              title: Text(entry.value),
+                              trailing: _repeatType == entry.key
+                                  ? const Icon(
+                                      Icons.check,
+                                      color: Colors.pinkAccent,
+                                    )
+                                  : null,
+                              onTap: () {
+                                setState(() => _repeatType = entry.key);
+                                setModalState(() {});
+                                if (entry.key != 'weekly' &&
+                                    entry.key != 'monthly') {
+                                  Navigator.pop(context);
+                                }
+                              },
+                            ),
+                          ),
+                        ),
+                        // Show weekday picker for weekly option
+                        if (_repeatType == 'weekly') ...[
+                          const SizedBox(height: 16),
+                          Text(
+                            'note.selectDays'.tr(),
+                            style: const TextStyle(
+                              fontSize: 14,
+                              fontWeight: FontWeight.w500,
+                              color: Colors.grey,
+                            ),
+                          ),
+                          const SizedBox(height: 8),
+                          Wrap(
+                            spacing: 8,
+                            children: List.generate(7, (index) {
+                              final isSelected = _selectedWeekDays.contains(
+                                index,
+                              );
+                              return NeumorphicButton(
+                                onPressed: () {
+                                  setState(() {
+                                    if (isSelected) {
+                                      _selectedWeekDays.remove(index);
+                                    } else {
+                                      _selectedWeekDays.add(index);
+                                    }
+                                  });
+                                  setModalState(() {});
+                                },
+                                style: NeumorphicStyle(
+                                  depth: isSelected ? -2 : 2,
+                                  color: isSelected
+                                      ? Colors.pinkAccent.withValues(alpha: 0.2)
+                                      : Theme.of(context)
+                                          .scaffoldBackgroundColor,
+                                  boxShape: NeumorphicBoxShape.roundRect(
+                                    BorderRadius.circular(8),
+                                  ),
+                                ),
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 12,
+                                  vertical: 8,
+                                ),
+                                child: Text(
+                                  weekDays[index],
+                                  style: TextStyle(
+                                    color: isSelected
+                                        ? Colors.pinkAccent
+                                        : Theme.of(context)
+                                            .textTheme
+                                            .bodyLarge
+                                            ?.color
+                                            ?.withValues(alpha: 0.7),
+                                    fontWeight: isSelected
+                                        ? FontWeight.w600
+                                        : FontWeight.normal,
+                                  ),
+                                ),
+                              );
+                            }),
+                          ),
+                        ],
+                        if (_repeatType == 'monthly') ...[
+                          const SizedBox(height: 16),
+                          DropdownButtonFormField<int>(
+                            key: const ValueKey('note-monthly-day'),
+                            initialValue: _monthlyDay,
+                            decoration: InputDecoration(
+                              labelText: 'note.monthlyDay'.tr(),
+                              helperText: 'note.monthlyDayHelp'.tr(),
+                              helperMaxLines: 2,
+                            ),
+                            items: [
+                              for (var day = 1; day <= 31; day++)
+                                DropdownMenuItem(
+                                  value: day,
+                                  child: Text(_formatMonthDay(day)),
+                                ),
+                            ],
+                            onChanged: (day) {
+                              setState(() => _selectedMonthlyDay = day);
+                            },
+                          ),
+                        ],
+                        if (_repeatType == 'weekly' ||
+                            _repeatType == 'monthly') ...[
+                          const SizedBox(height: 16),
+                          Center(
+                            child: NeumorphicButton(
+                              onPressed: () => Navigator.pop(context),
+                              style: NeumorphicStyle(
+                                depth: 4,
+                                color: Colors.pinkAccent,
+                                boxShape: NeumorphicBoxShape.roundRect(
+                                  BorderRadius.circular(10),
+                                ),
+                              ),
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 32,
+                                vertical: 12,
+                              ),
+                              child: Text(
+                                'note.ok'.tr(),
+                                style: const TextStyle(color: Colors.white),
+                              ),
+                            ),
+                          ),
+                        ],
+                      ],
+                    ),
                   ),
                 ),
-                const SizedBox(height: 20),
-                ...repeatOptions.entries.map(
-                  (entry) => Neumorphic(
-                    margin: const EdgeInsets.only(bottom: 8),
-                    style: NeumorphicStyle(
-                      depth: _repeatType == entry.key ? -2 : 2,
-                      color: Theme.of(context).scaffoldBackgroundColor,
-                      boxShape: NeumorphicBoxShape.roundRect(
-                        BorderRadius.circular(10),
-                      ),
-                    ),
-                    child: ListTile(
-                      title: Text(entry.value),
-                      trailing: _repeatType == entry.key
-                          ? const Icon(
-                              Icons.check,
-                              color: Colors.pinkAccent,
-                            )
-                          : null,
-                      onTap: () {
-                        setState(() => _repeatType = entry.key);
-                        setModalState(() {});
-                        if (entry.key != 'weekly' && entry.key != 'monthly') {
-                          Navigator.pop(context);
-                        }
-                      },
-                    ),
-                  ),
-                ),
-                // Show weekday picker for weekly option
-                if (_repeatType == 'weekly') ...[
-                  const SizedBox(height: 16),
+              ),
+            );
+          },
+          style: NeumorphicStyle(
+            depth: 4,
+            intensity: 0.6,
+            color: Theme.of(context).scaffoldBackgroundColor,
+            boxShape: NeumorphicBoxShape.roundRect(BorderRadius.circular(12)),
+          ),
+          padding: const EdgeInsets.all(16),
+          child: Row(
+            children: [
+              NeumorphicIconBadge(
+                icon: Icons.repeat,
+                iconColor: Colors.pinkAccent,
+                size: 28,
+                iconSize: 20,
+              ),
+              const SizedBox(width: 12),
+              Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
                   Text(
-                    'note.selectDays'.tr(),
+                    'note.repeat'.tr(),
+                    style: const TextStyle(color: Colors.grey, fontSize: 12),
+                  ),
+                  Text(
+                    _getRepeatDisplayText(),
                     style: const TextStyle(
-                      fontSize: 14,
-                      fontWeight: FontWeight.w500,
-                      color: Colors.grey,
-                    ),
-                  ),
-                  const SizedBox(height: 8),
-                  Wrap(
-                    spacing: 8,
-                    children: List.generate(7, (index) {
-                      final isSelected = _selectedWeekDays.contains(
-                        index,
-                      );
-                      return NeumorphicButton(
-                        onPressed: () {
-                          setState(() {
-                            if (isSelected) {
-                              _selectedWeekDays.remove(index);
-                            } else {
-                              _selectedWeekDays.add(index);
-                            }
-                          });
-                          setModalState(() {});
-                        },
-                        style: NeumorphicStyle(
-                          depth: isSelected ? -2 : 2,
-                          color: isSelected
-                              ? Colors.pinkAccent.withValues(alpha: 0.2)
-                              : Theme.of(context).scaffoldBackgroundColor,
-                          boxShape: NeumorphicBoxShape.roundRect(
-                            BorderRadius.circular(8),
-                          ),
-                        ),
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 12,
-                          vertical: 8,
-                        ),
-                        child: Text(
-                          weekDays[index],
-                          style: TextStyle(
-                            color: isSelected
-                                ? Colors.pinkAccent
-                                : Theme.of(context)
-                                    .textTheme
-                                    .bodyLarge
-                                    ?.color
-                                    ?.withValues(alpha: 0.7),
-                            fontWeight: isSelected
-                                ? FontWeight.w600
-                                : FontWeight.normal,
-                          ),
-                        ),
-                      );
-                    }),
-                  ),
-                ],
-                if (_repeatType == 'monthly') ...[
-                  const SizedBox(height: 16),
-                  DropdownButtonFormField<int>(
-                    key: const ValueKey('note-monthly-day'),
-                    initialValue: _monthlyDay,
-                    decoration: InputDecoration(
-                      labelText: 'note.monthlyDay'.tr(),
-                      helperText: 'note.monthlyDayHelp'.tr(),
-                      helperMaxLines: 2,
-                    ),
-                    items: [
-                      for (var day = 1; day <= 31; day++)
-                        DropdownMenuItem(
-                          value: day,
-                          child: Text(_formatMonthDay(day)),
-                        ),
-                    ],
-                    onChanged: (day) {
-                      setState(() => _selectedMonthlyDay = day);
-                    },
-                  ),
-                ],
-                if (_repeatType == 'weekly' || _repeatType == 'monthly') ...[
-                  const SizedBox(height: 16),
-                  Center(
-                    child: NeumorphicButton(
-                      onPressed: () => Navigator.pop(context),
-                      style: NeumorphicStyle(
-                        depth: 4,
-                        color: Colors.pinkAccent,
-                        boxShape: NeumorphicBoxShape.roundRect(
-                          BorderRadius.circular(10),
-                        ),
-                      ),
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 32,
-                        vertical: 12,
-                      ),
-                      child: Text(
-                        'note.ok'.tr(),
-                        style: const TextStyle(color: Colors.white),
-                      ),
+                      fontSize: 16,
+                      fontWeight: FontWeight.w600,
                     ),
                   ),
                 ],
-              ],
-            ),
+              ),
+              const Spacer(),
+              const NeumorphicIconBadge(
+                icon: Icons.chevron_right,
+                iconColor: Colors.grey,
+              ),
+            ],
           ),
         ),
-      ),
+      ],
     );
   }
 
@@ -1685,6 +1944,124 @@ class _NoteEditorViewState extends State<NoteEditorView> {
     return prefs.noteTextColorPalette;
   }
 
+  Future<void> _showNoteColorPickerSheet(
+    UserCustomizationPreferences prefs,
+  ) async {
+    if (!await ensurePremiumAccess(Navigator.of(context),
+            service: widget.premiumService) ||
+        !mounted) {
+      return;
+    }
+    final activePalette = _resolveActivePalette(prefs);
+    final isUsingDefault =
+        _noteColorPalette == null || _noteColorPalette!.trim().isEmpty;
+    await showModalBottomSheet<void>(
+      context: context,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+      ),
+      builder: (sheetCtx) {
+        return SafeArea(
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(20, 16, 20, 20),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  children: [
+                    NeumorphicIconButton(
+                      icon: Icons.palette_rounded,
+                      iconColor: activePalette.swatch,
+                      size: 20,
+                      iconSize: 16,
+                    ),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            trOrFallback(
+                              'noteColor.perNoteTitle',
+                              'Bu Notun Rengi',
+                            ),
+                            style: const TextStyle(
+                              fontSize: 16,
+                              fontWeight: FontWeight.w700,
+                            ),
+                          ),
+                          const SizedBox(height: 2),
+                          Text(
+                            trOrFallback(
+                              'noteColor.perNoteSubtitle',
+                              'Sadece bu notun kart, düzenleyici ve arama ekranı rengini değiştirir.',
+                            ),
+                            style: TextStyle(
+                              fontSize: 11.5,
+                              color: Colors.grey.shade600,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 14),
+                Wrap(
+                  spacing: 10,
+                  runSpacing: 10,
+                  children: [
+                    NeumorphicIconButton(
+                      buttonKey: const Key('editor_color_default'),
+                      icon: Icons.auto_awesome_rounded,
+                      iconColor: prefs.noteTextColorPalette.swatch,
+                      tooltip: trOrFallback(
+                        'noteColor.useDefault',
+                        'Varsayılan',
+                      ),
+                      size: 20,
+                      iconSize: 16,
+                      depth: isUsingDefault ? -2 : 2,
+                      onPressed: () {
+                        HapticFeedback.selectionClick();
+                        setState(() => _noteColorPalette = null);
+                        if (sheetCtx.mounted) {
+                          Navigator.pop(sheetCtx);
+                        }
+                      },
+                    ),
+                    for (final palette in NoteTextColorPalette.values)
+                      NeumorphicColorSwatch(
+                        buttonKey: Key(
+                          'editor_color_${palette.storageValue}',
+                        ),
+                        color: palette.swatch,
+                        selected: !isUsingDefault && activePalette == palette,
+                        tooltip: trOrFallback(
+                          palette.labelKey,
+                          palette.fallbackLabel,
+                        ),
+                        onTap: () {
+                          HapticFeedback.selectionClick();
+                          setState(
+                            () => _noteColorPalette = palette.storageValue,
+                          );
+                          if (sheetCtx.mounted) {
+                            Navigator.pop(sheetCtx);
+                          }
+                        },
+                      ),
+                  ],
+                ),
+              ],
+            ),
+          ),
+        );
+      },
+    );
+  }
+
   void _applyEditorLinePrefix(String prefix) {
     final updated = InteractiveNoteParser.applyLinePrefix(
       _textContentController.value,
@@ -1693,6 +2070,7 @@ class _NoteEditorViewState extends State<NoteEditorView> {
     setState(() {
       _textContentController.value = updated;
     });
+    _contentFocusNode.requestFocus();
   }
 
   void _insertEditorSnippet(String snippet) {
@@ -1703,6 +2081,7 @@ class _NoteEditorViewState extends State<NoteEditorView> {
     setState(() {
       _textContentController.value = updated;
     });
+    _contentFocusNode.requestFocus();
   }
 
   Future<void> _showEmojiPicker() async {
@@ -1717,34 +2096,7 @@ class _NoteEditorViewState extends State<NoteEditorView> {
       _textContentController.value =
           InteractiveNoteParser.insertSnippet(value, emoji);
     });
-  }
-
-  // A multiline EditableText owns its vertical drag. Pass only the unused
-  // motion at a boundary to the page, not cursor or selection adjustments.
-  bool _forwardContentScroll(ScrollNotification event) {
-    if (event.depth != 0 ||
-        event.metrics.axis != Axis.vertical ||
-        !_scrollController.hasClients) {
-      return false;
-    }
-    final page = _scrollController.position;
-    if (event is OverscrollNotification &&
-        (event.dragDetails != null || event.velocity != 0)) {
-      page.pointerScroll(event.overscroll);
-      if (event.velocity != 0 && page is ScrollPositionWithSingleContext) {
-        page.goBallistic(event.velocity);
-      }
-      return true;
-    }
-    if (event is ScrollEndNotification &&
-        page is ScrollPositionWithSingleContext) {
-      final velocity = -(event.dragDetails?.primaryVelocity ?? 0);
-      if ((velocity > 0 && event.metrics.extentAfter == 0) ||
-          (velocity < 0 && event.metrics.extentBefore == 0)) {
-        page.goBallistic(velocity);
-      }
-    }
-    return false;
+    _contentFocusNode.requestFocus();
   }
 
   Widget _buildInteractiveContentEditor() {
@@ -1781,149 +2133,107 @@ class _NoteEditorViewState extends State<NoteEditorView> {
                 ),
               ],
             ),
-            const SizedBox(height: 8),
-            // Match the title color controls: compact inline swatches, no palette popup.
+            const SizedBox(height: 10),
+
+            // Interactive Markdown / Checklist / Color Formatting Toolbar
             SingleChildScrollView(
               scrollDirection: Axis.horizontal,
+              padding: const EdgeInsets.symmetric(vertical: 2),
               child: Row(
-                mainAxisAlignment: MainAxisAlignment.center,
+                crossAxisAlignment: CrossAxisAlignment.center,
                 children: [
-                  NeumorphicIconButton(
-                    buttonKey: const Key('editor_content_color_default'),
-                    icon: Icons.auto_awesome_rounded,
-                    iconColor: prefs.noteTextColorPalette.swatch,
-                    tooltip: trOrFallback('noteColor.useDefault', 'Varsayılan'),
-                    depth: _noteColorPalette == null ? -2 : 2,
-                    onPressed: () async {
-                      if (!await ensurePremiumAccess(Navigator.of(context),
-                              service: widget.premiumService) ||
-                          !mounted) {
-                        return;
-                      }
-                      setState(() => _noteColorPalette = null);
+                  _buildContentToolbarChip(
+                    key: const Key('note_editor_emoji_btn'),
+                    icon: Icons.emoji_emotions_outlined,
+                    label: 'noteInteractive.toolbarEmoji'.tr(),
+                    palette: palette,
+                    onTap: _showEmojiPicker,
+                  ),
+                  const SizedBox(width: 6),
+                  _buildContentToolbarChip(
+                    key: const Key('note_editor_expand_toggle'),
+                    icon: _isContentExpanded
+                        ? Icons.unfold_less_rounded
+                        : Icons.unfold_more_rounded,
+                    label: _isContentExpanded
+                        ? trOrFallback(
+                            'noteInteractive.collapseEditor',
+                            'Normal',
+                          )
+                        : trOrFallback(
+                            'noteInteractive.expandEditor',
+                            'Genişlet',
+                          ),
+                    palette: palette,
+                    active: _isContentExpanded,
+                    onTap: () => setState(
+                      () => _isContentExpanded = !_isContentExpanded,
+                    ),
+                  ),
+                  const SizedBox(width: 6),
+                  _buildContentToolbarChip(
+                    key: const Key('editor_note_color_btn'),
+                    isPremium: true,
+                    icon: Icons.palette_outlined,
+                    label: trOrFallback('noteInteractive.toolbarColor', 'Renk'),
+                    palette: palette,
+                    onTap: () => _showNoteColorPickerSheet(prefs),
+                  ),
+                  const SizedBox(width: 6),
+                  _buildContentToolbarChip(
+                    key: const Key('editor_toolbar_checklist'),
+                    icon: Icons.check_box_outlined,
+                    label: trOrFallback(
+                      'noteInteractive.toolbarChecklist',
+                      'Görev',
+                    ),
+                    palette: palette,
+                    onTap: () => _applyEditorLinePrefix('☐ '),
+                  ),
+                  const SizedBox(width: 6),
+                  _buildContentToolbarChip(
+                    key: const Key('editor_toolbar_bullet'),
+                    icon: Icons.format_list_bulleted_rounded,
+                    label: trOrFallback(
+                      'noteInteractive.toolbarBullet',
+                      'Madde',
+                    ),
+                    palette: palette,
+                    onTap: () => _applyEditorLinePrefix('• '),
+                  ),
+                  const SizedBox(width: 6),
+                  _buildContentToolbarChip(
+                    key: const Key('editor_toolbar_heading'),
+                    icon: Icons.title_rounded,
+                    label: trOrFallback(
+                      'noteInteractive.toolbarHeading',
+                      'Başlık',
+                    ),
+                    palette: palette,
+                    onTap: () => _applyEditorLinePrefix('# '),
+                  ),
+                  const SizedBox(width: 6),
+                  _buildContentToolbarChip(
+                    key: const Key('editor_toolbar_tag'),
+                    icon: Icons.tag_rounded,
+                    label: trOrFallback('noteInteractive.toolbarTag', 'Etiket'),
+                    palette: palette,
+                    onTap: () => _insertEditorSnippet('#'),
+                  ),
+                  const SizedBox(width: 6),
+                  _buildContentToolbarChip(
+                    key: const Key('editor_toolbar_time'),
+                    icon: Icons.schedule_rounded,
+                    label: trOrFallback('noteInteractive.toolbarTime', 'Saat'),
+                    palette: palette,
+                    onTap: () {
+                      final now = DateTime.now();
+                      final hh = now.hour.toString().padLeft(2, '0');
+                      final mm = now.minute.toString().padLeft(2, '0');
+                      _insertEditorSnippet('[$hh:$mm] ');
                     },
                   ),
-                  const SizedBox(width: 8),
-                  for (final colorOption in NoteTextColorPalette.values) ...[
-                    NeumorphicColorSwatch(
-                      key: Key(
-                          'editor_content_color_${colorOption.storageValue}'),
-                      color: colorOption.swatch,
-                      selected: _noteColorPalette == colorOption.storageValue,
-                      tooltip: trOrFallback(
-                          colorOption.labelKey, colorOption.fallbackLabel),
-                      onTap: () async {
-                        if (!await ensurePremiumAccess(Navigator.of(context),
-                                service: widget.premiumService) ||
-                            !mounted) {
-                          return;
-                        }
-                        setState(
-                            () => _noteColorPalette = colorOption.storageValue);
-                      },
-                    ),
-                    const SizedBox(width: 8),
-                  ],
                 ],
-              ),
-            ),
-            const SizedBox(height: 10),
-            // Formatting tools sit centered above the writing area.
-            Center(
-              child: SingleChildScrollView(
-                scrollDirection: Axis.horizontal,
-                padding: const EdgeInsets.symmetric(vertical: 2),
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  crossAxisAlignment: CrossAxisAlignment.center,
-                  children: [
-                    _buildContentToolbarChip(
-                      key: const Key('note_editor_emoji_btn'),
-                      icon: Icons.emoji_emotions_outlined,
-                      label: 'noteInteractive.toolbarEmoji'.tr(),
-                      palette: palette,
-                      onTap: _showEmojiPicker,
-                    ),
-                    const SizedBox(width: 6),
-                    _buildContentToolbarChip(
-                      key: const Key('note_editor_expand_toggle'),
-                      icon: _isContentExpanded
-                          ? Icons.unfold_less_rounded
-                          : Icons.unfold_more_rounded,
-                      label: _isContentExpanded
-                          ? trOrFallback(
-                              'noteInteractive.collapseEditor',
-                              'Normal',
-                            )
-                          : trOrFallback(
-                              'noteInteractive.expandEditor',
-                              'Genişlet',
-                            ),
-                      palette: palette,
-                      active: _isContentExpanded,
-                      onTap: () => setState(
-                        () => _isContentExpanded = !_isContentExpanded,
-                      ),
-                    ),
-                    const SizedBox(width: 6),
-                    _buildContentToolbarChip(
-                      key: const Key('editor_toolbar_checklist'),
-                      icon: Icons.check_box_outlined,
-                      label: trOrFallback(
-                        'noteInteractive.toolbarChecklist',
-                        'Görev',
-                      ),
-                      palette: palette,
-                      onTap: () => _applyEditorLinePrefix('☐ '),
-                    ),
-                    const SizedBox(width: 6),
-                    _buildContentToolbarChip(
-                      key: const Key('editor_toolbar_bullet'),
-                      icon: Icons.format_list_bulleted_rounded,
-                      label: trOrFallback(
-                        'noteInteractive.toolbarBullet',
-                        'Madde',
-                      ),
-                      palette: palette,
-                      onTap: () => _applyEditorLinePrefix('• '),
-                    ),
-                    const SizedBox(width: 6),
-                    _buildContentToolbarChip(
-                      key: const Key('editor_toolbar_heading'),
-                      icon: Icons.title_rounded,
-                      label: trOrFallback(
-                        'noteInteractive.toolbarHeading',
-                        'Başlık',
-                      ),
-                      palette: palette,
-                      onTap: () => _applyEditorLinePrefix('# '),
-                    ),
-                    const SizedBox(width: 6),
-                    _buildContentToolbarChip(
-                      key: const Key('editor_toolbar_tag'),
-                      icon: Icons.tag_rounded,
-                      label:
-                          trOrFallback('noteInteractive.toolbarTag', 'Etiket'),
-                      palette: palette,
-                      onTap: () => _insertEditorSnippet('#'),
-                    ),
-                    const SizedBox(width: 6),
-                    _buildContentToolbarChip(
-                      key: const Key('editor_toolbar_time'),
-                      icon: Icons.schedule_rounded,
-                      label:
-                          trOrFallback('noteInteractive.toolbarTime', 'Saat'),
-                      palette: palette,
-                      onTap: () {
-                        final now = DateTime.now();
-                        final hh = now.hour.toString().padLeft(2, '0');
-                        final mm = now.minute.toString().padLeft(2, '0');
-                        _insertEditorSnippet('[$hh:$mm] ');
-                      },
-                    ),
-                  ],
-                ),
               ),
             ),
             const SizedBox(height: 10),
@@ -1956,39 +2266,34 @@ class _NoteEditorViewState extends State<NoteEditorView> {
                   return Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      NotificationListener<ScrollNotification>(
-                        onNotification: _forwardContentScroll,
-                        child: TextFormField(
-                          onTapOutside: (_) => _contentFocusNode.unfocus(),
-                          scrollPhysics: const ClampingScrollPhysics(),
-                          key: const Key('note_editor_content_field'),
-                          controller: _textContentController,
-                          focusNode: _contentFocusNode,
-                          keyboardType: TextInputType.multiline,
-                          textInputAction: TextInputAction.newline,
-                          minLines: _isContentExpanded ? 14 : 8,
-                          maxLines: _isContentExpanded ? 24 : 16,
-                          cursorColor: accent,
-                          style: TextStyle(
-                            fontSize: 15.5,
-                            height: 1.55,
-                            color: textColor,
-                            fontWeight: FontWeight.w500,
+                      TextFormField(
+                        key: const Key('note_editor_content_field'),
+                        controller: _textContentController,
+                        focusNode: _contentFocusNode,
+                        keyboardType: TextInputType.multiline,
+                        textInputAction: TextInputAction.newline,
+                        minLines: _isContentExpanded ? 14 : 8,
+                        maxLines: _isContentExpanded ? 24 : 16,
+                        cursorColor: accent,
+                        style: TextStyle(
+                          fontSize: 15.5,
+                          height: 1.55,
+                          color: textColor,
+                          fontWeight: FontWeight.w500,
+                        ),
+                        decoration: InputDecoration(
+                          hintText: trOrFallback(
+                            'noteInteractive.contentHintRich',
+                            'Notunuzu buraya yazın (TTS ile okunacak).\n• Yapılacak madde eklemek için araç çubuğunu kullanın\n• #etiket, link veya telefon numarası otomatik tıklanır',
                           ),
-                          decoration: InputDecoration(
-                            hintText: trOrFallback(
-                              'noteInteractive.contentHintRich',
-                              'Notunuzu buraya yazın (TTS ile okunacak).\n• Yapılacak madde eklemek için araç çubuğunu kullanın\n• #etiket, link veya telefon numarası otomatik tıklanır',
-                            ),
-                            hintStyle: TextStyle(
-                              fontSize: 13.5,
-                              height: 1.45,
-                              color: textColor.withValues(alpha: 0.45),
-                            ),
-                            border: InputBorder.none,
-                            isCollapsed: false,
-                            contentPadding: EdgeInsets.zero,
+                          hintStyle: TextStyle(
+                            fontSize: 13.5,
+                            height: 1.45,
+                            color: textColor.withValues(alpha: 0.45),
                           ),
+                          border: InputBorder.none,
+                          isCollapsed: false,
+                          contentPadding: EdgeInsets.zero,
                         ),
                       ),
                       const SizedBox(height: 8),
@@ -2047,213 +2352,6 @@ class _NoteEditorViewState extends State<NoteEditorView> {
     );
   }
 
-  Widget _buildEditorTools() {
-    final isCall = _deliveryMode == NoteDeliveryMode.call;
-    final modeLabel =
-        (isCall ? 'note.deliveryCall' : 'note.deliveryNotification').tr();
-    final dateTime = DateFormat('d MMM yyyy, HH:mm', context.locale.toString())
-        .format(_alarmTime);
-    final repeat = _getRepeatDisplayText();
-    final voiceCount =
-        _voiceNotePaths.length + (_audioFilePath == null ? 0 : 1);
-
-    final schedule = Row(children: [
-      Expanded(
-          child: NeumorphicToolButton(
-        key: const Key('editor-alarm-time'),
-        icon: Icons.alarm_rounded,
-        label: 'note.alarmTime'.tr(),
-        detail: dateTime,
-        onPressed: _selectDateTime,
-      )),
-      Expanded(
-          flex: 2,
-          child: _morningTime == null || _eveningTime == null
-              ? const SizedBox.shrink()
-              : NoteEditorTimePresets(
-                  morningTime: _morningTime!,
-                  eveningTime: _eveningTime!,
-                  morningSelected: _morningPresetSelected == true,
-                  eveningSelected: _morningPresetSelected == false,
-                  onMorningChanged: (enabled) =>
-                      _toggleTimePreset(true, enabled),
-                  onEveningChanged: (enabled) =>
-                      _toggleTimePreset(false, enabled),
-                )),
-      Expanded(
-          child: NeumorphicToolButton(
-        key: const Key('note-repeat-picker'),
-        icon: Icons.repeat_rounded,
-        label: 'note.repeat'.tr(),
-        detail: repeat,
-        selected: _repeatType != 'none',
-        onPressed: _showRepeatSelector,
-      )),
-      Expanded(
-          child: NeumorphicToolButton(
-        key: const Key('editor-note-delivery'),
-        icon:
-            isCall ? Icons.phone_in_talk_rounded : Icons.notifications_outlined,
-        label: modeLabel,
-        detail:
-            (isCall ? 'note.deliveryCallHelp' : 'note.deliveryNotificationHelp')
-                .tr(),
-        selected: isCall,
-        onPressed: () => setState(() => _deliveryMode =
-            isCall ? NoteDeliveryMode.notification : NoteDeliveryMode.call),
-      )),
-      Expanded(
-          child: RingtonePickerWidget(
-        compact: true,
-        selectedRingtonePath: _ringtonePath,
-        onRingtoneSelected: (path) => setState(() => _ringtonePath = path),
-      )),
-      Expanded(
-          child: NeumorphicToolButton(
-        key: const Key('editor-note-pin'),
-        icon: _isPinned ? Icons.push_pin_rounded : Icons.push_pin_outlined,
-        label: 'note.pinToTop'.tr(),
-        selected: _isPinned,
-        onPressed: () => setState(() => _isPinned = !_isPinned),
-      )),
-    ]);
-    final attachments = Row(children: [
-      Expanded(
-          flex: 2,
-          child: NoteReaderVoicePicker(
-            name: _readerVoiceName,
-            locale: _readerVoiceLocale,
-            text: () => _textContentController.text.trim().isEmpty
-                ? _callerNameController.text
-                : _textContentController.text,
-            onChanged: (name, locale) => setState(() {
-              _readerVoiceName = name;
-              _readerVoiceLocale = locale;
-            }),
-          )),
-      Expanded(
-          child: NeumorphicToolButton(
-        key: const Key('editor-add-voice'),
-        icon: _isRecording ? Icons.stop_rounded : Icons.mic_none_rounded,
-        label:
-            (_isRecording ? 'note.recordStopHint' : 'note.addVoiceNote').tr(),
-        selected: _isRecording,
-        count: _isRecording ? 0 : voiceCount,
-        onPressed: _isRecording ? _stopRecording : _showVoiceSourcePicker,
-        onLongPress: _isRecording ? _cancelRecording : null,
-      )),
-      Expanded(
-          child: NeumorphicToolButton(
-        key: const Key('editor-add-image'),
-        icon: Icons.image_outlined,
-        label: 'note.image'.tr(),
-        count: _imagePaths.length,
-        onPressed: _pickImage,
-      )),
-      Expanded(
-          child: NeumorphicToolButton(
-        key: const Key('editor-add-video'),
-        icon: Icons.videocam_outlined,
-        label: 'note.video'.tr(),
-        count: _videoPaths.length,
-        onPressed: _pickVideo,
-      )),
-      Expanded(
-          child: NeumorphicToolButton(
-        key: const Key('editor-add-link'),
-        icon: Icons.link_rounded,
-        label: 'note.addLink'.tr(),
-        selected: _addingLink,
-        count: _links.length,
-        onPressed: _toggleLinkInput,
-      )),
-    ]);
-    return Column(
-      key: _toolsKey,
-      children: [
-        LayoutBuilder(builder: (context, constraints) {
-          // Preserve both groups' state when rotating or resizing the editor.
-          final singleRow =
-              constraints.maxWidth >= 13 * kMinInteractiveDimension;
-          final cell =
-              (constraints.maxWidth / (singleRow ? 13 : 7)).clamp(0.0, 60.0);
-          return Center(
-              child: Flex(
-            key: const Key('editor-tool-layout'),
-            direction: singleRow ? Axis.horizontal : Axis.vertical,
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              SizedBox(width: 7 * cell, child: schedule),
-              SizedBox(width: 6 * cell, child: attachments),
-            ],
-          ));
-        }),
-        const SizedBox(height: 6),
-        Text(
-          [
-            _isRecording ? 'note.recordStopHint'.tr() : dateTime,
-            if (!_isRecording) modeLabel,
-            if (!_isRecording && _repeatType != 'none') repeat
-          ].join(' · '),
-          key: const Key('editor-schedule-summary'),
-          textAlign: TextAlign.center,
-          style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                fontWeight: FontWeight.w600,
-                color: _isRecording ? Colors.pinkAccent : null,
-              ),
-        ),
-      ],
-    );
-  }
-
-  Widget _buildSaveButton() {
-    final theme = Theme.of(context);
-    return SafeArea(
-      top: false,
-      child: Semantics(
-        button: true,
-        enabled: !_isSaving,
-        child: NeumorphicButton(
-          key: const Key('note_editor_save_button'),
-          onPressed: _isSaving ? null : _saveNote,
-          style: NeumorphicStyle(
-            color: theme.scaffoldBackgroundColor,
-            depth: _isSaving ? -2 : 3,
-            intensity: 0.7,
-            boxShape: NeumorphicBoxShape.roundRect(BorderRadius.circular(16)),
-          ),
-          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
-          child: Row(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              if (_isSaving)
-                const SizedBox.square(
-                  dimension: 22,
-                  child: CircularProgressIndicator(
-                    strokeWidth: 2.5,
-                    color: Colors.pinkAccent,
-                  ),
-                )
-              else
-                const Icon(Icons.check_rounded,
-                    size: 22, color: Colors.pinkAccent),
-              const SizedBox(width: 10),
-              Flexible(
-                child: Text(
-                  'note.save'.tr(),
-                  textAlign: TextAlign.center,
-                  style: theme.textTheme.titleMedium?.copyWith(
-                    fontWeight: FontWeight.w700,
-                  ),
-                ),
-              ),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
-
   @override
   Widget build(BuildContext context) {
     return Scaffold(
@@ -2271,47 +2369,241 @@ class _NoteEditorViewState extends State<NoteEditorView> {
           ),
         ),
         centerTitle: true,
+        actions: [
+          Padding(
+            padding: const EdgeInsetsDirectional.only(end: 8),
+            child: Tooltip(
+              message: 'note.deleteTitle'.tr(),
+              child: TextButton.icon(
+                key: const Key('note_editor_delete_btn'),
+                onPressed:
+                    (_isSaving || _isDeleting) ? null : _confirmAndDeleteNote,
+                style: TextButton.styleFrom(
+                  foregroundColor: Colors.red.shade600,
+                  backgroundColor: Colors.red.shade600.withValues(alpha: 0.1),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 10,
+                    vertical: 6,
+                  ),
+                  minimumSize: const Size(0, 36),
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(20),
+                  ),
+                ),
+                icon: const Icon(Icons.delete_outline_rounded, size: 20),
+                label: ConstrainedBox(
+                  constraints: const BoxConstraints(maxWidth: 96),
+                  child: Text(
+                    'note.delete'.tr(),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ],
       ),
       body: Form(
         key: _formKey,
         child: SingleChildScrollView(
-          key: const Key('note-editor-page'),
           controller: _scrollController,
-          padding: EdgeInsets.symmetric(
-              horizontal: MediaQuery.sizeOf(context).width < 380 ? 12 : 20,
-              vertical: 20),
+          padding: const EdgeInsets.all(20),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
+              // Informational banner showing what can be added
+              if (!_isEditing &&
+                  VoiceCustomizationService().current.showInfoBannerInEditor)
+                const CollapsibleNoteContentInfoBanner(),
+
+              if (!_isEditing &&
+                  VoiceCustomizationService().current.showInfoBannerInEditor)
+                const SizedBox(height: 20),
+
               _buildContactSelector(),
               const SizedBox(height: 24),
               _buildInteractiveContentEditor(),
               const SizedBox(height: 12),
-              _buildEditorTools(),
-              if (_deliveryMode == NoteDeliveryMode.call &&
-                  (widget.existingNote == null ||
-                      shouldEnableEditedNote(widget.existingNote!,
-                          alarmTime: _alarmTime,
-                          repeatDays: _repeatDays,
-                          monthlyDay:
-                              _repeatType == 'monthly' ? _monthlyDay : null)))
-                AlarmConflictNotice(
-                  alarmTime: _alarmTime,
-                  noteId: widget.existingNote?.id,
-                  repeatDays: _repeatDays,
-                  monthlyDay: _repeatType == 'monthly' ? _monthlyDay : null,
+              NoteReaderVoicePicker(
+                name: _readerVoiceName,
+                locale: _readerVoiceLocale,
+                text: () => _textContentController.text.trim().isEmpty
+                    ? _callerNameController.text
+                    : _textContentController.text,
+                onChanged: (name, locale) => setState(() {
+                  _readerVoiceName = name;
+                  _readerVoiceLocale = locale;
+                }),
+              ),
+              const SizedBox(height: 12),
+              NoteDeliverySwitch(
+                key: const ValueKey('editor-note-delivery'),
+                mode: _deliveryMode,
+                onChanged: (mode) => setState(() => _deliveryMode = mode),
+              ),
+              SwitchListTile(
+                key: const ValueKey('editor-note-pin'),
+                contentPadding: EdgeInsets.zero,
+                title: Text('note.pinToTop'.tr()),
+                value: _isPinned,
+                onChanged: (pinned) => setState(() => _isPinned = pinned),
+              ),
+              const SizedBox(height: 24),
+              NeumorphicButton(
+                onPressed: _selectDateTime,
+                style: NeumorphicStyle(
+                  depth: 4,
+                  intensity: 0.6,
+                  color: Theme.of(context).scaffoldBackgroundColor,
+                  boxShape: NeumorphicBoxShape.roundRect(
+                    BorderRadius.circular(12),
+                  ),
                 ),
-              if (_addingLink || _links.isNotEmpty) _buildLinksSection(),
-              if (_imagePaths.isNotEmpty || _videoPaths.isNotEmpty)
-                _buildMediaAttachments(),
-              if (_voiceNotePaths.isNotEmpty || _audioFilePath != null)
-                _buildVoiceAttachments(),
-              const SizedBox(height: 20),
-              _buildSaveButton(),
+                padding: const EdgeInsets.all(16),
+                child: Row(
+                  children: [
+                    const NeumorphicIconBadge(
+                      icon: Icons.alarm,
+                      iconColor: Colors.pinkAccent,
+                    ),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            'note.alarmTime'.tr(),
+                            style: const TextStyle(
+                              color: Colors.grey,
+                              fontSize: 12,
+                            ),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                          Text(
+                            DateFormat(
+                              'd MMM yyyy, HH:mm',
+                              context.locale.toString(),
+                            ).format(_alarmTime),
+                            style: const TextStyle(
+                              fontSize: 16,
+                              fontWeight: FontWeight.w600,
+                            ),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                        ],
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    const Icon(Icons.chevron_right, color: Colors.grey),
+                  ],
+                ),
+              ),
+
+              const SizedBox(height: 24),
+
+              if (_morningTime != null && _eveningTime != null) ...[
+                NoteEditorTimePresets(
+                  morningTime: _morningTime!,
+                  eveningTime: _eveningTime!,
+                  morningSelected: _morningPresetSelected == true,
+                  eveningSelected: _morningPresetSelected == false,
+                  onMorningChanged: (enabled) =>
+                      _toggleTimePreset(true, enabled),
+                  onEveningChanged: (enabled) =>
+                      _toggleTimePreset(false, enabled),
+                ),
+                const SizedBox(height: 24),
+              ],
+              _buildRepeatSelector(),
+
+              const SizedBox(height: 24),
+
+              // Voice recorder
+              Container(key: _voiceSectionKey, child: _buildVoiceRecorder()),
+
+              const SizedBox(height: 24),
+
+              // Media section
+              Container(key: _mediaSectionKey, child: _buildMediaSection()),
+
+              const SizedBox(height: 24),
+
+              // Ringtone picker
+              RingtonePickerWidget(
+                compact: true,
+                selectedRingtonePath: _ringtonePath,
+                onRingtoneSelected: (path) {
+                  setState(() => _ringtonePath = path);
+                },
+              ),
+
+              const SizedBox(height: 24),
+
+              // Links section
+              Container(key: _linksSectionKey, child: _buildLinksSection()),
+
+              const SizedBox(height: 88), // Extra space for FAB
             ],
           ),
         ),
       ),
+      floatingActionButton: Padding(
+        padding: const EdgeInsets.only(bottom: 12),
+        child: Semantics(
+          button: true,
+          label: 'note.save'.tr(),
+          child: Tooltip(
+            message: 'note.save'.tr(),
+            child: Neumorphic(
+              key: const Key('note_editor_save_fab'),
+              style: const NeumorphicStyle(
+                depth: 4,
+                intensity: 0.7,
+                color: Colors.pinkAccent,
+                boxShape: NeumorphicBoxShape.circle(),
+              ),
+              child: Material(
+                type: MaterialType.transparency,
+                child: InkWell(
+                  customBorder: const CircleBorder(),
+                  onTap: (_isSaving || _isDeleting) ? null : _saveNote,
+                  child: Container(
+                    width: 56,
+                    height: 56,
+                    decoration: const BoxDecoration(
+                      shape: BoxShape.circle,
+                      gradient: LinearGradient(
+                        begin: Alignment.topLeft,
+                        end: Alignment.bottomRight,
+                        colors: [Colors.pinkAccent, Colors.deepOrange],
+                      ),
+                    ),
+                    child: _isSaving
+                        ? const Center(
+                            child: SizedBox.square(
+                              dimension: 24,
+                              child: CircularProgressIndicator(
+                                strokeWidth: 2,
+                                color: Colors.white,
+                              ),
+                            ),
+                          )
+                        : const Icon(
+                            Icons.check,
+                            color: Colors.white,
+                            size: 28,
+                          ),
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+      floatingActionButtonLocation: FloatingActionButtonLocation.endFloat,
     );
   }
 }

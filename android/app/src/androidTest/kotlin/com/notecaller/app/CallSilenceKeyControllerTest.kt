@@ -17,26 +17,6 @@ import org.junit.Test
 
 class CallSilenceKeyControllerTest {
     @Test
-    fun volumeDownMutesBeforeFlutterListensAndDoesNotConsumeLaterPresses() {
-        var ringing = true
-        withController(silenceActiveCall = {
-            val wasRinging = ringing
-            ringing = false
-            wasRinging
-        }) { controller, messenger, prefs ->
-            prefs.edit().putString("flutter.pref_call_silence_key", "volumeDown").commit()
-            val down = KeyEvent(KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_VOLUME_DOWN)
-            assertFalse(controller.dispatchKeyEvent(KeyEvent(KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_VOLUME_UP)))
-            assertTrue(ringing)
-            assertTrue(controller.dispatchKeyEvent(down))
-            assertFalse(ringing)
-            assertTrue(controller.dispatchKeyEvent(KeyEvent(KeyEvent.ACTION_UP, KeyEvent.KEYCODE_VOLUME_DOWN)))
-            assertFalse(controller.dispatchKeyEvent(down))
-            assertTrue(messenger.keys.isEmpty())
-        }
-    }
-
-    @Test
     fun assignedPressDispatchesOnceAndConsumesReleaseAfterListeningStops() = withController { controller, messenger, prefs ->
         prefs.edit().putString("flutter.pref_call_silence_key", "volumeDown").commit()
         val down = KeyEvent(KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_VOLUME_DOWN)
@@ -71,10 +51,7 @@ class CallSilenceKeyControllerTest {
         assertEquals(listOf("volumeMute", "volumeMute"), messenger.keys)
     }
 
-    private fun withController(
-        silenceActiveCall: () -> Boolean = { false },
-        block: (CallSilenceKeyController, TestMessenger, SharedPreferences) -> Unit,
-    ) {
+    private fun withController(block: (CallSilenceKeyController, TestMessenger, SharedPreferences) -> Unit) {
         val instrumentation = InstrumentationRegistry.getInstrumentation()
         val appContext = instrumentation.targetContext
         val prefs = appContext.getSharedPreferences("call_silence_test_${UUID.randomUUID()}", Context.MODE_PRIVATE)
@@ -83,7 +60,7 @@ class CallSilenceKeyControllerTest {
         }
         instrumentation.runOnMainSync {
             val messenger = TestMessenger()
-            val controller = CallSilenceKeyController(isolatedContext, messenger, silenceActiveCall)
+            val controller = CallSilenceKeyController(isolatedContext, messenger)
             try {
                 block(controller, messenger, prefs)
             } finally {

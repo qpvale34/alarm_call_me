@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="utf-8"?>
+<layer-list xmlns:android="http://schemas.android.com/apk/res/android">
+    <!-- Dark Shadow (Bottom-Right) -->
+    <!-- Offset to the right and bottom -->
+    <item android:left="5dp" android:top="5dp" android:right="0dp" android:bottom="0dp">
+        <shape android:shape="rectangle">
+            <solid android:color="#A3B1C6" />
+            <corners android:radius="999dp" />
+        </shape>
+    </item>
+    
+    <!-- Light Highlight (Top-Left) -->
+    <!-- Offset to the left and top -->
+    <item android:left="0dp" android:top="0dp" android:right="5dp" android:bottom="5dp">
+        <shape android:shape="rectangle">
+            <solid android:color="#FFFFFF" />
+            <corners android:radius="999dp" />
+        </shape>
+    </item>
+    
+    <!-- Main Surface (Background) with padding to reveal shadows -->
+    <!-- Inset equally to sit in the middle -->
+    <item android:left="2dp" android:top="2dp" android:right="2dp" android:bottom="2dp">
+        <shape android:shape="rectangle">
+            <solid android:color="#E0E5EC" />
+            <corners android:radius="999dp" />
+        </shape>
+    </item>
+</layer-list>

@@ -88,8 +88,6 @@ PurchaseDetails _purchase(
         status == PurchaseStatus.purchased || status == PurchaseStatus.restored;
 }
 
-const _testOwnerCode = 'owner-code-test-fixture';
-
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
@@ -104,7 +102,6 @@ void main() {
     widgetUpdates = [];
     premium = PremiumService(
       billing: billing,
-      ownerCode: _testOwnerCode,
       purchaseProductId: _productId,
       publishEntitlement: (unlocked) async => widgetUpdates.add(unlocked),
     );
@@ -121,43 +118,13 @@ void main() {
     await Future<void>.delayed(Duration.zero);
   }
 
-  test('rejects owner unlock when no owner code is configured', () async {
-    final unconfigured = PremiumService(
-      purchaseProductId: '',
-      ownerCode: '',
-      publishEntitlement: (_) async {},
-    );
-    addTearDown(unconfigured.dispose);
-
-    expect(unconfigured.ownerCodeAvailable, isFalse);
-    expect(await unconfigured.unlockWithOwnerCode(''), isFalse);
-    expect(await unconfigured.unlockWithOwnerCode(_testOwnerCode), isFalse);
-    expect(unconfigured.unlocked, isFalse);
-  });
-
-  test('default dev owner code 123456 unlocks and rejects invalid codes',
-      () async {
-    final defaultService = PremiumService(
-      purchaseProductId: '',
-      publishEntitlement: (unlocked) async => widgetUpdates.add(unlocked),
-    );
-    addTearDown(defaultService.dispose);
-
-    await defaultService.initialize();
-    expect(defaultService.ownerCodeAvailable, isTrue);
-    expect(await defaultService.unlockWithOwnerCode('000000'), isFalse);
-    expect(defaultService.unlocked, isFalse);
-    expect(await defaultService.unlockWithOwnerCode('123456'), isTrue);
-    expect(defaultService.unlocked, isTrue);
-  });
-
   test('wrong code preserves lock, demo code persists and refreshes widgets',
       () async {
     await premium.initialize();
     expect(widgetUpdates, [false]);
     expect(await premium.unlockWithOwnerCode('000000'), isFalse);
     expect(premium.unlocked, isFalse);
-    expect(await premium.unlockWithOwnerCode(_testOwnerCode), isTrue);
+    expect(await premium.unlockWithOwnerCode('123456'), isTrue);
     expect(widgetUpdates, [false, true]);
 
     final restarted = PremiumService(
@@ -234,66 +201,6 @@ void main() {
     expect(premium.price, billing.product.price);
   });
 
-  test('the development APK uses both sample units and cannot take payments',
-      () {
-    final units = AdPolicy.resolveAndroidUnits(
-      appId: AdPolicy.testAppId,
-      bannerId: '',
-      rewardedId: '',
-      testAds: true,
-      release: true,
-    );
-    expect(units.banner, AdPolicy.testBannerId);
-    expect(units.rewarded, AdPolicy.testRewardedId);
-    final demo = PremiumService(purchaseProductId: 'premium');
-    addTearDown(demo.dispose);
-    expect(demo.playConfigured, isFalse);
-  });
-
-  test('test and live ad IDs cannot be mixed', () {
-    const publisher = 'ca-app-pub-1000000000000000';
-    const app = '$publisher~1000000000';
-    const banner = '$publisher/2000000000';
-    const reward = '$publisher/3000000000';
-    const disabled = (banner: null, rewarded: null);
-    expect(
-        AdPolicy.resolveAndroidUnits(
-          appId: app,
-          bannerId: banner,
-          rewardedId: reward,
-          testAds: true,
-          release: true,
-        ),
-        disabled);
-    expect(
-        AdPolicy.resolveAndroidUnits(
-          appId: AdPolicy.testAppId,
-          bannerId: AdPolicy.testBannerId,
-          rewardedId: AdPolicy.testRewardedId,
-          testAds: false,
-          release: true,
-        ),
-        disabled);
-    expect(
-        AdPolicy.resolveAndroidUnits(
-          appId: app,
-          bannerId: banner,
-          rewardedId: reward,
-          testAds: false,
-          release: true,
-        ),
-        (banner: banner, rewarded: reward));
-    expect(
-        AdPolicy.resolveAndroidUnits(
-          appId: app,
-          bannerId: banner,
-          rewardedId: banner,
-          testAds: false,
-          release: true,
-        ).rewarded,
-        isNull);
-  });
-
   test('ads require free browsing and consent', () {
     for (final unlocked in [true, false]) {
       for (final browse in [true, false]) {
@@ -310,7 +217,6 @@ void main() {
       }
     }
     expect(AdPolicy.androidBannerId, AdPolicy.testBannerId);
-    expect(AdPolicy.androidRewardedId, AdPolicy.testRewardedId);
   });
 
   test('locked widget route opens Premium and preserves natural note shares',

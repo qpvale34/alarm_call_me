@@ -5,11 +5,8 @@ import 'package:clock_analog/view/common_widget/premium_feature_gate.dart';
 import 'dart:async';
 import 'dart:io';
 import 'package:alarm/alarm.dart';
-import 'package:alarm/service/alarm_storage.dart';
 import 'package:clock_analog/core/security/security_guard.dart';
 import 'package:clock_analog/services/alarm_coordinator.dart';
-import 'package:clock_analog/services/alarm_minute_conflict.dart';
-import 'package:clock_analog/services/app_language.dart';
 import 'package:clock_analog/services/call_occurrence_repository.dart';
 import 'package:clock_analog/services/call_notification_service.dart';
 import 'package:clock_analog/services/caller_avatar_service.dart';
@@ -32,9 +29,7 @@ import 'package:clock_analog/view/call_view/incoming_call_screen.dart';
 import 'package:clock_analog/view/home_view/home_view.dart';
 import 'package:clock_analog/view/note_view/note_editor_view.dart';
 import 'package:clock_analog/view/note_view/natural_quick_note_view.dart';
-import 'package:clock_analog/view/note_view/quick_voice_note_view.dart';
 import 'package:clock_analog/view/settings_view/premium_page.dart';
-import 'package:clock_analog/view/settings_view/reminder_setup_page.dart';
 import 'package:clock_analog/view_model/bloc/note_bloc/note_cubit.dart';
 import 'package:clock_analog/core/logger.dart';
 import 'package:clock_analog/core/performance_trace.dart';
@@ -48,7 +43,6 @@ import 'package:clock_analog/view_model/bloc/theme_bloc/theme_cubit.dart';
 import 'package:flutter_neumorphic_plus/flutter_neumorphic.dart';
 import 'package:intl/date_symbol_data_local.dart';
 import 'package:easy_localization/easy_localization.dart';
-import 'package:shared_preferences/shared_preferences.dart';
 
 @pragma('vm:entry-point')
 void main() async {
@@ -56,7 +50,6 @@ void main() async {
   PaintingBinding.instance.imageCache.maximumSize = 100;
   PaintingBinding.instance.imageCache.maximumSizeBytes = 35 << 20;
   final startupSpan = PerformanceTrace.start('cold_start_to_first_frame');
-  final initialLocale = await AppLanguage.load(initialize: true);
   await Future.wait([
     EasyLocalization.ensureInitialized(),
     initializeDateFormatting('tr_TR', null),
@@ -70,17 +63,15 @@ void main() async {
       supportedLocales: const [
         Locale('tr'),
         Locale('en'),
+        Locale('ar'),
       ],
       path: 'assets/translations',
-      fallbackLocale: initialLocale,
-      startLocale: initialLocale,
+      fallbackLocale: const Locale('tr'),
+      startLocale: const Locale('tr'),
       child: const MyApp(),
     ),
   );
-  WidgetsBinding.instance.addPostFrameCallback((_) {
-    startupSpan.end();
-    unawaited(AppLanguage.syncAndroid(initialLocale));
-  });
+  WidgetsBinding.instance.addPostFrameCallback((_) => startupSpan.end());
 }
 
 class MyApp extends StatefulWidget {
@@ -102,7 +93,6 @@ class _MyAppState extends State<MyApp> with WidgetsBindingObserver {
   late final CallOccurrenceRepository _callOccurrenceRepository =
       CallOccurrenceRepository(database: _noteDbHelper);
   final GlobalKey<NavigatorState> _navigatorKey = GlobalKey<NavigatorState>();
-  final _homeKey = GlobalKey<HomeScreenState>();
   final Completer<void> _navigatorReady = Completer<void>();
   final ValueNotifier<bool> _isAppInBackground = ValueNotifier<bool>(false);
   final ValueNotifier<bool> _privacyCallActive = ValueNotifier<bool>(false);
@@ -135,9 +125,7 @@ class _MyAppState extends State<MyApp> with WidgetsBindingObserver {
     // "onWidgetClicked" metodunu dinle (uygulama arkaplandayken widget tıklamaları)
     _widgetChannel.setMethodCallHandler((call) async {
       AppLogger.log("📱 MethodChannel event: ${call.method}");
-      if (call.method == 'quickNotePending') {
-        await _takeQuickNote();
-      } else if (call.method == 'onWidgetClicked') {
+      if (call.method == 'onWidgetClicked') {
         final args = call.arguments;
         final uriStr = args as String?;
         if (uriStr != null) {
@@ -148,16 +136,16 @@ class _MyAppState extends State<MyApp> with WidgetsBindingObserver {
     });
 
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      final initialUri = _consumeInitialUri();
-      unawaited(_bootstrapAfterFirstFrame(initialUri));
+      unawaited(_consumeInitialUri());
+      unawaited(_bootstrapAfterFirstFrame());
     });
   }
 
-  Future<void> _bootstrapAfterFirstFrame(Future<void> initialUri) async {
+  Future<void> _bootstrapAfterFirstFrame() async {
     final span = PerformanceTrace.start('post_frame_bootstrap');
     try {
       unawaited(LegacyVoicePackCleanup.remove());
-      final widgetNavigationReady = _initHomeWidgetNavigation(initialUri);
+      unawaited(_initHomeWidget());
       unawaited(PremiumService.instance.initialize());
       unawaited(PrivacyService.instance.initialize());
       unawaited(
@@ -169,9 +157,6 @@ class _MyAppState extends State<MyApp> with WidgetsBindingObserver {
         return 0;
       }));
       await _ensureAlarmRuntimeInitialized();
-      if (Platform.isAndroid) {
-        unawaited(_offerReminderSetup(initialUri, widgetNavigationReady));
-      }
       await _reconcileCallerAvatars();
 
       unawaited(_syncAlarmsOnStartup());
@@ -182,41 +167,6 @@ class _MyAppState extends State<MyApp> with WidgetsBindingObserver {
       AppLogger.error('Post-frame bootstrap failed', e, stackTrace);
     } finally {
       span.end();
-    }
-  }
-
-  Future<void> _offerReminderSetup(
-    Future<void> initialUri,
-    Future<void> widgetNavigationReady,
-  ) async {
-    try {
-      await Future.wait([
-        initialUri,
-        widgetNavigationReady,
-        _navigatorReady.future,
-      ]);
-      final preferences = await SharedPreferences.getInstance();
-      if (preferences.getBool(ReminderSetupPage.dismissedPreference) == true ||
-          _coldStartNavigationHandled ||
-          await Alarm.isRinging()) {
-        return;
-      }
-      final navigator = _navigatorKey.currentState;
-      if (!mounted ||
-          navigator == null ||
-          navigator.canPop() ||
-          _coldStartNavigationHandled ||
-          _widgetNavigationQueue.hasPending ||
-          _activeRingingAlarms.isNotEmpty ||
-          WidgetsBinding.instance.lifecycleState != AppLifecycleState.resumed) {
-        return;
-      }
-      await navigator.push<void>(
-        MaterialPageRoute(builder: (_) => const ReminderSetupPage()),
-      );
-      await preferences.setBool(ReminderSetupPage.dismissedPreference, true);
-    } catch (error, stackTrace) {
-      AppLogger.error('Reminder setup could not open', error, stackTrace);
     }
   }
 
@@ -295,7 +245,7 @@ class _MyAppState extends State<MyApp> with WidgetsBindingObserver {
     await Alarm.checkAlarm();
     if (!mounted || _alarmServicesReady) return;
     _alarmServicesReady = true;
-    await _recoverRingingAlarm();
+    unawaited(_recoverRingingAlarm());
   }
 
   Future<void> _warmNonCriticalServices() async {
@@ -310,21 +260,6 @@ class _MyAppState extends State<MyApp> with WidgetsBindingObserver {
       AppLogger.error('Non-critical service warmup failed', e, stackTrace);
     } finally {
       span.end();
-    }
-  }
-
-  Future<void> _takeQuickNote() async {
-    if (!Platform.isAndroid || !mounted) return;
-    try {
-      final pending =
-          await _widgetChannel.invokeMethod<String>('takeQuickNote');
-      if (pending != null && mounted) {
-        _handleWidgetNavigation(Uri.parse(pending));
-      }
-    } on PlatformException catch (e) {
-      AppLogger.log('Quick Note delivery failed: ${e.code}');
-    } on MissingPluginException {
-      // The Android activity is being attached again.
     }
   }
 
@@ -345,21 +280,11 @@ class _MyAppState extends State<MyApp> with WidgetsBindingObserver {
     }
   }
 
-  Future<void> _initHomeWidgetNavigation(Future<void> nativeLaunch) async {
+  Future<void> _initHomeWidget() async {
     try {
-      await _widgetClickSubscription?.cancel();
-      _widgetClickSubscription = HomeWidget.widgetClicked.listen((Uri? uri) {
-        if (uri != null) {
-          AppLogger.log("📱 home_widget warm navigation received");
-          _handleWidgetNavigation(uri);
-        }
-      });
-
       await HomeWidget.setAppGroupId('group.com.notecaller.app');
 
-      // An Android activity intent is authoritative. Only consult the plugin
-      // after getInitialUri has completed, otherwise its fallback can win.
-      await nativeLaunch;
+      // Register click listeners first so taps are never lost if sync is slow or deferred.
       final launchedUri = _coldStartNavigationHandled
           ? null
           : await HomeWidget.initiallyLaunchedFromHomeWidget();
@@ -368,14 +293,15 @@ class _MyAppState extends State<MyApp> with WidgetsBindingObserver {
         _handleColdStartNavigation(launchedUri);
       }
 
-      unawaited(_syncInitialHomeWidget());
-    } catch (e) {
-      AppLogger.log("HomeWidget init failed: $e");
-    }
-  }
+      await _widgetClickSubscription?.cancel();
+      _widgetClickSubscription = HomeWidget.widgetClicked.listen((Uri? uri) {
+        if (uri != null) {
+          AppLogger.log("📱 home_widget warm navigation received");
+          _handleWidgetNavigation(uri);
+        }
+      });
 
-  Future<void> _syncInitialHomeWidget() async {
-    try {
+      // Single atomic v2 snapshot sync replaces legacy multi-key startup refresh storm.
       final navContext = _navigatorKey.currentContext;
       if (navContext != null && navContext.mounted) {
         await navContext.read<NoteCubit>().updateHomeWidget(navContext, true);
@@ -388,7 +314,7 @@ class _MyAppState extends State<MyApp> with WidgetsBindingObserver {
         );
       }
     } catch (e) {
-      AppLogger.log("HomeWidget initial sync failed: $e");
+      AppLogger.log("HomeWidget init failed: $e");
     }
   }
 
@@ -427,10 +353,6 @@ class _MyAppState extends State<MyApp> with WidgetsBindingObserver {
           );
         }
         break;
-      case DeepLinkRouteType.quickVoice:
-        unawaited(_naturalNoteQueue.run(
-            'voice', () => _openNaturalNoteDraft(null, const [], voice: true)));
-        break;
       case DeepLinkRouteType.naturalNote:
         unawaited(_openNaturalNote(
           route.naturalNoteText,
@@ -448,12 +370,7 @@ class _MyAppState extends State<MyApp> with WidgetsBindingObserver {
 
   Future<void> _openPremium() async {
     final navigator = _navigatorKey.currentState;
-    if (navigator == null) return;
-    if (PremiumService.instance.unlocked) {
-      await PremiumPage.open(navigator);
-    } else {
-      await ensurePremiumAccess(navigator);
-    }
+    if (navigator != null) await PremiumPage.open(navigator);
   }
 
   Future<void> _openNaturalNote(
@@ -466,9 +383,7 @@ class _MyAppState extends State<MyApp> with WidgetsBindingObserver {
       );
 
   Future<void> _openNaturalNoteDraft(
-      String? initialText, List<String> imageTokens,
-      {bool voice = false}) async {
-    await _navigatorReady.future;
+      String? initialText, List<String> imageTokens) async {
     final nav = _navigatorKey.currentState;
     if (nav == null || !mounted) return;
     final context = _navigatorKey.currentContext;
@@ -480,15 +395,16 @@ class _MyAppState extends State<MyApp> with WidgetsBindingObserver {
     final note = await showDialog<NoteModel>(
       context: context,
       useRootNavigator: true,
-      builder: (_) => voice
-          ? const QuickVoiceNoteView()
-          : NaturalQuickNoteView(
-              initialText: initialText,
-              initialImagePaths: imagePaths,
-            ),
+      builder: (_) => NaturalQuickNoteView(
+        initialText: initialText,
+        initialImagePaths: imagePaths,
+      ),
     );
     if (note == null || !mounted) return;
-    _homeKey.currentState?.revealNote(note.id);
+    await nav.push(
+      MaterialPageRoute(builder: (_) => NoteEditorView(existingNote: note)),
+    );
+    _refreshNotes();
   }
 
   void _drainPendingWidgetNavigation() {
@@ -522,11 +438,11 @@ class _MyAppState extends State<MyApp> with WidgetsBindingObserver {
   Future<void> _openCreateNote({String? initialAction}) async {
     await _navigatorReady.future;
     if (!mounted) return;
-    final navigator = _navigatorKey.currentState;
-    if (navigator == null) return;
-    final id =
-        await NoteEditorView.open(navigator, initialAction: initialAction);
-    if (id != null) _homeKey.currentState?.revealNote(id);
+    await _navigatorKey.currentState?.push(
+      MaterialPageRoute(
+        builder: (context) => NoteEditorView(initialAction: initialAction),
+      ),
+    );
   }
 
   Future<void> _openNoteById(String noteId) async {
@@ -556,20 +472,19 @@ class _MyAppState extends State<MyApp> with WidgetsBindingObserver {
         break;
       }
     }
-    if (targetNote == null) {
-      targetNote = await _noteDbHelper.getById(noteId);
-      // The widget can point at a newer database snapshot than the open UI.
-      if (targetNote != null) await cubit.loadNotes(showLoading: false);
-    }
+    targetNote ??= await _noteDbHelper.getById(noteId);
 
     if (targetNote == null) {
       AppLogger.log("Note not found: $noteId");
       return;
     }
-    final navigator = _navigatorKey.currentState;
-    if (navigator == null) return;
-    final id = await NoteEditorView.open(navigator, existingNote: targetNote);
-    if (id != null) _homeKey.currentState?.revealNote(id);
+    final resolvedNote = targetNote;
+    await _navigatorKey.currentState?.push(
+      MaterialPageRoute(
+        builder: (context) => NoteEditorView(existingNote: resolvedNote),
+      ),
+    );
+    _refreshNotes();
   }
 
   void _refreshNotes() {
@@ -586,98 +501,61 @@ class _MyAppState extends State<MyApp> with WidgetsBindingObserver {
           await NoteAlarmService.getAlarmsCached(forceRefresh: true);
       final now = DateTime.now();
 
-      final knownRingingIds = <int>{
-        ..._activeRingingAlarms.keys,
-        ...Alarm.ringing.value.alarms.map((alarm) => alarm.id),
-      };
-      final anyLiveRinging = await Alarm.isRinging();
       // [M-05] Skip sync only for notes with alarms currently ringing or due
       // within the last 2 minutes (never skip future alarms).
-      final ringingAlarms = <AlarmSettings>[];
-      for (final alarm in allAlarms) {
-        if (NoteAlarmService.isAlarmCurrentlyRingingOrDue(
+      final ringingAlarms = allAlarms
+          .where(
+            (alarm) => NoteAlarmService.isAlarmCurrentlyRingingOrDue(
               alarm,
               now,
-              activeRingingIds: knownRingingIds,
-            ) ||
-            (anyLiveRinging &&
-                !alarm.notificationSettings.androidNotificationOnly &&
-                await Alarm.isRinging(alarm.id))) {
-          ringingAlarms.add(alarm);
-        }
-      }
+              activeRingingIds: _activeRingingAlarms.keys,
+            ),
+          )
+          .toList();
 
       final ringingNoteIds = <String>{};
-      for (final alarm in [
-        ...ringingAlarms,
-        ..._activeRingingAlarms.values,
-        ...Alarm.ringing.value.alarms,
-      ]) {
-        if (alarm.notificationSettings.androidNotificationOnly) continue;
+      for (final alarm in ringingAlarms) {
         final noteId = NoteAlarmService.resolveNoteIdFromAlarmSettings(alarm);
         if (noteId != null) {
           ringingNoteIds.add(noteId);
         }
       }
+
+      await _reconcilePersistedAlarmStates(ringingNoteIds);
       final enabledNotes = await _noteDbHelper.getEnabled();
-      if (anyLiveRinging && ringingNoteIds.isEmpty) {
-        for (final note in enabledNotes) {
-          if (note.deliveryMode != NoteDeliveryMode.call) continue;
-          final candidateIds = <int>{
-            note.alarmId,
-            if (note.snoozeAlarmId != null) note.snoozeAlarmId!,
-            NoteAlarmService.dailyOccurrenceAlarmId(
-              note,
-              now.subtract(const Duration(days: 1)),
-            ),
-            NoteAlarmService.dailyOccurrenceAlarmId(note, now),
-            NoteAlarmService.dailyOccurrenceAlarmId(
-              note,
-              now.add(const Duration(days: 1)),
-            ),
-          };
-          for (final candidateId in candidateIds) {
-            if (await Alarm.isRinging(candidateId)) {
-              ringingNoteIds.add(note.id);
-              break;
-            }
-          }
-        }
-      }
-      for (final repair in existingAlarmFallbacks(enabledNotes,
-          now: now, ringingNoteIds: ringingNoteIds)) {
-        await _noteDbHelper.updateAlarmStateIfCurrent(repair.copyWith(
-          alarmSyncState: AlarmSyncState.pending,
-          alarmSyncUpdatedAt: DateTime.now(),
-          clearAlarmSyncError: true,
-        ));
+
+      _noteCache.clear();
+      for (final note in enabledNotes) {
+        _noteCache[note.alarmId] = note;
       }
 
-      // Each pending note is already fully reconciled, including its snooze.
-      // Never re-schedule a deleted note or mask a retry failure with stale data.
-      final handled = await _reconcilePersistedAlarmStates(ringingNoteIds);
-      final current = await _noteDbHelper.getEnabled();
-      final skip = {...ringingNoteIds, ...handled};
-      _noteCache.clear();
-      for (final note in current) {
-        if (note.alarmSyncState != AlarmSyncState.ready) skip.add(note.id);
-        if (!note.isMarkedForDelete) _noteCache[note.alarmId] = note;
-      }
       final failures = await NoteAlarmService.syncEnabledNotesOnStartup(
-        current,
-        now: DateTime.now(),
-        ringingNoteIds: skip,
+        enabledNotes,
+        now: now,
+        ringingNoteIds: ringingNoteIds,
       );
-      for (final note in current) {
+      for (final note in enabledNotes) {
+        if (ringingNoteIds.contains(note.id)) continue;
         final failure = failures[note.id];
-        if (failure == null) continue;
-        await _noteDbHelper.updateAlarmStateIfCurrent(note.copyWith(
-          alarmSyncState: AlarmSyncState.error,
-          alarmSyncUpdatedAt: DateTime.now(),
-          alarmSyncError: failure.toString(),
-        ));
+        if (failure != null) {
+          await _noteDbHelper.updateAlarmState(
+            note.copyWith(
+              alarmSyncState: AlarmSyncState.error,
+              alarmSyncUpdatedAt: DateTime.now(),
+              alarmSyncError: failure.toString(),
+            ),
+          );
+        } else if (note.alarmSyncState != AlarmSyncState.ready) {
+          await _noteDbHelper.updateAlarmState(
+            note.copyWith(
+              alarmSyncState: AlarmSyncState.ready,
+              alarmSyncUpdatedAt: DateTime.now(),
+              clearAlarmSyncError: true,
+            ),
+          );
+        }
       }
-      await _restorePersistedSnoozes(skip);
+      await _restorePersistedSnoozes();
       _refreshNotes();
     } catch (e) {
       AppLogger.error("Error during alarm sync", e);
@@ -686,7 +564,7 @@ class _MyAppState extends State<MyApp> with WidgetsBindingObserver {
     }
   }
 
-  Future<Set<String>> _reconcilePersistedAlarmStates(
+  Future<void> _reconcilePersistedAlarmStates(
       Set<String> ringingNoteIds) async {
     final pendingNotes = await _noteDbHelper.getAwaitingAlarmSync();
     for (final note in pendingNotes) {
@@ -700,8 +578,12 @@ class _MyAppState extends State<MyApp> with WidgetsBindingObserver {
           continue;
         }
 
+        await _alarmCoordinator.cancelNote(note);
         if (note.isEnabled) {
-          final operation = await _alarmCoordinator.scheduleTrackedNote(note);
+          final operation = await _alarmCoordinator.scheduleTrackedNote(
+            note,
+            replaceExisting: false,
+          );
           final deferredWork = operation.deferredWork;
           if (deferredWork != null) {
             await deferredWork();
@@ -709,10 +591,8 @@ class _MyAppState extends State<MyApp> with WidgetsBindingObserver {
           if (note.hasPendingSnooze) {
             await _alarmCoordinator.restoreSnooze(note);
           }
-        } else {
-          await _alarmCoordinator.cancelNote(note);
         }
-        await _noteDbHelper.updateAlarmStateIfCurrent(
+        await _noteDbHelper.updateAlarmState(
           note.copyWith(
             alarmSyncState: AlarmSyncState.ready,
             alarmSyncUpdatedAt: DateTime.now(),
@@ -725,7 +605,7 @@ class _MyAppState extends State<MyApp> with WidgetsBindingObserver {
           error,
           stackTrace,
         );
-        await _noteDbHelper.updateAlarmStateIfCurrent(
+        await _noteDbHelper.updateAlarmState(
           note.copyWith(
             alarmSyncState: note.alarmSyncState == AlarmSyncState.pendingDelete
                 ? AlarmSyncState.pendingDelete
@@ -736,15 +616,13 @@ class _MyAppState extends State<MyApp> with WidgetsBindingObserver {
         );
       }
     }
-    return pendingNotes.map((note) => note.id).toSet();
   }
 
-  Future<void> _restorePersistedSnoozes(Set<String> skip) async {
+  Future<void> _restorePersistedSnoozes() async {
     final snoozedNotes = await _noteDbHelper.getNotesWithSnooze();
     for (final note in snoozedNotes) {
-      if (skip.contains(note.id)) continue;
       if (!note.isEnabled || !note.hasPendingSnooze) {
-        await _noteDbHelper.updateAlarmStateIfCurrent(
+        await _noteDbHelper.updateAlarmState(
           note.copyWith(
             clearSnoozeDuration: true,
             clearSnoozeUntil: true,
@@ -761,7 +639,7 @@ class _MyAppState extends State<MyApp> with WidgetsBindingObserver {
           error,
           stackTrace,
         );
-        await _noteDbHelper.updateAlarmStateIfCurrent(
+        await _noteDbHelper.updateAlarmState(
           note.copyWith(
             alarmSyncState: AlarmSyncState.error,
             alarmSyncUpdatedAt: DateTime.now(),
@@ -775,65 +653,15 @@ class _MyAppState extends State<MyApp> with WidgetsBindingObserver {
   Future<void> _recoverRingingAlarm() async {
     try {
       if (!await Alarm.isRinging() || !mounted) return;
-      await AlarmStorage.reload();
       final alarms = await NoteAlarmService.getAlarmsCached(forceRefresh: true);
-      var recoveredAny = false;
+      final latestStart = DateTime.now().add(const Duration(seconds: 5));
       for (final alarm in alarms) {
-        if (alarm.notificationSettings.androidNotificationOnly) continue;
-        if (await Alarm.isRinging(alarm.id) && mounted) {
-          recoveredAny = true;
-          if (!Alarm.ringing.value.containsId(alarm.id)) {
-            Alarm.alarmRang(alarm);
-          } else if (!_presentedIncomingAlarmIds.contains(alarm.id) &&
-              !_presentedActiveAlarmIds.contains(alarm.id)) {
-            final note = await _resolveNoteForAlarmSettings(alarm);
-            if (note != null && mounted) {
-              unawaited(_showIncomingCallScreen(note, alarm));
-            }
-          }
+        if (alarm.notificationSettings.androidNotificationOnly ||
+            alarm.dateTime.isAfter(latestStart) ||
+            Alarm.ringing.value.containsId(alarm.id)) {
+          continue;
         }
-      }
-      if (!recoveredAny && mounted) {
-        final now = DateTime.now();
-        final enabledNotes = await _noteDbHelper.getEnabled();
-        for (final note in enabledNotes) {
-          if (note.deliveryMode != NoteDeliveryMode.call) continue;
-          if (note.snoozeAlarmId != null &&
-              await Alarm.isRinging(note.snoozeAlarmId!)) {
-            Alarm.alarmRang(
-              NoteAlarmService.buildSnoozeSettings(
-                note,
-                note.snoozeUntil ?? now,
-                alarmId: note.snoozeAlarmId!,
-              ),
-            );
-            return;
-          }
-          final candidateIds = <int>{
-            note.alarmId,
-            NoteAlarmService.dailyOccurrenceAlarmId(
-              note,
-              now.subtract(const Duration(days: 1)),
-            ),
-            NoteAlarmService.dailyOccurrenceAlarmId(note, now),
-            NoteAlarmService.dailyOccurrenceAlarmId(
-              note,
-              now.add(const Duration(days: 1)),
-            ),
-          };
-          for (final candidateId in candidateIds) {
-            if (await Alarm.isRinging(candidateId) && mounted) {
-              Alarm.alarmRang(
-                NoteAlarmService.buildAlarmSettings(
-                  note,
-                  now,
-                  alarmId: candidateId,
-                ),
-              );
-              return;
-            }
-          }
-        }
+        if (await Alarm.isRinging(alarm.id) && mounted) Alarm.alarmRang(alarm);
       }
     } catch (error) {
       AppLogger.error('Ringing alarm recovery failed', error);
@@ -893,7 +721,6 @@ class _MyAppState extends State<MyApp> with WidgetsBindingObserver {
     }
     if (state == AppLifecycleState.resumed) {
       _drainPendingWidgetNavigation();
-      unawaited(_takeQuickNote());
       if (_alarmServicesReady && _alarmSubscription == null) {
         _setupAlarmListener();
       }
@@ -920,7 +747,6 @@ class _MyAppState extends State<MyApp> with WidgetsBindingObserver {
       _activeRingingAlarms
         ..removeWhere((id, _) => !currentRingingIds.contains(id))
         ..addEntries(ringingAlarms.map((alarm) => MapEntry(alarm.id, alarm)));
-      final hadActiveRinging = _previousRingingAlarmIds.isNotEmpty;
       final stoppedRingingIds =
           _previousRingingAlarmIds.difference(currentRingingIds);
       _previousRingingAlarmIds = currentRingingIds;
@@ -935,8 +761,7 @@ class _MyAppState extends State<MyApp> with WidgetsBindingObserver {
       }
 
       if (ringingAlarms.isEmpty) {
-        if (hadActiveRinging &&
-            stoppedRingingIds.isNotEmpty &&
+        if (stoppedRingingIds.isNotEmpty &&
             !await Alarm.isRinging() &&
             mounted &&
             _activeRingingAlarms.isEmpty) {
@@ -1095,7 +920,6 @@ class _MyAppState extends State<MyApp> with WidgetsBindingObserver {
         note,
         alarmSettings,
         incomingSpan: actionSpan,
-        fromNotification: true,
       );
       return;
     }
@@ -1122,50 +946,18 @@ class _MyAppState extends State<MyApp> with WidgetsBindingObserver {
   Future<AlarmSettings?> _validateCallNotificationAction(
     CallNotificationAction action,
   ) async {
-    if (!await Alarm.isRinging(action.alarmId)) {
-      return null;
-    }
-
     final candidate = _activeRingingAlarms[action.alarmId] ??
         await NoteAlarmService.getAlarm(action.alarmId);
-    if (candidate != null) {
-      return !candidate.notificationSettings.androidNotificationOnly &&
-              NoteAlarmService.resolveNoteIdFromAlarmSettings(candidate) ==
-                  action.noteId
-          ? candidate
-          : null;
+    if (candidate == null) {
+      return null;
     }
-
-    for (final active in _activeRingingAlarms.values) {
-      if (NoteAlarmService.isAuthorizedCallActionTarget(
-        active,
-        noteId: action.noteId,
-      )) {
-        return active;
-      }
+    if (!NoteAlarmService.isAuthorizedCallActionTarget(
+      candidate,
+      noteId: action.noteId,
+    )) {
+      return null;
     }
-
-    final note = await _noteDbHelper.getById(action.noteId);
-    if (note != null &&
-        note.isEnabled &&
-        note.deliveryMode == NoteDeliveryMode.call &&
-        (NoteAlarmService.ownsAlarmId(note, action.alarmId) ||
-            note.snoozeAlarmId == action.alarmId)) {
-      final now = DateTime.now();
-      return note.snoozeAlarmId == action.alarmId
-          ? NoteAlarmService.buildSnoozeSettings(
-              note,
-              note.snoozeUntil ?? now,
-              alarmId: action.alarmId,
-            )
-          : NoteAlarmService.buildAlarmSettings(
-              note,
-              now,
-              alarmId: action.alarmId,
-            );
-    }
-
-    return null;
+    return await Alarm.isRinging(action.alarmId) ? candidate : null;
   }
 
   Future<void> _rescheduleStoppedRepeatingAlarms(Set<int> alarmIds) async {
@@ -1342,7 +1134,6 @@ class _MyAppState extends State<MyApp> with WidgetsBindingObserver {
     NoteModel note,
     AlarmSettings alarmSettings, {
     PerformanceSpan? incomingSpan,
-    bool fromNotification = false,
   }) async {
     if (!note.isEnabled ||
         note.deliveryMode != NoteDeliveryMode.call ||
@@ -1360,11 +1151,6 @@ class _MyAppState extends State<MyApp> with WidgetsBindingObserver {
     }
     final alreadyHandled =
         await _callOccurrenceRepository.isHandled(note, alarmSettings);
-    if (!fromNotification &&
-        WidgetsBinding.instance.lifecycleState != AppLifecycleState.resumed) {
-      incomingSpan?.end(arguments: {'result': 'waiting_for_resume'});
-      return;
-    }
     if (_presentedActiveAlarmIds.contains(alarmSettings.id)) {
       incomingSpan?.end(arguments: {'result': 'already_answered'});
       return;
@@ -1384,13 +1170,6 @@ class _MyAppState extends State<MyApp> with WidgetsBindingObserver {
     if (!_presentedIncomingAlarmIds.add(alarmSettings.id)) {
       incomingSpan?.end(arguments: {'result': 'deduplicated'});
       return;
-    }
-
-    // Android may already be ringing the next call when the previous stop
-    // reaches Flutter. Do not leave the expired answer screen underneath it.
-    if (_presentedIncomingAlarmIds.any((id) =>
-        id != alarmSettings.id && !_activeRingingAlarms.containsKey(id))) {
-      _popIncomingCallIfOpen();
     }
 
     navigator
@@ -1526,7 +1305,7 @@ class _MyAppState extends State<MyApp> with WidgetsBindingObserver {
               navigatorKey: _navigatorKey,
               navigatorObservers: [_privacyCallObserver, _privacyBackObserver],
               debugShowCheckedModeBanner: false,
-              onGenerateTitle: (context) => context.tr('homeHeader.brandTitle'),
+              title: 'NoteCaller',
               localizationsDelegates: context.localizationDelegates,
               supportedLocales: context.supportedLocales,
               locale: context.locale,
@@ -1553,19 +1332,8 @@ class _MyAppState extends State<MyApp> with WidgetsBindingObserver {
                   builder: (context, isInBackground, _) {
                     return Stack(
                       children: [
-                        BlocListener<NoteCubit, NoteState>(
-                          listenWhen: (_, state) =>
-                              state is NoteLoaded && state.notificationFallback,
-                          listener: (context, _) {
-                            ScaffoldMessenger.of(context).showSnackBar(
-                              SnackBar(
-                                  content: Text(
-                                      'note.alarmNotificationFallback'.tr())),
-                            );
-                          },
-                          child: PrivacyGate(
-                              callActive: _privacyCallActive, child: child!),
-                        ),
+                        PrivacyGate(
+                            callActive: _privacyCallActive, child: child!),
                         if (isInBackground)
                           Container(
                             color: appTheme.backgroundColor,
@@ -1583,7 +1351,7 @@ class _MyAppState extends State<MyApp> with WidgetsBindingObserver {
                   },
                 );
               },
-              home: HomeScreen(key: _homeKey),
+              home: const HomeScreen(),
             ),
           );
         },

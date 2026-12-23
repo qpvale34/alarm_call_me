@@ -70,43 +70,21 @@ void main() {
   });
 
   test('Android home widget layouts use RemoteViews-compatible views', () {
-    const layouts = [
-      'widget_scroll_grid',
-      'widget_list_item',
-      'widget_initial',
-      'widget_layout',
-      'widget_layout_grid',
-      'widget_layout_small',
-      'widget_layout_grid_small',
-    ];
+    const layouts = ['widget_initial', 'widget_layout', 'widget_layout_grid'];
     const supportedViews = {
-      'GridView',
       'FrameLayout',
       'ImageView',
       'LinearLayout',
-      'TextView',
-      // Resolved by LayoutInflater before Android checks the resulting views.
-      'merge',
-      'include',
+      'TextView'
     };
     final comment = RegExp(r'<!--[\s\S]*?-->');
     final openingTag = RegExp(r'<([A-Za-z][\w.]*)\b');
-    final includes = RegExp(r'<include\s+layout="@layout/(\w+)"');
-    final checked = <String>{};
-    void checkLayout(String layout) {
-      if (!checked.add(layout)) return;
+    for (final layout in layouts) {
       final xml = File('android/app/src/main/res/layout/$layout.xml')
           .readAsStringSync()
           .replaceAll(comment, '');
       final tags = openingTag.allMatches(xml).map((match) => match.group(1)!);
       expect(tags.toSet().difference(supportedViews), isEmpty, reason: layout);
-      for (final child in includes.allMatches(xml)) {
-        checkLayout(child.group(1)!);
-      }
-    }
-
-    for (final layout in layouts) {
-      checkLayout(layout);
     }
   });
 
@@ -121,7 +99,6 @@ void main() {
           TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
       messenger.setMockMethodCallHandler(channel, (call) async {
         calls.add(call);
-        if (call.method == 'getWidgetData') return 0;
         return true;
       });
       addTearDown(() => messenger.setMockMethodCallHandler(channel, null));
@@ -143,8 +120,6 @@ void main() {
           calls.any(
               (call) => call.arguments.toString().contains('Widget recovery')),
           isTrue);
-      expect(calls[calls.length - 2].arguments.toString(),
-          contains('widget_revision'));
       expect(calls.last.method, 'updateWidget');
       expect(calls.last.arguments.toString(),
           contains('com.notecaller.app.HomeNoteWidgetProvider'));
@@ -171,7 +146,7 @@ void main() {
     });
 
     test(
-      'splits active (soonest-first) and past (newest-first) with pinned priority without losing items beyond 25',
+      'splits active (soonest-first) and past (newest-first) with pinned priority and caps at 25 per tab',
       () {
         final notes = <NoteModel>[];
 
@@ -241,8 +216,8 @@ void main() {
         final past =
             (snapshot['past'] as List<dynamic>).cast<Map<String, dynamic>>();
 
-        expect(active.length, 41);
-        expect(past.length, 40);
+        expect(active.length, HomeWidgetSyncHelper.maxActiveWidgetItems);
+        expect(past.length, HomeWidgetSyncHelper.maxPastWidgetItems);
 
         // Pinned active comes first, then soonest upcoming (active_38 at +5m, daily_repeat at +10m)
         expect(active[0]['id'], 'active_pinned');
@@ -371,36 +346,6 @@ void main() {
       },
     );
 
-    test('a save during an in-flight write uses the newest provider', () async {
-      final gate = Completer<void>();
-      final started = Completer<void>();
-      final sizes = <int>[];
-      final helper = HomeWidgetSyncHelper(
-        nowProvider: () => baseNow,
-        nativeSyncOverride: (payload) async {
-          final snapshot =
-              jsonDecode(payload['widget_snapshot_v2'] as String) as Map;
-          sizes.add((snapshot['active'] as List).length);
-          if (sizes.length == 1) {
-            started.complete();
-            await gate.future;
-          }
-          return true;
-        },
-      );
-      final first = helper.scheduleUpdate(() => []);
-      await started.future;
-      final saved = helper.scheduleUpdate(() => [
-            _makeNote(
-                id: 'live',
-                title: 'Fresh',
-                alarmTime: baseNow.add(const Duration(hours: 1))),
-          ]);
-      gate.complete();
-      await Future.wait([first, saved]);
-      expect(sizes, [0, 1]);
-    });
-
     test('coalesces burst updates so final state always reaches the widget',
         () async {
       final sentTitles = <String>[];
@@ -452,25 +397,6 @@ void main() {
     test('parses widget empty-state open_app deep link cleanly', () {
       final route = DeepLinkRoute.parse(Uri.parse('notecaller://open_app'));
       expect(route.type, DeepLinkRouteType.openApp);
-    });
-
-    test('AndroidManifest keeps MIUI queries and removes restricted permissions', () {
-      final manifest =
-          File('android/app/src/main/AndroidManifest.xml').readAsStringSync();
-      expect(manifest, contains('miui.intent.action.APP_PERM_EDITOR'));
-      expect(manifest, contains('com.miui.powerkeeper'));
-      expect(
-        manifest,
-        contains('REQUEST_IGNORE_BATTERY_OPTIMIZATIONS" tools:node="remove"'),
-      );
-      expect(
-        manifest,
-        contains('SYSTEM_ALERT_WINDOW" tools:node="remove"'),
-      );
-      expect(
-        manifest,
-        contains('USE_EXACT_ALARM" tools:node="remove"'),
-      );
     });
   });
 }

@@ -52,7 +52,7 @@ Widget _wrapApp(
   Map<String, dynamic>? translations,
 }) {
   return EasyLocalization(
-    supportedLocales: const <Locale>[Locale('tr'), Locale('en')],
+    supportedLocales: const <Locale>[Locale('tr'), Locale('en'), Locale('ar')],
     path: 'assets/translations',
     fallbackLocale: const Locale('tr'),
     startLocale: locale,
@@ -125,14 +125,6 @@ void main() {
       'security': ['alarm_health', 'permissions', 'privacy'],
       'data': ['backup', 'trash', 'data_cleanup'],
       'app': ['language', 'app_update'],
-      'support': [
-        'support_help',
-        'support_feedback',
-        'support_terms',
-        'support_privacy',
-        'support_share',
-        'support_otherApps',
-      ],
     };
 
     for (final entry in leaves.entries) {
@@ -153,80 +145,6 @@ void main() {
       await tester.pumpAndSettle();
       expect(dialog, findsNothing);
     }
-  });
-
-  testWidgets('help opens feedback and offers email copy if launch fails', (
-    tester,
-  ) async {
-    final messenger = tester.binding.defaultBinaryMessenger;
-    const launcher = MethodChannel('plugins.flutter.io/url_launcher');
-    Uri? openedUri;
-    String? clipboardText;
-    messenger.setMockMethodCallHandler(launcher, (call) async {
-      openedUri = Uri.parse((call.arguments as Map)['url'] as String);
-      return false;
-    });
-    messenger.setMockMethodCallHandler(SystemChannels.platform, (call) async {
-      if (call.method == 'Clipboard.setData') {
-        clipboardText = (call.arguments as Map)['text'] as String;
-      }
-      return null;
-    });
-    addTearDown(() {
-      messenger.setMockMethodCallHandler(launcher, null);
-      messenger.setMockMethodCallHandler(SystemChannels.platform, null);
-    });
-
-    await tester.pumpWidget(_wrapApp(_hub()));
-    await tester.pumpAndSettle();
-    await _openGroup(tester, 'support');
-    await tester.tap(_tab('support_help'));
-    await tester.pumpAndSettle();
-    expect(find.text('Not oluşturma'), findsOneWidget);
-    await tester.tap(find.text('Geri bildirim gönder'));
-    await tester.pumpAndSettle();
-
-    await tester.tap(find.text('E-posta uygulamasını aç'));
-    await tester.pumpAndSettle();
-    expect(openedUri?.scheme, 'mailto');
-    expect(openedUri?.path, 'not.asistani@gmail.com');
-    expect(
-        openedUri?.queryParameters['subject'], 'Not Asistanı geri bildirimi');
-    expect(
-        find.textContaining('E-posta uygulaması açılamadı.'), findsOneWidget);
-
-    await tester.tap(find.text('E-posta adresini kopyala'));
-    await tester.pumpAndSettle();
-    expect(clipboardText, 'not.asistani@gmail.com');
-    expect(find.text('E-posta adresi kopyalandı.'), findsOneWidget);
-  });
-
-  testWidgets('share app sends the production Play Store link', (tester) async {
-    final messenger = tester.binding.defaultBinaryMessenger;
-    const channel = MethodChannel('dev.fluttercommunity.plus/share');
-    String? sharedText;
-    messenger.setMockMethodCallHandler(channel, (call) async {
-      expect(call.method, 'share');
-      sharedText = (call.arguments as Map)['text'] as String;
-      return 'chosen_target';
-    });
-    addTearDown(() => messenger.setMockMethodCallHandler(channel, null));
-
-    await tester.pumpWidget(_wrapApp(_hub()));
-    await tester.pumpAndSettle();
-    await _openGroup(tester, 'support');
-    await tester.ensureVisible(_tab('support_share'));
-    await tester.tap(_tab('support_share'));
-    await tester.pumpAndSettle();
-    await tester
-        .tap(find.byWidgetPredicate((widget) => widget is FilledButton));
-    await tester.pumpAndSettle();
-
-    expect(
-      sharedText,
-      'Not Asistanı’nı Google Play’de deneyin\n'
-      'https://play.google.com/store/apps/details?id=com.notecaller.app',
-    );
   });
 
   testWidgets('reader opens from Sound without Premium and returns to Sound', (
@@ -274,25 +192,29 @@ void main() {
     expect(_group('sound'), findsOneWidget);
   });
 
-  testWidgets('category dialogs fit narrow English screens with large text', (
+  testWidgets('category dialogs fit narrow Arabic screens with large text', (
     tester,
   ) async {
     await tester.binding.setSurfaceSize(const Size(320, 720));
     addTearDown(() => tester.binding.setSurfaceSize(null));
     SharedPreferences.setMockInitialValues({});
+    final translations = jsonDecode(
+      File('assets/translations/ar.json').readAsStringSync(),
+    ) as Map<String, dynamic>;
     await tester.pumpWidget(
       _wrapApp(
         _hub(),
-        locale: const Locale('en'),
+        locale: const Locale('ar'),
         scale: 1.5,
+        translations: translations,
       ),
     );
     await tester.pumpAndSettle();
 
-    for (final group in ['sound', 'security', 'data', 'app', 'support']) {
+    for (final group in ['sound', 'security', 'data', 'app']) {
       await _openGroup(tester, group);
       final dialog = _dialog(group);
-      expect(Directionality.of(tester.element(dialog)), ui.TextDirection.ltr);
+      expect(Directionality.of(tester.element(dialog)), ui.TextDirection.rtl);
       expect(tester.takeException(), isNull);
       Navigator.of(tester.element(dialog)).pop();
       await tester.pumpAndSettle();
@@ -323,7 +245,7 @@ void main() {
 
     await tester.binding.setSurfaceSize(const Size(400, 900));
     await tester.pumpAndSettle();
-    final lastGroup = tester.getRect(_group('support'));
+    final lastGroup = tester.getRect(_group('app'));
     expect(lastGroup.bottom,
         closeTo(tester.getRect(find.byType(Scrollable)).bottom - 14, 1));
     expect(tester.takeException(), isNull);

@@ -209,12 +209,10 @@ class _RingtonePickerWidgetState extends State<RingtonePickerWidget> {
     final selectedTemplate =
         RingtoneTemplates.getByPath(widget.selectedRingtonePath);
     if (widget.compact) {
-      return NeumorphicToolButton(
-        key: const Key('editor-ringtone'),
-        icon: Icons.music_note_rounded,
+      return AttachmentSourceButton(
+        icon: Icons.notifications_active_outlined,
         label: 'note.ringtone'.tr(),
         detail: selectedTemplate?.name.tr() ?? 'note.customFileSelected'.tr(),
-        selected: selectedTemplate == null || _currentlyPlaying != null,
         onPressed: _showRingtoneSources,
       );
     }

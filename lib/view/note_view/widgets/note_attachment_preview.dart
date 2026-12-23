@@ -23,7 +23,7 @@ enum NoteAttachmentKind {
       image => note.imagePaths ?? const <String>[],
       video => note.videoPaths ?? const <String>[],
       audio => [
-          ...note.allVoiceNotePaths,
+          if (note.hasVoice) note.voiceNotePath!,
           if (note.hasAudioFile) note.audioFilePath!
         ],
       link => note.links ?? const <String>[],
@@ -81,10 +81,6 @@ class _NoteAttachmentPreviewState extends State<NoteAttachmentPreview> {
                       NoteAttachmentKind.image => InteractiveViewer(
                           child: Image.file(File(item),
                               fit: BoxFit.contain,
-                              cacheWidth: (MediaQuery.sizeOf(context).width *
-                                      MediaQuery.devicePixelRatioOf(context))
-                                  .ceil()
-                                  .clamp(600, 1920),
                               errorBuilder: (_, __, ___) =>
                                   const _Unavailable())),
                       NoteAttachmentKind.link => SingleChildScrollView(
