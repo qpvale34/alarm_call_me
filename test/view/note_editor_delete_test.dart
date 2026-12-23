@@ -605,8 +605,33 @@ void main() {
       expect(cubit.deleteNoteCalls, [pastNote.id]);
       expect(find.byType(NoteEditorView), findsNothing);
       expect(tester.widget<IndexedStack>(find.byType(IndexedStack)).index, 0);
-      expect(find.byType(ActiveNotesView).hitTestable(), findsOneWidget);
-      expect(find.byType(PastNotesView).hitTestable(), findsNothing);
+      expect(find.byType(ActiveNotesView), findsOneWidget);
+      expect(
+        tester
+            .widget<Offstage>(
+              find
+                  .ancestor(
+                    of: find.byType(ActiveNotesView),
+                    matching: find.byType(Offstage),
+                  )
+                  .first,
+            )
+            .offstage,
+        isFalse,
+      );
+      expect(
+        tester
+            .widget<Offstage>(
+              find
+                  .ancestor(
+                    of: find.byType(PastNotesView),
+                    matching: find.byType(Offstage),
+                  )
+                  .first,
+            )
+            .offstage,
+        isTrue,
+      );
     },
   );
 }
