@@ -42,12 +42,12 @@ class NaturalQuickNoteView extends StatefulWidget {
 class _NaturalQuickNoteGateState extends State<NaturalQuickNoteView> {
   @override
   Widget build(BuildContext context) => PremiumFeatureGate(
-    service: widget.premiumService,
-    builder: (_) => _NaturalQuickNoteContent(
-      initialText: widget.initialText,
-      initialImagePaths: widget.initialImagePaths,
-    ),
-  );
+        service: widget.premiumService,
+        builder: (_) => _NaturalQuickNoteContent(
+          initialText: widget.initialText,
+          initialImagePaths: widget.initialImagePaths,
+        ),
+      );
 }
 
 class _NaturalQuickNoteContent extends StatefulWidget {
@@ -82,13 +82,12 @@ class _NaturalQuickNoteViewState extends State<_NaturalQuickNoteContent> {
       final selection = previous.selection;
       final start = selection.isValid ? selection.start : previous.text.length;
       final end = selection.isValid ? selection.end : start;
-      final prefix = start > 0 && previous.text[start - 1].trim().isNotEmpty
-          ? ' '
-          : '';
+      final prefix =
+          start > 0 && previous.text[start - 1].trim().isNotEmpty ? ' ' : '';
       final suffix =
           end < previous.text.length && previous.text[end].trim().isNotEmpty
-          ? ' '
-          : '';
+              ? ' '
+              : '';
       final insertion = '$prefix${words.trim()}$suffix';
       final value = previous.text.replaceRange(start, end, insertion);
       _textController.value = TextEditingValue(
@@ -158,9 +157,8 @@ class _NaturalQuickNoteViewState extends State<_NaturalQuickNoteContent> {
     final parsed = _parseDraft(raw);
     _parsed = parsed;
     _parsedRaw = raw;
-    _effectiveAlarmTime = parsed == null
-        ? null
-        : parsed.date ?? _nextDailyReminder();
+    _effectiveAlarmTime =
+        parsed == null ? null : parsed.date ?? _nextDailyReminder();
   }
 
   String? _repeatPreview(ChronoParsingResult parsed, BuildContext context) {
@@ -207,17 +205,15 @@ class _NaturalQuickNoteViewState extends State<_NaturalQuickNoteContent> {
     if ((raw.isEmpty && _imagePaths.isEmpty) || _saving) return;
     // Save always parses current controller text synchronously, even if the
     // debounced preview has not caught up yet.
-    final parsed =
-        _parseDraft(raw) ??
+    final parsed = _parseDraft(raw) ??
         ChronoTurkishParser('quickNote.imageOnlyFallback'.tr()).parse();
     if (parsed.status == ParseStatus.review) return;
     final alarmTime = raw == _parsedRaw && _effectiveAlarmTime != null
         ? _effectiveAlarmTime!
         : parsed.date ?? _nextDailyReminder();
     setState(() => _saving = true);
-    final content = parsed.status == ParseStatus.scheduled
-        ? parsed.cleanContent
-        : raw;
+    final content =
+        parsed.status == ParseStatus.scheduled ? parsed.cleanContent : raw;
     final titleSource = content
         .replaceAll(RegExp(r'(?:https?://|www\.)\S+', caseSensitive: false), '')
         .trim();
@@ -231,18 +227,18 @@ class _NaturalQuickNoteViewState extends State<_NaturalQuickNoteContent> {
         .toSet()
         .toList();
     final note = await context.read<NoteCubit>().createNote(
-      title: title,
-      textContent: raw.isEmpty ? null : (content.isEmpty ? raw : content),
-      links: links,
-      contactId: 'assistant',
-      contactName: 'contact.assistant'.tr(),
-      alarmTime: alarmTime,
-      repeatDays: repeatDays,
-      monthlyDay: parsed.monthlyDay,
-      deliveryMode: _delivery,
-      colorPalette: _palette.storageValue,
-      imagePaths: _imagePaths,
-    );
+          title: title,
+          textContent: raw.isEmpty ? null : (content.isEmpty ? raw : content),
+          links: links,
+          contactId: 'assistant',
+          contactName: 'contact.assistant'.tr(),
+          alarmTime: alarmTime,
+          repeatDays: repeatDays,
+          monthlyDay: parsed.monthlyDay,
+          deliveryMode: _delivery,
+          colorPalette: _palette.storageValue,
+          imagePaths: _imagePaths,
+        );
     if (!mounted) return;
     setState(() => _saving = false);
     if (note != null) {
@@ -267,9 +263,8 @@ class _NaturalQuickNoteViewState extends State<_NaturalQuickNoteContent> {
       color: surface,
       boxShape: NeumorphicBoxShape.roundRect(BorderRadius.circular(14)),
     );
-    final repeatPreview = _parsed == null
-        ? null
-        : _repeatPreview(_parsed!, context);
+    final repeatPreview =
+        _parsed == null ? null : _repeatPreview(_parsed!, context);
     return Dialog(
       insetPadding: const EdgeInsets.symmetric(horizontal: 18, vertical: 20),
       backgroundColor: Colors.transparent,
@@ -341,8 +336,8 @@ class _NaturalQuickNoteViewState extends State<_NaturalQuickNoteContent> {
                       ),
                       visualDensity: VisualDensity.compact,
                       onPressed: () => Navigator.maybePop(context),
-                      tooltip: MaterialLocalizations.of(context)
-                          .closeButtonTooltip,
+                      tooltip:
+                          MaterialLocalizations.of(context).closeButtonTooltip,
                       icon: Neumorphic(
                         key: const Key('natural_quick_note_close_surface'),
                         style: NeumorphicStyle(
@@ -517,9 +512,9 @@ class _NaturalQuickNoteViewState extends State<_NaturalQuickNoteContent> {
                                           'quickNote.missingTime'.tr(),
                                         if (_effectiveAlarmTime != null)
                                           DateFormat.yMMMd(
-                                                Localizations.localeOf(context)
-                                                    .toString(),
-                                              )
+                                            Localizations.localeOf(context)
+                                                .toString(),
+                                          )
                                               .add_Hm()
                                               .format(_effectiveAlarmTime!),
                                         if (_effectiveAlarmTime == null &&
@@ -599,8 +594,7 @@ class _NaturalQuickNoteViewState extends State<_NaturalQuickNoteContent> {
                 const SizedBox(height: 14),
                 NeumorphicButton(
                   key: const Key('natural_quick_note_save'),
-                  onPressed:
-                      _defaultTime == null ||
+                  onPressed: _defaultTime == null ||
                           _saving ||
                           (_textController.text.trim().isEmpty &&
                               _imagePaths.isEmpty)

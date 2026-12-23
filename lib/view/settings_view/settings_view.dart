@@ -335,9 +335,8 @@ class _SettingsViewState extends State<SettingsView> {
                             namesRoute: true,
                             child: Text(
                               title,
-                              style: Theme.of(dialogContext)
-                                  .textTheme
-                                  .titleLarge,
+                              style:
+                                  Theme.of(dialogContext).textTheme.titleLarge,
                             ),
                           ),
                         ),
@@ -370,11 +369,11 @@ class _SettingsViewState extends State<SettingsView> {
   String? get permBadge => _permissionCount.value == null
       ? null
       : _permissionCount.value == 0
-      ? trOrFallback('settingsHub.badgePermissionsOk', 'Tamam')
-      : trOrFallback(
-          'settingsHub.badgePermissionsMissing',
-          '{count} eksik',
-        ).replaceAll('{count}', '${_permissionCount.value}');
+          ? trOrFallback('settingsHub.badgePermissionsOk', 'Tamam')
+          : trOrFallback(
+              'settingsHub.badgePermissionsMissing',
+              '{count} eksik',
+            ).replaceAll('{count}', '${_permissionCount.value}');
   Color get permBadgeColor =>
       _permissionCount.value == 0 ? Colors.green.shade700 : Colors.deepOrange;
 
@@ -406,286 +405,289 @@ class _SettingsViewState extends State<SettingsView> {
   }
 
   Widget _buildHeader(BuildContext context) => Padding(
-    padding: const EdgeInsets.only(top: 18, bottom: 18),
-    child: Row(
-      children: [
-        Neumorphic(
-          key: const Key('settings_header_neumorphic_icon'),
-          style: NeumorphicStyle(
-            depth: 3.5,
-            intensity: 0.72,
-            surfaceIntensity: 0.25,
-            shape: NeumorphicShape.convex,
-            color: Theme.of(context).scaffoldBackgroundColor,
-            boxShape: NeumorphicBoxShape.roundRect(BorderRadius.circular(14)),
-            border: NeumorphicBorder(
-              color: Colors.pinkAccent.withValues(alpha: 0.22),
-              width: 1.0,
-            ),
-          ),
-          child: const SizedBox(
-            width: 46,
-            height: 46,
-            child: Center(
-              child: Icon(
-                Icons.settings_rounded,
-                color: Colors.pinkAccent,
-                size: 24,
-              ),
-            ),
-          ),
-        ),
-        const SizedBox(width: 14),
-        Expanded(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
-                trOrFallback('app.settings', 'Ayarlar'),
-                style: const TextStyle(
-                  fontSize: 25,
-                  fontWeight: FontWeight.bold,
+        padding: const EdgeInsets.only(top: 18, bottom: 18),
+        child: Row(
+          children: [
+            Neumorphic(
+              key: const Key('settings_header_neumorphic_icon'),
+              style: NeumorphicStyle(
+                depth: 3.5,
+                intensity: 0.72,
+                surfaceIntensity: 0.25,
+                shape: NeumorphicShape.convex,
+                color: Theme.of(context).scaffoldBackgroundColor,
+                boxShape:
+                    NeumorphicBoxShape.roundRect(BorderRadius.circular(14)),
+                border: NeumorphicBorder(
+                  color: Colors.pinkAccent.withValues(alpha: 0.22),
+                  width: 1.0,
                 ),
               ),
-              const SizedBox(height: 3),
-              Text(
-                trOrFallback(
-                  'settingsHub.subtitle',
-                  'İlgili ayar sayfasını açmak için bir kategori seçin',
+              child: const SizedBox(
+                width: 46,
+                height: 46,
+                child: Center(
+                  child: Icon(
+                    Icons.settings_rounded,
+                    color: Colors.pinkAccent,
+                    size: 24,
+                  ),
                 ),
-                style: TextStyle(fontSize: 13, color: Colors.grey.shade600),
               ),
-            ],
-          ),
+            ),
+            const SizedBox(width: 14),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    trOrFallback('app.settings', 'Ayarlar'),
+                    style: const TextStyle(
+                      fontSize: 25,
+                      fontWeight: FontWeight.bold,
+                    ),
+                  ),
+                  const SizedBox(height: 3),
+                  Text(
+                    trOrFallback(
+                      'settingsHub.subtitle',
+                      'İlgili ayar sayfasını açmak için bir kategori seçin',
+                    ),
+                    style: TextStyle(fontSize: 13, color: Colors.grey.shade600),
+                  ),
+                ],
+              ),
+            ),
+          ],
         ),
-      ],
-    ),
-  );
+      );
 
   List<Widget> _buildCategories(BuildContext context) => [
-    Column(
-      children: [
-        _buildHeader(context),
-        ListenableBuilder(
-          listenable: _premiumService,
-          builder: (context, _) => _buildCategoryTile(
-            key: const Key('settings_tab_premium'),
-            isPremium: true,
-            icon: Icons.workspace_premium_outlined,
-            accentColor: Colors.deepOrange,
-            title: 'premium.title'.tr(),
-            subtitle: 'premium.summary'.tr(),
-            badgeText: _premiumService.unlocked ? 'premium.active'.tr() : null,
-            onTap: () => PremiumPage.open(
-              Navigator.of(context),
-              service: _premiumService,
+        Column(
+          children: [
+            _buildHeader(context),
+            ListenableBuilder(
+              listenable: _premiumService,
+              builder: (context, _) => _buildCategoryTile(
+                key: const Key('settings_tab_premium'),
+                isPremium: true,
+                icon: Icons.workspace_premium_outlined,
+                accentColor: Colors.deepOrange,
+                title: 'premium.title'.tr(),
+                subtitle: 'premium.summary'.tr(),
+                badgeText:
+                    _premiumService.unlocked ? 'premium.active'.tr() : null,
+                onTap: () => PremiumPage.open(
+                  Navigator.of(context),
+                  service: _premiumService,
+                ),
+              ),
             ),
-          ),
+            _buildCategoryTile(
+              key: const Key('settings_tab_tutorial'),
+              icon: Icons.school_rounded,
+              accentColor: Colors.teal,
+              title: 'tutorial.settingsTitle'.tr(),
+              subtitle: 'tutorial.settingsSubtitle'.tr(),
+              onTap: () => _openSubpage(const TutorialView()),
+            ),
+          ],
         ),
-        _buildCategoryTile(
-          key: const Key('settings_tab_tutorial'),
-          icon: Icons.school_rounded,
-          accentColor: Colors.teal,
-          title: 'tutorial.settingsTitle'.tr(),
-          subtitle: 'tutorial.settingsSubtitle'.tr(),
-          onTap: () => _openSubpage(const TutorialView()),
-        ),
-      ],
-    ),
-    _buildCategoryGroup(
-      group: 'sound',
-      icon: Icons.volume_up_rounded,
-      accentColor: Colors.deepPurple,
-      buildChildren: () => [
-        _buildCategoryTile(
-          key: const Key('settings_tab_voice'),
-          icon: Icons.record_voice_over_rounded,
-          accentColor: Colors.indigo,
-          title: 'settingsHub.readerVoiceTitle'.tr(),
-          subtitle: 'settingsHub.readerVoiceSubtitle'.tr(),
-          onTap: () =>
-              _openSubpage(VoiceSettingsPage(prefsService: _prefsService)),
-        ),
-        _buildCategoryTile(
-          key: const Key('settings_tab_sound'),
+        _buildCategoryGroup(
+          group: 'sound',
           icon: Icons.volume_up_rounded,
           accentColor: Colors.deepPurple,
-          title: trOrFallback('settingsHub.soundTitle', 'Ses ve Arama'),
-          subtitle: trOrFallback(
-            'settingsHub.soundSubtitle',
-            'Ses seviyesi, zil sesi, titreşim ve sessize alma tuşu',
-          ),
-          onTap: () =>
-              _openSubpage(SoundSettingsPage(prefsService: _prefsService)),
-        ),
-        _buildCategoryTile(
-          key: const Key('settings_tab_notifications'),
-          icon: Icons.notifications_outlined,
-          accentColor: Colors.deepPurple,
-          title: 'notificationSettings.title'.tr(),
-          subtitle: 'notificationSettings.summary'.tr(),
-          onTap: () => _openSubpage(
-            const NotificationSettingsPage(),
-            refresh: _refreshPermissions,
-          ),
-        ),
-        ValueListenableBuilder<UserCustomizationPreferences>(
-          valueListenable: _prefsService.notifier,
-          builder: (context, prefs, _) => _buildCategoryTile(
-            key: const Key('settings_tab_personalization'),
-            icon: Icons.tune_rounded,
-            accentColor: Colors.teal,
-            title: trOrFallback(
-              'settingsHub.personalizationTitle',
-              'Arama & Editör Kişiselleştirme',
+          buildChildren: () => [
+            _buildCategoryTile(
+              key: const Key('settings_tab_voice'),
+              icon: Icons.record_voice_over_rounded,
+              accentColor: Colors.indigo,
+              title: 'settingsHub.readerVoiceTitle'.tr(),
+              subtitle: 'settingsHub.readerVoiceSubtitle'.tr(),
+              onTap: () =>
+                  _openSubpage(VoiceSettingsPage(prefsService: _prefsService)),
             ),
-            subtitle: trOrFallback(
-              'settingsHub.personalizationSubtitle',
-              'Erteleme süreleri, varsayılan kişi, titreşim ve açılış ayarları',
+            _buildCategoryTile(
+              key: const Key('settings_tab_sound'),
+              icon: Icons.volume_up_rounded,
+              accentColor: Colors.deepPurple,
+              title: trOrFallback('settingsHub.soundTitle', 'Ses ve Arama'),
+              subtitle: trOrFallback(
+                'settingsHub.soundSubtitle',
+                'Ses seviyesi, zil sesi, titreşim ve sessize alma tuşu',
+              ),
+              onTap: () =>
+                  _openSubpage(SoundSettingsPage(prefsService: _prefsService)),
             ),
-            badgeText: '${prefs.snoozePresets.length} snooze',
-            badgeColor: Colors.teal.shade700,
-            onTap: () => _openSubpage(
-              PersonalizationSettingsPage(prefsService: _prefsService),
+            _buildCategoryTile(
+              key: const Key('settings_tab_notifications'),
+              icon: Icons.notifications_outlined,
+              accentColor: Colors.deepPurple,
+              title: 'notificationSettings.title'.tr(),
+              subtitle: 'notificationSettings.summary'.tr(),
+              onTap: () => _openSubpage(
+                const NotificationSettingsPage(),
+                refresh: _refreshPermissions,
+              ),
             ),
-          ),
+            ValueListenableBuilder<UserCustomizationPreferences>(
+              valueListenable: _prefsService.notifier,
+              builder: (context, prefs, _) => _buildCategoryTile(
+                key: const Key('settings_tab_personalization'),
+                icon: Icons.tune_rounded,
+                accentColor: Colors.teal,
+                title: trOrFallback(
+                  'settingsHub.personalizationTitle',
+                  'Arama & Editör Kişiselleştirme',
+                ),
+                subtitle: trOrFallback(
+                  'settingsHub.personalizationSubtitle',
+                  'Erteleme süreleri, varsayılan kişi, titreşim ve açılış ayarları',
+                ),
+                badgeText: '${prefs.snoozePresets.length} snooze',
+                badgeColor: Colors.teal.shade700,
+                onTap: () => _openSubpage(
+                  PersonalizationSettingsPage(prefsService: _prefsService),
+                ),
+              ),
+            ),
+          ],
         ),
-      ],
-    ),
-    _buildCategoryGroup(
-      group: 'security',
-      icon: Icons.security_rounded,
-      accentColor: Colors.deepOrange,
-      badgeText: (_permissionCount.value ?? 0) > 0 ? permBadge : null,
-      badgeColor: permBadgeColor,
-      buildChildren: () => [
-        _buildCategoryTile(
-          key: const Key('settings_tab_alarm_health'),
-          icon: Icons.health_and_safety_rounded,
-          accentColor: Colors.green,
-          title: 'alarm_health_title'.tr(),
-          subtitle: 'recovery.healthSubtitle'.tr(),
-          onTap: () => _openSubpage(
-            AlarmHealthPage(permissionService: _permissionService),
-            refresh: _refreshPermissions,
-          ),
-        ),
-        _buildCategoryTile(
-          key: const Key('settings_tab_permissions'),
+        _buildCategoryGroup(
+          group: 'security',
           icon: Icons.security_rounded,
           accentColor: Colors.deepOrange,
-          title: trOrFallback(
-            'settingsHub.permissionsTitle',
-            'Uygulama İzinleri & Sistem',
-          ),
-          subtitle: trOrFallback(
-            'settingsHub.permissionsSubtitle',
-            'Alarm, bildirim, tam ekran arama, pil ve otomatik başlatma',
-          ),
-          badgeText: permBadge,
+          badgeText: (_permissionCount.value ?? 0) > 0 ? permBadge : null,
           badgeColor: permBadgeColor,
-          onTap: () => _openSubpage(
-            PermissionsSettingsPage(permissionService: _permissionService),
-            refresh: _refreshPermissions,
-          ),
-        ),
-        _buildCategoryTile(
-          key: const Key('settings_tab_privacy'),
-          icon: Icons.fingerprint_rounded,
-          accentColor: Colors.indigo,
-          title: 'privacy'.tr(),
-          subtitle: 'recovery.privacySubtitle'.tr(),
-          onTap: () => _openSubpage(
-            PrivacySettingsPage(
-              service: PrivacyService.instance,
-              onWidgetPrivacyChanged: () =>
-                  context.read<NoteCubit>().updateHomeWidget(null, true),
+          buildChildren: () => [
+            _buildCategoryTile(
+              key: const Key('settings_tab_alarm_health'),
+              icon: Icons.health_and_safety_rounded,
+              accentColor: Colors.green,
+              title: 'alarm_health_title'.tr(),
+              subtitle: 'recovery.healthSubtitle'.tr(),
+              onTap: () => _openSubpage(
+                AlarmHealthPage(permissionService: _permissionService),
+                refresh: _refreshPermissions,
+              ),
             ),
-          ),
+            _buildCategoryTile(
+              key: const Key('settings_tab_permissions'),
+              icon: Icons.security_rounded,
+              accentColor: Colors.deepOrange,
+              title: trOrFallback(
+                'settingsHub.permissionsTitle',
+                'Uygulama İzinleri & Sistem',
+              ),
+              subtitle: trOrFallback(
+                'settingsHub.permissionsSubtitle',
+                'Alarm, bildirim, tam ekran arama, pil ve otomatik başlatma',
+              ),
+              badgeText: permBadge,
+              badgeColor: permBadgeColor,
+              onTap: () => _openSubpage(
+                PermissionsSettingsPage(permissionService: _permissionService),
+                refresh: _refreshPermissions,
+              ),
+            ),
+            _buildCategoryTile(
+              key: const Key('settings_tab_privacy'),
+              icon: Icons.fingerprint_rounded,
+              accentColor: Colors.indigo,
+              title: 'privacy'.tr(),
+              subtitle: 'recovery.privacySubtitle'.tr(),
+              onTap: () => _openSubpage(
+                PrivacySettingsPage(
+                  service: PrivacyService.instance,
+                  onWidgetPrivacyChanged: () =>
+                      context.read<NoteCubit>().updateHomeWidget(null, true),
+                ),
+              ),
+            ),
+          ],
         ),
-      ],
-    ),
-    _buildCategoryGroup(
-      group: 'data',
-      icon: Icons.cloud_sync_rounded,
-      accentColor: Colors.teal,
-      buildChildren: () => [
-        _buildCategoryTile(
-          key: const Key('settings_tab_backup'),
-          isPremium: true,
+        _buildCategoryGroup(
+          group: 'data',
           icon: Icons.cloud_sync_rounded,
-          accentColor: Colors.amber.shade800,
-          title: trOrFallback(
-            'settingsHub.backupTitle',
-            'Yedekleme & Google Keep Aktarımı',
-          ),
-          subtitle: trOrFallback(
-            'settingsHub.backupSubtitle',
-            'Şifreli yedek dışa/içe aktarma ve Keep notlarını yükleme',
-          ),
-          onTap: () => _openSubpage(const BackupAndImportSettingsPage()),
-        ),
-        _buildCategoryTile(
-          key: const Key('settings_tab_trash'),
-          icon: Icons.restore_from_trash_rounded,
           accentColor: Colors.teal,
-          title: 'trash.title'.tr(),
-          subtitle: 'recovery.trashSubtitle'.tr(),
-          onTap: () => _openSubpage(const TrashPage()),
+          buildChildren: () => [
+            _buildCategoryTile(
+              key: const Key('settings_tab_backup'),
+              isPremium: true,
+              icon: Icons.cloud_sync_rounded,
+              accentColor: Colors.amber.shade800,
+              title: trOrFallback(
+                'settingsHub.backupTitle',
+                'Yedekleme & Google Keep Aktarımı',
+              ),
+              subtitle: trOrFallback(
+                'settingsHub.backupSubtitle',
+                'Şifreli yedek dışa/içe aktarma ve Keep notlarını yükleme',
+              ),
+              onTap: () => _openSubpage(const BackupAndImportSettingsPage()),
+            ),
+            _buildCategoryTile(
+              key: const Key('settings_tab_trash'),
+              icon: Icons.restore_from_trash_rounded,
+              accentColor: Colors.teal,
+              title: 'trash.title'.tr(),
+              subtitle: 'recovery.trashSubtitle'.tr(),
+              onTap: () => _openSubpage(const TrashPage()),
+            ),
+            _buildCategoryTile(
+              key: const Key('settings_tab_data_cleanup'),
+              icon: Icons.delete_sweep_rounded,
+              accentColor: Colors.deepOrange,
+              title: trOrFallback(
+                  'settingsHub.dataCleanupTitle', 'Veri Temizleme'),
+              subtitle: 'settingsHub.dataCleanupSubtitle'.tr(),
+              onTap: () => _openSubpage(const DataCleanupPage()),
+            ),
+          ],
         ),
-        _buildCategoryTile(
-          key: const Key('settings_tab_data_cleanup'),
-          icon: Icons.delete_sweep_rounded,
-          accentColor: Colors.deepOrange,
-          title: trOrFallback('settingsHub.dataCleanupTitle', 'Veri Temizleme'),
-          subtitle: 'settingsHub.dataCleanupSubtitle'.tr(),
-          onTap: () => _openSubpage(const DataCleanupPage()),
-        ),
-      ],
-    ),
-    _buildCategoryGroup(
-      group: 'app',
-      icon: Icons.settings_rounded,
-      accentColor: Colors.indigo,
-      buildChildren: () => [
-        _buildCategoryTile(
-          key: const Key('settings_tab_language'),
-          icon: Icons.language_rounded,
+        _buildCategoryGroup(
+          group: 'app',
+          icon: Icons.settings_rounded,
           accentColor: Colors.indigo,
-          title: trOrFallback('settingsHub.languageTitle', 'Uygulama Dili'),
-          subtitle: trOrFallback(
-            'settingsHub.languageSubtitle',
-            'Switch interface language between Türkçe and English',
-          ),
-          badgeText: _currentLanguageLabel(context),
-          badgeColor: Colors.indigo,
-          onTap: () => _openSubpage(const LanguageSettingsPage()),
+          buildChildren: () => [
+            _buildCategoryTile(
+              key: const Key('settings_tab_language'),
+              icon: Icons.language_rounded,
+              accentColor: Colors.indigo,
+              title: trOrFallback('settingsHub.languageTitle', 'Uygulama Dili'),
+              subtitle: trOrFallback(
+                'settingsHub.languageSubtitle',
+                'Switch interface language between Türkçe and English',
+              ),
+              badgeText: _currentLanguageLabel(context),
+              badgeColor: Colors.indigo,
+              onTap: () => _openSubpage(const LanguageSettingsPage()),
+            ),
+            _buildCategoryTile(
+              key: const Key('settings_tab_app_update'),
+              icon: Icons.system_update_rounded,
+              accentColor: Colors.blue,
+              title: 'appUpdate.pageTitle'.tr(),
+              subtitle: 'appUpdate.summary'.tr(),
+              onTap: () => _openSubpage(AppUpdatePage(service: _updateService)),
+            ),
+          ],
         ),
-        _buildCategoryTile(
-          key: const Key('settings_tab_app_update'),
-          icon: Icons.system_update_rounded,
-          accentColor: Colors.blue,
-          title: 'appUpdate.pageTitle'.tr(),
-          subtitle: 'appUpdate.summary'.tr(),
-          onTap: () => _openSubpage(AppUpdatePage(service: _updateService)),
+        _buildCategoryGroup(
+          group: 'support',
+          icon: Icons.help_outline_rounded,
+          accentColor: Colors.teal,
+          buildChildren: () => [
+            for (final section in AppSupportSection.values)
+              _buildCategoryTile(
+                key: Key('settings_tab_support_${section.name}'),
+                icon: section.icon,
+                accentColor: Colors.teal,
+                title: section.titleKey.tr(),
+                subtitle: '${section.translationKey}.summary'.tr(),
+                onTap: () => _openSubpage(AppSupportPage(section: section)),
+              ),
+          ],
         ),
-      ],
-    ),
-    _buildCategoryGroup(
-      group: 'support',
-      icon: Icons.help_outline_rounded,
-      accentColor: Colors.teal,
-      buildChildren: () => [
-        for (final section in AppSupportSection.values)
-          _buildCategoryTile(
-            key: Key('settings_tab_support_${section.name}'),
-            icon: section.icon,
-            accentColor: Colors.teal,
-            title: section.titleKey.tr(),
-            subtitle: '${section.translationKey}.summary'.tr(),
-            onTap: () => _openSubpage(AppSupportPage(section: section)),
-          ),
-      ],
-    ),
-  ];
+      ];
 }
