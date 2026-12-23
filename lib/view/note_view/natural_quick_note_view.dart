@@ -272,6 +272,8 @@ class _NaturalQuickNoteViewState extends State<_NaturalQuickNoteContent> {
                   Expanded(
                     child: Text(
                       'quickNote.title'.tr(),
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
                       style: Theme.of(context).textTheme.titleLarge,
                     ),
                   ),
@@ -291,6 +293,7 @@ class _NaturalQuickNoteViewState extends State<_NaturalQuickNoteContent> {
                     onPressed: () => Navigator.maybePop(context),
                     tooltip:
                         MaterialLocalizations.of(context).closeButtonTooltip,
+                    visualDensity: VisualDensity.compact,
                     icon: const Icon(Icons.close_rounded),
                   ),
                 ],

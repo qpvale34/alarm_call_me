@@ -110,10 +110,15 @@ Widget _wrapApp(
     saveLocale: false,
     child: NeumorphicTheme(
       theme: const NeumorphicThemeData(baseColor: Color(0xFFE0E5EC)),
-      child: MaterialApp(
-        home: Directionality(
-          textDirection: textDirection,
-          child: child,
+      child: Builder(
+        builder: (context) => MaterialApp(
+          localizationsDelegates: context.localizationDelegates,
+          supportedLocales: context.supportedLocales,
+          locale: context.locale,
+          home: Directionality(
+            textDirection: textDirection,
+            child: child,
+          ),
         ),
       ),
     ),
@@ -170,7 +175,10 @@ void main() {
     await tester.pumpWidget(_wrapApp(const TutorialView()));
     await tester.pumpAndSettle();
 
-    await tester.tap(find.byKey(const Key('tutorial_cat_widgets')));
+    final widgetsChip = find.byKey(const Key('tutorial_cat_widgets'));
+    await tester.ensureVisible(widgetsChip);
+    await tester.pumpAndSettle();
+    await tester.tap(widgetsChip);
     await tester.pumpAndSettle();
 
     expect(find.byKey(const Key('tutorial_lesson_widget_what_is')),
@@ -184,7 +192,10 @@ void main() {
     expect(find.byKey(const Key('tutorial_lesson_basics_first_note')),
         findsNothing);
 
-    await tester.tap(find.byKey(const Key('tutorial_cat_text_selection')));
+    final selectionChip = find.byKey(const Key('tutorial_cat_text_selection'));
+    await tester.ensureVisible(selectionChip);
+    await tester.pumpAndSettle();
+    await tester.tap(selectionChip);
     await tester.pumpAndSettle();
 
     expect(find.byKey(const Key('tutorial_lesson_select_words_sentences')),
@@ -269,7 +280,18 @@ void main() {
     final completed = await prefs.loadCompletedLessons();
     expect(completed, contains('widget_what_is'));
 
+    // Let the floating completion SnackBar dismiss so it does not obscure bottom actions.
+    await tester.pump(const Duration(seconds: 5));
+    await tester.pumpAndSettle();
+
     await tester.tap(find.byKey(const Key('tutorial_back_to_hub_btn')));
+    await tester.pumpAndSettle();
+
+    await tester.scrollUntilVisible(
+      find.byKey(const Key('tutorial_progress_card')),
+      -250,
+      scrollable: find.byType(Scrollable).first,
+    );
     await tester.pumpAndSettle();
 
     expect(find.text('1 / 13 completed'), findsOneWidget);
