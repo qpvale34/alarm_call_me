@@ -8,9 +8,6 @@
     <string name="natural_note_widget_label">Quick Note</string>
     <string name="quick_note_add_label">Add quick note</string>
     <string name="natural_note_widget_description">Write a quick reminder in natural language</string>
-    <string name="widget_premium_title">Unlock with Premium</string>
-    <string name="widget_premium_message">Upgrade to Premium to use Notes Assistant widgets</string>
-    <string name="widget_premium_compact" translatable="false">Premium</string>
     <item type="drawable" name="quick_voice_art">@drawable/quick_voice_art_en</item>
     <string name="quick_voice_widget_label">Quick Voice Note</string>
     <string name="quick_voice_widget_description">Record a quick voice note</string>

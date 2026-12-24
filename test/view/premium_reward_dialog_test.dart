@@ -2,7 +2,6 @@ import 'dart:async';
 
 import 'package:clock_analog/services/premium_reward_ad.dart';
 import 'package:clock_analog/services/premium_service.dart';
-import 'package:clock_analog/view/common_widget/premium_feature_gate.dart';
 import 'package:clock_analog/view/common_widget/support_dialog.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -51,55 +50,6 @@ void main() {
     ));
     return navigator;
   }
-
-  testWidgets('decline returns false and does not run gated action',
-      (tester) async {
-    final navigator = await pumpNavigator(tester);
-    var actionRuns = 0;
-    final access =
-        ensurePremiumAccess(navigator.currentState!, service: premium)
-            .then((allowed) {
-      if (allowed) actionRuns++;
-      return allowed;
-    });
-
-    await tester.pumpAndSettle();
-    expect(find.byKey(const Key('premium-reward-dialog')), findsOneWidget);
-    await tester.tap(find.byKey(const Key('premium-reward-decline')));
-    await tester.pumpAndSettle();
-
-    expect(await access, isFalse);
-    expect(actionRuns, 0);
-    expect(ad.shows, 0);
-  });
-
-  testWidgets('duplicate premium gates do not offer a temporary unlock',
-      (tester) async {
-    final navigator = await pumpNavigator(tester);
-    var actionRuns = 0;
-    Future<bool> request() async {
-      final allowed = await ensurePremiumAccess(
-        navigator.currentState!,
-        service: premium,
-      );
-      if (allowed) actionRuns++;
-      return allowed;
-    }
-
-    final firstAttempt = request();
-    await tester.pumpAndSettle();
-    expect(find.byKey(const Key('premium-reward-dialog')), findsOneWidget);
-    final duplicateAttempt = request();
-    await tester.pump();
-    expect(find.byKey(const Key('premium-reward-dialog')), findsOneWidget);
-    await tester.binding.handlePopRoute();
-    await tester.pumpAndSettle();
-    expect(await firstAttempt, isFalse);
-    expect(await duplicateAttempt, isFalse);
-    expect(actionRuns, 0);
-
-    expect(ad.shows, 0);
-  });
 
   testWidgets(
       'every free save offers ad left, Premium right and free save below',

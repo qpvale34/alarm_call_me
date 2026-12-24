@@ -1,9 +1,6 @@
 import 'dart:async';
 import 'dart:ui' as ui;
 
-import 'package:clock_analog/services/premium_service.dart';
-import 'package:clock_analog/view/common_widget/premium_feature_gate.dart';
-import 'package:clock_analog/view/common_widget/premium_badge.dart';
 import 'package:clock_analog/model/template_contact.dart';
 import 'package:clock_analog/services/tts_service.dart';
 import 'package:clock_analog/services/voice_customization_service.dart';
@@ -20,7 +17,6 @@ enum VoiceCustomizationSection { all, voiceAndTest, callAndEditor }
 class VoiceAndCustomizationPanel extends StatefulWidget {
   final VoiceCustomizationService? prefsService;
   final TtsService? ttsService;
-  final PremiumService? premiumService;
   final Future<List<SystemTtsVoice>> Function({
     String? languageFilter,
     bool offlineOnly,
@@ -31,7 +27,6 @@ class VoiceAndCustomizationPanel extends StatefulWidget {
     super.key,
     this.prefsService,
     this.ttsService,
-    this.premiumService,
     this.systemVoicesLoader,
     this.section = VoiceCustomizationSection.all,
   });
@@ -100,29 +95,7 @@ class _VoiceAndCustomizationPanelState extends State<VoiceAndCustomizationPanel>
     super.dispose();
   }
 
-  bool _requestingPremium = false;
-
-  Future<bool> _ensurePremiumFeatureAccess() async {
-    if (_requestingPremium) return false;
-    _requestingPremium = true;
-    try {
-      return await ensurePremiumAccess(
-            Navigator.of(context),
-            service: widget.premiumService,
-          ) &&
-          mounted;
-    } finally {
-      _requestingPremium = false;
-    }
-  }
-
   Future<void> _updatePrefs(UserCustomizationPreferences next) async {
-    final current = _prefsService.current;
-    if ((next.noteTextColorPalette != current.noteTextColorPalette ||
-            next.titleColorPalette != current.titleColorPalette) &&
-        !await _ensurePremiumFeatureAccess()) {
-      return;
-    }
     await _prefsService.update(next);
   }
 
@@ -806,13 +779,11 @@ class _VoiceAndCustomizationPanelState extends State<VoiceAndCustomizationPanel>
               ),
               const SizedBox(width: 10),
               Expanded(
-                child: PremiumLabel(
-                  child: Text(
-                    trOrFallback('noteColor.title', 'Not Metin Rengi'),
-                    style: const TextStyle(
-                      fontSize: 13.5,
-                      fontWeight: FontWeight.w700,
-                    ),
+                child: Text(
+                  trOrFallback('noteColor.title', 'Not Metin Rengi'),
+                  style: const TextStyle(
+                    fontSize: 13.5,
+                    fontWeight: FontWeight.w700,
                   ),
                 ),
               ),
@@ -862,13 +833,11 @@ class _VoiceAndCustomizationPanelState extends State<VoiceAndCustomizationPanel>
             fontSize: 13,
           ),
           const SizedBox(height: 12),
-          PremiumLabel(
-            child: Text(
-              trOrFallback('noteColor.titleField', 'Yeni not başlığı rengi'),
-              style: const TextStyle(
-                fontSize: 13.5,
-                fontWeight: FontWeight.w700,
-              ),
+          Text(
+            trOrFallback('noteColor.titleField', 'Yeni not başlığı rengi'),
+            style: const TextStyle(
+              fontSize: 13.5,
+              fontWeight: FontWeight.w700,
             ),
           ),
           const SizedBox(height: 6),

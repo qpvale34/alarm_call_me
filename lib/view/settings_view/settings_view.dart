@@ -628,7 +628,6 @@ class _SettingsViewState extends State<SettingsView> {
           buildChildren: () => [
             _buildCategoryTile(
               key: const Key('settings_tab_backup'),
-              isPremium: true,
               icon: Icons.cloud_sync_rounded,
               accentColor: Colors.amber.shade800,
               title: trOrFallback(

@@ -1,5 +1,3 @@
-import 'package:clock_analog/services/premium_service.dart';
-import 'package:clock_analog/view/common_widget/premium_feature_gate.dart';
 import 'dart:io';
 
 import 'package:clock_analog/model/note_model.dart';
@@ -136,13 +134,7 @@ class NoteShareService {
     BuildContext context,
     NoteModel note, {
     NoteShareService? service,
-    PremiumService? premiumService,
   }) async {
-    if (!await ensurePremiumAccess(Navigator.of(context),
-            service: premiumService) ||
-        !context.mounted) {
-      return;
-    }
     HapticFeedback.selectionClick();
     final shareService = service ?? NoteShareService();
     final localeTag = EasyLocalization.of(context)?.locale.toString();

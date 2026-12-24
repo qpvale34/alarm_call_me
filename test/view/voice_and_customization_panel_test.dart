@@ -1,7 +1,6 @@
 import 'dart:convert';
 import 'dart:io';
 
-import 'package:clock_analog/services/premium_service.dart';
 import 'package:clock_analog/services/tts_service.dart';
 import 'package:clock_analog/services/voice_customization_service.dart';
 import 'package:clock_analog/view/settings_view/voice_and_customization_panel.dart';
@@ -85,17 +84,6 @@ class _SystemTts extends Fake implements TtsService {
   }
 }
 
-class _LockedVoicePremium extends PremiumService {
-  @override
-  bool get ready => true;
-
-  @override
-  bool get unlocked => false;
-
-  @override
-  Future<void> initialize() async {}
-}
-
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
@@ -129,7 +117,6 @@ void main() {
         VoiceAndCustomizationPanel(
           prefsService: prefs,
           ttsService: tts,
-          premiumService: _LockedVoicePremium(),
           section: VoiceCustomizationSection.voiceAndTest,
           systemVoicesLoader: ({
             String? languageFilter,

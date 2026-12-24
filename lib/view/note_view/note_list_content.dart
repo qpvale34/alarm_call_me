@@ -1,8 +1,6 @@
 import 'dart:async';
 import 'dart:io';
 
-import 'package:clock_analog/services/premium_service.dart';
-import 'package:clock_analog/view/common_widget/premium_feature_gate.dart';
 import 'package:clock_analog/model/note_model.dart';
 import 'package:clock_analog/services/manual_calendar_insert_service.dart';
 import 'package:clock_analog/services/note_share_service.dart';
@@ -30,7 +28,6 @@ class NoteListContent extends StatefulWidget {
   final String emptyMessage;
   final String emptyDescription;
   final NoteShareService? shareService;
-  final PremiumService? premiumService;
 
   /// Lets a tab place the layout buttons alongside its own heading.
   final Widget Function(Widget layoutButtons)? headerBuilder;
@@ -42,7 +39,6 @@ class NoteListContent extends StatefulWidget {
     required this.emptyMessage,
     required this.emptyDescription,
     this.shareService,
-    this.premiumService,
     this.headerBuilder,
   });
 
@@ -1165,7 +1161,6 @@ class _NoteListContentState extends State<NoteListContent>
             if (isActiveTab)
               NeumorphicIconButton(
                 buttonKey: Key('calendar_note_btn_${note.id}'),
-                isPremium: true,
                 size: buttonSize,
                 iconSize: buttonIconSize,
                 padding: buttonPadding,
@@ -1177,7 +1172,6 @@ class _NoteListContentState extends State<NoteListContent>
               ),
             NeumorphicIconButton(
               buttonKey: Key('share_note_btn_${note.id}'),
-              isPremium: true,
               size: buttonSize,
               iconSize: buttonIconSize,
               padding: buttonPadding,
@@ -1189,12 +1183,10 @@ class _NoteListContentState extends State<NoteListContent>
                 context,
                 note,
                 service: widget.shareService,
-                premiumService: widget.premiumService,
               ),
             ),
             NeumorphicIconButton(
               buttonKey: Key('note_color_btn_${note.id}'),
-              isPremium: true,
               size: buttonSize,
               iconSize: buttonIconSize,
               padding: buttonPadding,
@@ -1239,11 +1231,6 @@ class _NoteListContentState extends State<NoteListContent>
     NoteModel note,
     NoteTextColorPalette activePalette,
   ) async {
-    if (!await ensurePremiumAccess(Navigator.of(context),
-            service: widget.premiumService) ||
-        !context.mounted) {
-      return;
-    }
     HapticFeedback.selectionClick();
     final isUsingDefault =
         note.colorPalette == null || note.colorPalette!.trim().isEmpty;
@@ -1364,11 +1351,6 @@ class _NoteListContentState extends State<NoteListContent>
   }
 
   Future<void> _openCalendarInsert(BuildContext context, NoteModel note) async {
-    if (!await ensurePremiumAccess(Navigator.of(context),
-            service: widget.premiumService) ||
-        !context.mounted) {
-      return;
-    }
     HapticFeedback.selectionClick();
     final messenger = ScaffoldMessenger.of(context);
     const service = ManualCalendarInsertService();

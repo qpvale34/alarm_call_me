@@ -29,6 +29,19 @@ Future<void> openSupportSettings(
   }
 }
 
+/// Close only the saved draft, even when an incoming call covered it.
+Future<void> finishSupportedSave<T>(BuildContext context,
+    PremiumService service, SupportChoice choice, T result) async {
+  final editor = ModalRoute.of(context);
+  await performSupport(context, service, choice);
+  if (!context.mounted) return;
+  if (editor != null && editor.isActive && !editor.isCurrent) {
+    Navigator.of(context).removeRoute(editor, result);
+  } else if (editor?.isCurrent == true) {
+    Navigator.pop(context, result);
+  }
+}
+
 /// From the editor this runs only after persistence succeeds.
 Future<void> performSupport(
     BuildContext context, PremiumService service, SupportChoice choice) async {

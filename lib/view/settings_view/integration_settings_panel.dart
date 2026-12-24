@@ -1,4 +1,3 @@
-import 'package:clock_analog/view/common_widget/premium_badge.dart';
 import 'dart:io';
 import 'dart:typed_data';
 
@@ -6,9 +5,7 @@ import 'package:clock_analog/services/backup_limits.dart';
 import 'package:clock_analog/services/backup_share_service.dart';
 import 'package:clock_analog/services/keep_import_service.dart';
 import 'package:clock_analog/services/portable_backup_service.dart';
-import 'package:clock_analog/services/premium_service.dart';
 import 'package:clock_analog/utils/localization_utils.dart';
-import 'package:clock_analog/view/common_widget/premium_feature_gate.dart';
 import 'package:clock_analog/view_model/bloc/note_bloc/note_cubit.dart';
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/foundation.dart' show defaultTargetPlatform;
@@ -27,7 +24,6 @@ class IntegrationSettingsPanel extends StatefulWidget {
   final KeepImportService? keepImportService;
   final KeepTakeoutLauncher? takeoutLauncher;
   final KeepFilePicker? keepFilePicker;
-  final PremiumService? premiumService;
 
   const IntegrationSettingsPanel({
     super.key,
@@ -36,7 +32,6 @@ class IntegrationSettingsPanel extends StatefulWidget {
     this.keepImportService,
     this.takeoutLauncher,
     this.keepFilePicker,
-    this.premiumService,
   });
 
   @override
@@ -61,13 +56,10 @@ class _IntegrationSettingsPanelState extends State<IntegrationSettingsPanel> {
     _share.cleanupExpiredExports();
   }
 
-  Future<void> _runPremium(Future<void> Function() operation) async {
+  Future<void> _runOperation(Future<void> Function() operation) async {
     if (_busy) return;
     setState(() => _busy = true);
     try {
-      final allowed = await ensurePremiumAccess(Navigator.of(context),
-          service: widget.premiumService);
-      if (!allowed || !mounted) return;
       await operation();
     } on BackupTooLargeException {
       _notify(
@@ -142,7 +134,7 @@ class _IntegrationSettingsPanelState extends State<IntegrationSettingsPanel> {
 
   String _timestamp() => DateFormat('yyyy-MM-dd_HH-mm').format(DateTime.now());
 
-  Future<void> _shareEncryptedBackup() => _runPremium(() async {
+  Future<void> _shareEncryptedBackup() => _runOperation(() async {
         final password = await _getPassword(confirm: true);
         if (password == null) return;
         final bytes = await _backup.createEncryptedBackup(password);
@@ -160,7 +152,7 @@ class _IntegrationSettingsPanelState extends State<IntegrationSettingsPanel> {
         }
       });
 
-  Future<void> _sharePlainJson() => _runPremium(() async {
+  Future<void> _sharePlainJson() => _runOperation(() async {
         final approved = await showDialog<bool>(
               context: context,
               builder: (dialogContext) => AlertDialog(
@@ -197,7 +189,7 @@ class _IntegrationSettingsPanelState extends State<IntegrationSettingsPanel> {
         }
       });
 
-  Future<void> _restoreBackup() => _runPremium(() async {
+  Future<void> _restoreBackup() => _runOperation(() async {
         // Android document providers can assign any MIME type to this extension.
         final isAndroid = defaultTargetPlatform == TargetPlatform.android;
         final file = await FilePicker.pickFile(
@@ -399,7 +391,6 @@ class _IntegrationSettingsPanelState extends State<IntegrationSettingsPanel> {
                     const SizedBox(height: 8),
                     _neumorphicActionButton(
                       key: const Key('keep_sheet_open_takeout_btn'),
-                      isPremium: false,
                       onPressed: _openGoogleTakeout,
                       icon: const Icon(Icons.open_in_new),
                       label: trOrFallback(
@@ -663,7 +654,6 @@ class _IntegrationSettingsPanelState extends State<IntegrationSettingsPanel> {
     required Icon icon,
     required String label,
     required Color accent,
-    bool isPremium = true,
   }) {
     final enabled = onPressed != null;
     final foreground = enabled ? accent : Colors.grey;
@@ -690,10 +680,6 @@ class _IntegrationSettingsPanelState extends State<IntegrationSettingsPanel> {
             Icon(icon.icon, color: foreground, size: 19),
             const SizedBox(width: 8),
             Flexible(child: Text(label, textAlign: TextAlign.center)),
-            if (isPremium) ...[
-              const SizedBox(width: 8),
-              const PremiumBadge(),
-            ],
           ],
         ),
       ),
@@ -772,8 +758,9 @@ class _IntegrationSettingsPanelState extends State<IntegrationSettingsPanel> {
               const SizedBox(height: 14),
               _neumorphicActionButton(
                 key: const Key('keep_import_guide_btn'),
-                onPressed:
-                    _busy ? null : () => _runPremium(_showKeepImportGuideSheet),
+                onPressed: _busy
+                    ? null
+                    : () => _runOperation(_showKeepImportGuideSheet),
                 icon: const Icon(Icons.folder_zip_outlined),
                 label: trOrFallback(
                   'keepImport.importButton',
@@ -784,7 +771,6 @@ class _IntegrationSettingsPanelState extends State<IntegrationSettingsPanel> {
               const SizedBox(height: 8),
               _neumorphicActionButton(
                 key: const Key('keep_open_takeout_btn'),
-                isPremium: false,
                 onPressed: _busy ? null : _openGoogleTakeout,
                 icon: const Icon(Icons.open_in_new),
                 label: trOrFallback(

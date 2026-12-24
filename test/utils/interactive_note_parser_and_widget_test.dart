@@ -681,7 +681,6 @@ void main() {
             Scaffold(
               body: BlocBuilder<NoteCubit, NoteState>(
                 builder: (context, _) => NoteListContent(
-                  premiumService: premium,
                   notes: cubit.activeNotes,
                   isActiveTab: true,
                   emptyMessage: 'Yok',

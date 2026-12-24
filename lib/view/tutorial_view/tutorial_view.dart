@@ -186,9 +186,6 @@ class _TutorialViewState extends State<TutorialView> {
                         Text(
                             (switch (step) {
                               _Step.incoming => 'tutorial.audioHint',
-                              _Step.previews => 'tutorial.practice',
-                              _ when step.index >= _Step.selection.index =>
-                                'tutorial.premium',
                               _ => 'tutorial.practice',
                             })
                                 .tr(),

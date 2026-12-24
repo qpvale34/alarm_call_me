@@ -51,10 +51,7 @@ public class LauncherTest extends Instrumentation {
                 past.append("{\"id\":\"p").append(i).append("\",\"title\":\"History ")
                         .append(i).append("\",\"alarmEpochMs\":").append(now - offset).append("}");
             }
-            boolean ok = getTargetContext().getSharedPreferences("FlutterSharedPreferences", 0)
-                    .edit().putBoolean("flutter.premium_unlocked", true).commit()
-                    && getTargetContext().getSharedPreferences("HomeWidgetPreferences", 0).edit()
-                    .putBoolean("premium_unlocked", true)
+            boolean ok = getTargetContext().getSharedPreferences("HomeWidgetPreferences", 0).edit()
                     .putString("privacy_widget_mode", "full")
                     .putString("widget_snapshot_v2", "{\"active\":[" + active + "],\"past\":[" + past + "]}")
                     .commit();
@@ -63,10 +60,10 @@ public class LauncherTest extends Instrumentation {
     }
 
     private static final String MARKER = "WidgetFresh";
-    private boolean locked;
+    private boolean firstInstall;
 
     @Override public void onCreate(Bundle args) {
-        locked = "locked".equals(args.getString("state"));
+        firstInstall = "empty".equals(args.getString("state"));
         start();
     }
 
@@ -271,10 +268,21 @@ public class LauncherTest extends Instrumentation {
                     // A cold encrypted database and the first alarm can take
                     // longer than a launcher repaint on a translated arm64 APK.
                     long savedBy = SystemClock.elapsedRealtime() + 45000;
+                    boolean declined = false;
                     do {
                         SystemClock.sleep(300);
                         screen.setLength(0);
-                        describe(getUiAutomation().getRootInActiveWindow(), screen);
+                        AccessibilityNodeInfo current = getUiAutomation().getRootInActiveWindow();
+                        describe(current, screen);
+                        if (!declined) {
+                            AccessibilityNodeInfo skip = control(current, "No thanks, save without supporting");
+                            if (skip != null && skip.isVisibleToUser()) {
+                                declined = touch(skip);
+                            } else if (screen.indexOf("Support us") >= 0) {
+                                swipeDialog();
+                            }
+                            continue;
+                        }
                         if (screen.indexOf(APP + "|") == 0 && screen.indexOf("Show reminder info") < 0
                                 && screen.indexOf(MARKER) >= 0) return;
                     } while (SystemClock.elapsedRealtime() < savedBy);
@@ -536,11 +544,11 @@ public class LauncherTest extends Instrumentation {
                     count = 0;
                     inspect(view);
                 });
-                shown = locked ? labels.toString().contains("Premium") && labels.indexOf(TITLE) < 0
+                shown = firstInstall ? labels.indexOf("No notes yet") >= 0 && labels.indexOf("Premium") < 0
                         : labels.toString().contains(TITLE);
             } while (!shown && SystemClock.elapsedRealtime() < deadline);
             result.putString("host", "setup=" + config + " views=" + count + " text=" + labels);
-            if (shown && !locked) {
+            if (shown && !firstInstall) {
                 checkTaps(host, manager);
                 result.putString("clicks", GROUP_SIZE + "+" + GROUP_SIZE + " notes GridView scroll, live Quick Note save, plus opens editor, cold/warm Natural Note and Quick Voice dialog OK");
             }

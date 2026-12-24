@@ -1,4 +1,6 @@
 import 'dart:convert';
+import 'package:clock_analog/services/audio_record_service.dart';
+import 'package:clock_analog/view/note_view/quick_voice_note_view.dart';
 import 'dart:io';
 
 import 'package:flutter/services.dart';
@@ -58,6 +60,15 @@ class _NoOpWidget extends HomeWidgetSyncHelper {
   ]) async {}
 }
 
+class _TestRecorder implements AudioRecordService {
+  @override
+  Future<bool> startRecording() async => true;
+  @override
+  Future<String?> stopRecording() async => 'recording.m4a';
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
+}
+
 class _CapturePremium extends PremiumService {
   bool allowed = false;
   @override
@@ -78,7 +89,55 @@ void main() {
     SharedPreferences.setMockInitialValues({'premium_unlocked': true});
     await PremiumService.instance.initialize();
   });
-  testWidgets('locked capture cancels without creating or parsing a draft',
+  for (final paid in [false, true]) {
+    testWidgets(
+        'quick voice saves one recording, support only when free (paid=$paid)',
+        (tester) async {
+      final premium = _CapturePremium()..allowed = paid;
+      addTearDown(premium.dispose);
+      final db = _MemoryDb();
+      final cubit = NoteCubit(
+          dbHelper: db,
+          alarmCoordinator: _NoOpAlarm(),
+          widgetSyncHelper: _NoOpWidget());
+      addTearDown(cubit.close);
+      final nav = GlobalKey<NavigatorState>();
+      await tester.pumpWidget(BlocProvider.value(
+          value: cubit,
+          child: MaterialApp(navigatorKey: nav, home: const Scaffold())));
+      final result = showDialog<NoteModel>(
+          context: nav.currentContext!,
+          builder: (_) => QuickVoiceNoteView(
+              premiumService: premium, recorder: _TestRecorder()));
+      await tester.pumpAndSettle();
+      Future<void> tap(String key) async {
+        final button = find.byKey(Key(key));
+        await tester.ensureVisible(button);
+        await tester.pumpAndSettle();
+        await tester.tap(button);
+        await tester.pumpAndSettle();
+      }
+
+      await tap('quick_voice_record');
+      await tap('quick_voice_record');
+      expect(find.byKey(const Key('support_dialog')), findsNothing);
+      await tap('quick_voice_save');
+      if (!paid) {
+        expect(db.notes, isEmpty);
+        expect(find.byKey(const Key('support_dialog')), findsOneWidget);
+        nav.currentState!.pop();
+        await tester.pumpAndSettle();
+        expect(db.notes, isEmpty);
+        await tap('quick_voice_save');
+        await tap('support_skip');
+      }
+      expect(find.byKey(const Key('support_dialog')), findsNothing);
+      expect(db.notes, hasLength(1));
+      expect(find.byType(QuickVoiceNoteView), findsNothing);
+      expect((await result)!.voiceNotePath, 'recording.m4a');
+    });
+  }
+  testWidgets('free shared capture opens immediately and can be dismissed',
       (tester) async {
     final premium = _CapturePremium();
     final nav = GlobalKey<NavigatorState>();
@@ -91,16 +150,17 @@ void main() {
             initialText: 'yarın saat 10 faturayı öde',
             initialImagePaths: const ['shared/photo.jpg']));
     await tester.pumpAndSettle();
-    expect(find.byKey(const Key('premium-reward-dialog')), findsOneWidget);
-    expect(find.byKey(const Key('natural_quick_note_input')), findsNothing);
-    expect(find.byKey(const Key('natural_quick_note_save')), findsNothing);
+    expect(find.byKey(const Key('support_dialog')), findsNothing);
+    expect(find.byKey(const Key('natural_quick_note_input')), findsOneWidget);
+    expect(find.byKey(const Key('natural_quick_note_save')), findsOneWidget);
     nav.currentState!.pop();
     await tester.pumpAndSettle();
     expect(await result, isNull);
     expect(find.byType(NaturalQuickNoteView), findsNothing);
   });
 
-  testWidgets('unlock resumes shared text and images once, saves only on tap',
+  testWidgets(
+      'shared draft survives dismissing support and saves once for free',
       (tester) async {
     final premium = _CapturePremium();
     final db = _MemoryDb();
@@ -122,9 +182,6 @@ void main() {
             initialImagePaths: const ['shared/photo.jpg']));
     await tester.pumpAndSettle();
     expect(db.notes, isEmpty);
-    premium.allowed = true;
-    nav.currentState!.pop();
-    await tester.pumpAndSettle();
     expect(find.byKey(const Key('premium-reward-dialog')), findsNothing);
     final input = tester
         .widget<TextField>(find.byKey(const Key('natural_quick_note_input')));
@@ -144,6 +201,19 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const Key('natural_quick_note_save')));
     await tester.pumpAndSettle();
+    expect(find.byKey(const Key('support_dialog')), findsOneWidget);
+    expect(db.notes, isEmpty);
+    nav.currentState!.pop();
+    await tester.pumpAndSettle();
+    expect(input.controller!.text, raw);
+    expect(db.notes, isEmpty);
+    await tester.tap(find.byKey(const Key('natural_quick_note_save')));
+    await tester.pumpAndSettle();
+    final skip = find.byKey(const Key('support_skip'));
+    await tester.ensureVisible(skip);
+    await tester.tap(skip);
+    await tester.pumpAndSettle();
+    expect(db.notes, hasLength(1));
     final note = await result;
     expect(db.notes, hasLength(1));
     expect(note!.alarmSyncState, AlarmSyncState.ready);

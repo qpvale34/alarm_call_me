@@ -35,7 +35,7 @@ for apk in "$@"; do
   echo "Testing original $apk on first install"
   adb install "$apk"
   adb logcat -c
-  check_host locked
+  check_host empty
   adb uninstall com.notecaller.app
 
   # Only the fixture writer needs matching signatures. The uploaded APK and
@@ -46,7 +46,7 @@ for apk in "$@"; do
   adb logcat -c
   adb shell 'am instrument -w dev.notecaller.launchertest/.LauncherTest\$Seed' | tee "$tmp/seed"
   grep -q 'INSTRUMENTATION_CODE: -1' "$tmp/seed"
-  check_host unlocked
+  check_host free
   adb shell 'am instrument -w -e mode inspect dev.notecaller.launchertest/.LauncherTest\$Seed'
   adb uninstall com.notecaller.app
 done

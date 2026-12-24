@@ -1,5 +1,5 @@
 /// Serializes capture requests and coalesces duplicate deliveries while pending.
-class PremiumActionQueue {
+class QuickNoteActionQueue {
   Future<void> _tail = Future<void>.value();
   final Map<String, Future<void>> _pending = {};
 

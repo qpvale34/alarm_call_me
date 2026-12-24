@@ -96,8 +96,8 @@ void main() {
     final page = find.byType(PremiumPage);
     expect(page, findsOneWidget);
     expect(Directionality.of(tester.element(page)), ui.TextDirection.ltr);
-    expect(find.text('Notes widget'), findsOneWidget);
-    expect(find.text('Natural quick note widget'), findsOneWidget);
+    expect(find.text('Notes widget'), findsNothing);
+    expect(find.text('Save without prompts'), findsOneWidget);
     expect(find.text('Ad-free browsing'), findsOneWidget);
 
     final field = find.byType(TextField);
@@ -274,18 +274,10 @@ void main() {
       );
       await tester.pumpAndSettle();
       await tester.scrollUntilVisible(
-        find.byKey(const Key('premium_feature_notesWidget')),
+        find.byKey(const Key('premium_feature_noAds')),
         100,
       );
-      const features = [
-        'notesWidget',
-        'quickWidget',
-        'noAds',
-        'selectedText',
-        'shareContent',
-        'noteTools',
-        'backupAndImport',
-      ];
+      const features = ['noAds', 'directSave'];
       final cards = <Element>{};
       for (final feature in features) {
         final section = find.byKey(Key('premium_feature_$feature'));

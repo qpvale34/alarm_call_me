@@ -371,38 +371,6 @@ class HomeNoteWidgetRenderingTest {
     }
 
     @Test
-    fun premiumLockKeepsTheSmallWidgetReadableAndHidesNotes() {
-        val instrumentation = InstrumentationRegistry.getInstrumentation()
-        val context = object : ContextWrapper(instrumentation.targetContext) {
-            override fun getSharedPreferences(name: String, mode: Int): SharedPreferences =
-                super.getSharedPreferences("widget_premium_rendering_test", mode)
-        }
-        val prefs = context.getSharedPreferences(WidgetItemRenderer.PREFS_NAME, Context.MODE_PRIVATE)
-        try {
-            prefs.edit().clear().commit()
-            assertFalse(WidgetPremiumGate.isUnlocked(context))
-            prefs.edit().putString("premium_unlocked", "true").commit()
-            assertFalse(WidgetPremiumGate.isUnlocked(context))
-            val now = System.currentTimeMillis()
-            prefs.edit().putString("premium_reward_expires_at", (now + 60_000).toString()).commit()
-            assertFalse(WidgetPremiumGate.isUnlocked(context))
-            prefs.edit().putBoolean("premium_unlocked", true).commit()
-            assertTrue(WidgetPremiumGate.isUnlocked(context))
-            prefs.edit().putBoolean("premium_unlocked", false).commit()
-            assertEquals(0, WidgetRemoteViewsFactory(context).apply { onCreate() }.getCount())
-            instrumentation.runOnMainSync {
-                val root = WidgetPremiumGate.lockedViews(context, compact = true).apply(context, null)
-                assertEquals(View.VISIBLE, root.findViewById<View>(R.id.widget_premium_compact).visibility)
-                assertEquals(View.GONE, root.findViewById<View>(R.id.widget_premium_message).visibility)
-                assertTrue(root.findViewById<View>(R.id.widget_premium_locked).hasOnClickListeners())
-                assertNull(root.findViewById<View>(R.id.widget_slot_0))
-            }
-        } finally {
-            prefs.edit().clear().commit()
-        }
-    }
-
-    @Test
     fun widgetAllowsBothResizeAxesAndFramesFillTheHostWidth() {
         val instrumentation = InstrumentationRegistry.getInstrumentation()
         val context = instrumentation.targetContext
@@ -423,7 +391,7 @@ class HomeNoteWidgetRenderingTest {
         instrumentation.runOnMainSync {
             val density = context.resources.displayMetrics.density
             for (layout in intArrayOf(R.layout.widget_layout, R.layout.widget_layout_grid,
-                R.layout.widget_initial, R.layout.locked_widget_layout)) {
+                R.layout.widget_initial)) {
                 val root = RemoteViews(context.packageName, layout).apply(context, null)
                 for (widthDp in intArrayOf(110, 180, 360)) {
                     val width = (widthDp * density).roundToInt()
@@ -445,7 +413,6 @@ class HomeNoteWidgetRenderingTest {
                     }
                     val expectedPadding = when (layout) {
                         R.layout.widget_initial -> 8
-                        R.layout.locked_widget_layout -> 3
                         else -> 10
                     }
                     assertEquals((expectedPadding * density).roundToInt(), root.paddingTop)
@@ -573,7 +540,7 @@ class HomeNoteWidgetRenderingTest {
         val futureBaseMs = System.currentTimeMillis() + 86_400_000L
         try {
             prefs.edit().clear()
-                .putBoolean("premium_unlocked", true)
+                .putBoolean("premium_unlocked", false)
                 .putString(PrivacyWidgetRedactor.KEY_MODE, PrivacyWidgetRedactor.FULL)
                 .putString(
                     WidgetItemRenderer.KEY_SNAPSHOT_V2,

@@ -730,11 +730,7 @@ class WidgetRemoteViewsFactory(private val context: Context) : RemoteViewsServic
     @Synchronized
     private fun reloadSnapshot(source: String) {
         try {
-            snapshot = if (WidgetPremiumGate.isUnlocked(context)) {
-                WidgetItemRenderer.loadSnapshot(context, combined = true)
-            } else {
-                snapshot.copy(items = emptyList())
-            }
+            snapshot = WidgetItemRenderer.loadSnapshot(context, combined = true)
             traceWidgetFlow { "W6 $source rev=${snapshot.revision} count=${snapshot.items.size}" }
         } catch (e: Exception) {
             snapshot = snapshot.copy(items = emptyList())

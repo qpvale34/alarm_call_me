@@ -8,8 +8,6 @@
     <string name="natural_note_widget_label">Hızlı Not</string>
     <string name="quick_note_add_label">Hızlı Not Ekle</string>
     <string name="natural_note_widget_description">Doğal dille hızlı bir hatırlatma yazın</string>
-    <string name="widget_premium_title">Premium ile açın</string>
-    <string name="widget_premium_message">Not Asistanı widget’larını kullanmak için Premium’a geçin</string>
     <item type="drawable" name="quick_voice_art">@drawable/quick_voice_art_tr</item>
     <string name="quick_voice_widget_label">Hızlı Ses Notu</string>
     <string name="quick_voice_widget_description">Hızlı ses notu kaydet</string>

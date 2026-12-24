@@ -709,14 +709,6 @@ class HomeNoteWidgetProvider : AppWidgetProvider() {
             } else {
                 arrayIds
             }
-            if (intent.action in arrayOf(
-                    ACTION_TAB_ACTIVE, ACTION_TAB_PAST, ACTION_TOGGLE_LAYOUT,
-                    ACTION_PAGE_PREV, ACTION_PAGE_NEXT,
-                ) && !WidgetPremiumGate.isUnlocked(appContext)
-            ) {
-                refreshAll(appContext, extraIds)
-                return
-            }
             when (intent.action) {
                 ACTION_TAB_ACTIVE, ACTION_TAB_PAST, ACTION_TOGGLE_LAYOUT,
                 ACTION_PAGE_PREV, ACTION_PAGE_NEXT, ACTION_REFRESH -> {
@@ -817,17 +809,15 @@ class HomeNoteWidgetProvider : AppWidgetProvider() {
         resizedWidget: Pair<Int, Bundle>? = null,
     ): Boolean = synchronized(refreshLock) {
         val ids = resolveAllWidgetIds(context, appWidgetManager, appWidgetIds)
-        val unlocked = WidgetPremiumGate.isUnlocked(context)
-        if (unlocked) WidgetItemRenderer.advanceGridSlot(context)
+        WidgetItemRenderer.advanceGridSlot(context)
         if (ids.isEmpty()) {
             val component = ComponentName(context, HomeNoteWidgetProvider::class.java)
             return try {
-                var (views, usedInline) = if (unlocked) buildScrollingGrid(context, 0)
-                    else WidgetPremiumGate.lockedViews(context) to false
+                var (views, usedInline) = buildScrollingGrid(context, 0)
                 try {
                     appWidgetManager.updateAppWidget(component, views)
                 } catch (error: Exception) {
-                    if (unlocked && usedInline) {
+                    if (usedInline) {
                         Log.w(TAG, "Inline update failed for component, falling back to service", error)
                         views = buildScrollingGrid(context, 0, allowInline = false).first
                         usedInline = false
@@ -836,7 +826,7 @@ class HomeNoteWidgetProvider : AppWidgetProvider() {
                         throw error
                     }
                 }
-                traceWidgetFlow { "W4 published component unlocked=$unlocked inline=$usedInline" }
+                traceWidgetFlow { "W4 published component inline=$usedInline" }
                 true
             } catch (error: Exception) {
                 Log.e(TAG, "Grid update failed for component", error)
@@ -846,12 +836,11 @@ class HomeNoteWidgetProvider : AppWidgetProvider() {
         var ok = true
         for (id in ids) {
             try {
-                var (views, usedInline) = if (unlocked) buildScrollingGrid(context, id)
-                    else WidgetPremiumGate.lockedViews(context) to false
+                var (views, usedInline) = buildScrollingGrid(context, id)
                 try {
                     appWidgetManager.updateAppWidget(id, views)
                 } catch (error: Exception) {
-                    if (unlocked && usedInline) {
+                    if (usedInline) {
                         Log.w(TAG, "Inline update failed for $id, falling back to service", error)
                         views = buildScrollingGrid(context, id, allowInline = false).first
                         usedInline = false
@@ -862,8 +851,8 @@ class HomeNoteWidgetProvider : AppWidgetProvider() {
                 }
                 pendingBackgroundFlush.set(false)
                 val slot = WidgetItemRenderer.gridSlot(context)
-                traceWidgetFlow { "W4 published id=$id unlocked=$unlocked inline=$usedInline slot=$slot" }
-                if (unlocked && !usedInline) {
+                traceWidgetFlow { "W4 published id=$id inline=$usedInline slot=$slot" }
+                if (!usedInline) {
                     appWidgetManager.notifyAppWidgetViewDataChanged(id, R.id.widget_notes_grid)
                     traceWidgetFlow { "W5 notified id=$id grid=${R.id.widget_notes_grid}" }
                 }

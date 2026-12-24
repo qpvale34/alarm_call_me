@@ -264,7 +264,7 @@ void main() {
           await tester.pumpAndSettle();
         }
         if (i == 15) {
-          expect(find.text('tutorial.premium'.tr()), findsNothing);
+          expect(find.text('tutorial.practice'.tr()), findsOneWidget);
           await _tap(tester, 'practice_previews_video');
           await _tap(tester, 'practice_previews_close');
           expect(find.byKey(const Key('tutorial_next')), findsNothing);

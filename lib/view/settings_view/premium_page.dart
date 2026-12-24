@@ -265,36 +265,6 @@ class _PremiumPageState extends State<PremiumPage> {
                         subtitle: Text('premium.playComingSoon'.tr()),
                       ),
                     _featureCard(
-                      key: const Key('premium_feature_notesWidget'),
-                      contentPadding: EdgeInsets.zero,
-                      leading: NeumorphicIconBadge(
-                        icon: Icons.widgets_outlined,
-                        iconColor: primary,
-                        size: 40,
-                        iconSize: 22,
-                      ),
-                      title: Text('premium.notesWidget'.tr()),
-                      subtitle: Text('premium.notesWidgetDescription'.tr()),
-                      trailing: _premium.unlocked
-                          ? null
-                          : PremiumBadge(service: _premium),
-                    ),
-                    _featureCard(
-                      key: const Key('premium_feature_quickWidget'),
-                      contentPadding: EdgeInsets.zero,
-                      leading: NeumorphicIconBadge(
-                        icon: Icons.edit_note_rounded,
-                        iconColor: primary,
-                        size: 40,
-                        iconSize: 22,
-                      ),
-                      title: Text('premium.quickWidget'.tr()),
-                      subtitle: Text('premium.quickWidgetDescription'.tr()),
-                      trailing: _premium.unlocked
-                          ? null
-                          : PremiumBadge(service: _premium),
-                    ),
-                    _featureCard(
                       key: const Key('premium_feature_noAds'),
                       contentPadding: EdgeInsets.zero,
                       leading: NeumorphicIconBadge(
@@ -304,70 +274,27 @@ class _PremiumPageState extends State<PremiumPage> {
                         iconSize: 22,
                       ),
                       title: Text('premium.noAds'.tr()),
+                      subtitle: Text('premium.noAdsDescription'.tr()),
                       trailing: _premium.unlocked
                           ? null
                           : PremiumBadge(service: _premium),
                     ),
                     _featureCard(
-                      key: const Key('premium_feature_selectedText'),
+                      key: const Key('premium_feature_directSave'),
                       contentPadding: EdgeInsets.zero,
                       leading: NeumorphicIconBadge(
-                        icon: Icons.text_snippet_outlined,
-                        iconColor: primary,
-                        size: 40,
-                        iconSize: 22,
-                      ),
-                      title: Text('premium.selectedText'.tr()),
-                      subtitle: Text('premium.selectedTextDescription'.tr()),
+                          icon: Icons.check_circle_outline_rounded,
+                          iconColor: primary,
+                          size: 40,
+                          iconSize: 22),
+                      title: Text('premium.directSave'.tr()),
+                      subtitle: Text('premium.directSaveDescription'.tr()),
                       trailing: _premium.unlocked
                           ? null
                           : PremiumBadge(service: _premium),
                     ),
-                    _featureCard(
-                      key: const Key('premium_feature_shareContent'),
-                      contentPadding: EdgeInsets.zero,
-                      leading: NeumorphicIconBadge(
-                        icon: Icons.share_outlined,
-                        iconColor: primary,
-                        size: 40,
-                        iconSize: 22,
-                      ),
-                      title: Text('premium.shareContent'.tr()),
-                      subtitle: Text('premium.shareContentDescription'.tr()),
-                      trailing: _premium.unlocked
-                          ? null
-                          : PremiumBadge(service: _premium),
-                    ),
-                    _featureCard(
-                      key: const Key('premium_feature_noteTools'),
-                      contentPadding: EdgeInsets.zero,
-                      leading: NeumorphicIconBadge(
-                        icon: Icons.auto_awesome_rounded,
-                        iconColor: primary,
-                        size: 40,
-                        iconSize: 22,
-                      ),
-                      title: Text('premium.noteTools'.tr()),
-                      subtitle: Text('premium.noteToolsDescription'.tr()),
-                      trailing: _premium.unlocked
-                          ? null
-                          : PremiumBadge(service: _premium),
-                    ),
-                    _featureCard(
-                      key: const Key('premium_feature_backupAndImport'),
-                      contentPadding: EdgeInsets.zero,
-                      leading: NeumorphicIconBadge(
-                        icon: Icons.backup_outlined,
-                        iconColor: primary,
-                        size: 40,
-                        iconSize: 22,
-                      ),
-                      title: Text('premium.backupAndImport'.tr()),
-                      subtitle: Text('premium.backupAndImportDescription'.tr()),
-                      trailing: _premium.unlocked
-                          ? null
-                          : PremiumBadge(service: _premium),
-                    ),
+                    Text('premium.freeFeatures'.tr(),
+                        style: Theme.of(context).textTheme.bodyMedium),
                     const SizedBox(height: 12),
                   ],
                 ),

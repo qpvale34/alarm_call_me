@@ -62,10 +62,6 @@ open class NaturalNoteWidgetProvider : AppWidgetProvider() {
 
     override fun onUpdate(context: Context, manager: AppWidgetManager, ids: IntArray) {
         ids.forEach { id ->
-            if (!WidgetPremiumGate.isUnlocked(context)) {
-                manager.updateAppWidget(id, WidgetPremiumGate.lockedViews(context, compact = true))
-                return@forEach
-            }
             val voice = this is QuickVoiceWidgetProvider
             val views = if (voice) QuickVoiceWidgetProvider.voicePreview(context) else preview(context)
             val open = HomeNoteWidgetProvider.buildActivityPendingIntent(

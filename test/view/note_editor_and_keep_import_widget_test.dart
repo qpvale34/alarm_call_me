@@ -556,8 +556,7 @@ void main() {
     expect(find.byKey(const Key('note_editor_tools_dialog')), findsNothing);
   });
 
-  testWidgets('editor color actions require Premium without changing draft',
-      (tester) async {
+  testWidgets('editor colors are free before saving', (tester) async {
     SharedPreferences.setMockInitialValues({});
     final premium = PremiumService(
       ownerCode: _testOwnerCode,
@@ -578,25 +577,18 @@ void main() {
     await tester.ensureVisible(titleColor);
     await tester.tap(titleColor);
     await tester.pumpAndSettle();
-    expect(find.byKey(const Key('premium-reward-dialog')), findsOneWidget);
-    await tester.tap(find.byKey(const Key('premium-reward-decline')));
-    await tester.pumpAndSettle();
-    expect(tester.widget<NeumorphicColorSwatch>(titleColor).selected, isFalse);
+    expect(find.byKey(const Key('support_dialog')), findsNothing);
+    expect(tester.widget<NeumorphicColorSwatch>(titleColor).selected, isTrue);
     final contentColor = find.byKey(const Key('editor_content_color_amber'));
     await tester.ensureVisible(contentColor);
     await tester.tap(contentColor);
     await tester.pumpAndSettle();
-    expect(find.byKey(const Key('premium-reward-dialog')), findsOneWidget);
-    await tester.tap(find.byKey(const Key('premium-reward-decline')));
-    await tester.pumpAndSettle();
-    await premium.unlockWithOwnerCode(_testOwnerCode);
-    await tester.tap(contentColor);
-    await tester.pumpAndSettle();
+    expect(premium.unlocked, isFalse);
     expect(find.byKey(const Key('premium-reward-dialog')), findsNothing);
     expect(tester.widget<NeumorphicColorSwatch>(contentColor).selected, isTrue);
   });
 
-  testWidgets('custom caller selection requires Premium', (tester) async {
+  testWidgets('custom photo selection is free', (tester) async {
     SharedPreferences.setMockInitialValues({});
     final premium = PremiumService(
       ownerCode: _testOwnerCode,
@@ -617,9 +609,7 @@ void main() {
     await tester.ensureVisible(custom);
     await tester.tap(custom);
     await tester.pumpAndSettle();
-    expect(find.byKey(const Key('premium-reward-dialog')), findsOneWidget);
-    await tester.tap(find.byKey(const Key('premium-reward-decline')));
-    await tester.pumpAndSettle();
+    expect(find.byType(BottomSheet), findsOneWidget);
     expect(find.byKey(const Key('premium-reward-dialog')), findsNothing);
   });
 
@@ -715,9 +705,7 @@ void main() {
   testWidgets(
     'IntegrationSettingsPanel opens Takeout URL and imports all Keep notes including archived by default',
     (tester) async {
-      SharedPreferences.setMockInitialValues({'premium_unlocked': true});
-      final premium = PremiumService(publishEntitlement: (_) async {});
-      addTearDown(premium.dispose);
+      SharedPreferences.setMockInitialValues({});
       final db = _FakeNoteDb();
       final tempDir = Directory.systemTemp.createTempSync('keep_widget_test_');
       addTearDown(() {
@@ -758,7 +746,6 @@ void main() {
           SingleChildScrollView(
             padding: const EdgeInsets.all(16),
             child: IntegrationSettingsPanel(
-              premiumService: premium,
               shareService: _NoOpBackupShareService(),
               keepImportService: KeepImportService(
                 database: db,
@@ -826,9 +813,7 @@ void main() {
   testWidgets(
     'IntegrationSettingsPanel respects optional archived-notes toggle when switched off',
     (tester) async {
-      SharedPreferences.setMockInitialValues({'premium_unlocked': true});
-      final premium = PremiumService(publishEntitlement: (_) async {});
-      addTearDown(premium.dispose);
+      SharedPreferences.setMockInitialValues({});
       final db = _FakeNoteDb();
       final tempDir = Directory.systemTemp.createTempSync(
         'keep_widget_toggle_test_',
@@ -870,7 +855,6 @@ void main() {
           SingleChildScrollView(
             padding: const EdgeInsets.all(16),
             child: IntegrationSettingsPanel(
-              premiumService: premium,
               shareService: _NoOpBackupShareService(),
               keepImportService: KeepImportService(
                 database: db,

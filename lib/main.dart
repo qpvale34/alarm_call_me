@@ -1,7 +1,6 @@
 import 'dart:convert';
 import 'package:clock_analog/services/legacy_voice_pack_cleanup.dart';
-import 'package:clock_analog/services/premium_action_queue.dart';
-import 'package:clock_analog/view/common_widget/premium_feature_gate.dart';
+import 'package:clock_analog/services/quick_note_action_queue.dart';
 import 'dart:async';
 import 'dart:io';
 import 'package:alarm/alarm.dart';
@@ -114,7 +113,7 @@ class _MyAppState extends State<MyApp> with WidgetsBindingObserver {
   Future<void>? _alarmStorageInitialization;
   bool _coldStartNavigationHandled = false;
   final WidgetNavigationQueue _widgetNavigationQueue = WidgetNavigationQueue();
-  final PremiumActionQueue _naturalNoteQueue = PremiumActionQueue();
+  final QuickNoteActionQueue _naturalNoteQueue = QuickNoteActionQueue();
 
   final Map<int, NoteModel> _noteCache = {};
   Set<int> _previousRingingAlarmIds = <int>{};
@@ -440,11 +439,7 @@ class _MyAppState extends State<MyApp> with WidgetsBindingObserver {
   Future<void> _openPremium() async {
     final navigator = _navigatorKey.currentState;
     if (navigator == null) return;
-    if (PremiumService.instance.unlocked) {
-      await PremiumPage.open(navigator);
-    } else {
-      await ensurePremiumAccess(navigator);
-    }
+    await PremiumPage.open(navigator);
   }
 
   Future<void> _openNaturalNote(
@@ -464,7 +459,6 @@ class _MyAppState extends State<MyApp> with WidgetsBindingObserver {
     if (nav == null || !mounted) return;
     final context = _navigatorKey.currentContext;
     if (context == null || !context.mounted) return;
-    if (!await ensurePremiumAccess(nav) || !mounted || !context.mounted) return;
     final imagePaths =
         await const SharedImageService().resolveTokens(imageTokens);
     if (!mounted || !context.mounted) return;

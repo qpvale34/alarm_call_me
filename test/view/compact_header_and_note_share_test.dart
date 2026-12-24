@@ -1,4 +1,3 @@
-import 'package:clock_analog/services/premium_service.dart';
 import 'package:flutter/services.dart';
 import 'dart:convert';
 import 'dart:io';
@@ -30,17 +29,6 @@ class _MemAssetLoader extends AssetLoader {
   @override
   Future<Map<String, dynamic>> load(String path, Locale locale) async =>
       locale.languageCode == 'en' ? _enJson : _trJson;
-}
-
-class _TestPremium extends PremiumService {
-  _TestPremium(this.allowed);
-  bool allowed;
-  @override
-  bool get ready => true;
-  @override
-  bool get unlocked => allowed;
-  @override
-  Future<void> loadProduct() async {}
 }
 
 class _FakeDb extends NoteDbHelper {
@@ -457,7 +445,6 @@ void main() {
           emptyMessage: 'Boş',
           emptyDescription: 'Açıklama',
           shareService: fakeShareService,
-          premiumService: _TestPremium(true),
         ),
         cubit: cubit,
       ),
@@ -533,10 +520,7 @@ void main() {
     expect(find.text('call.linkOpenError'.tr()), findsOneWidget);
   });
 
-  testWidgets('calendar, share and note colors require Premium',
-      (tester) async {
-    final premium = _TestPremium(false);
-    addTearDown(premium.dispose);
+  testWidgets('calendar, share and note colors are free', (tester) async {
     final captured = <ShareParams>[];
     var calendarCalls = 0;
     const channel = MethodChannel('com.notecaller.app/calendar_insert');
@@ -571,7 +555,6 @@ void main() {
           isActiveTab: true,
           emptyMessage: '',
           emptyDescription: '',
-          premiumService: premium,
           shareService: NoteShareService(shareInvoker: (params) async {
             captured.add(params);
             return ShareResult.unavailable;
@@ -579,22 +562,8 @@ void main() {
         ),
         cubit: cubit));
     await tester.pumpAndSettle();
-    for (final key in [
-      'calendar_note_btn_gated',
-      'share_note_btn_gated',
-      'note_color_btn_gated'
-    ]) {
-      await tester.ensureVisible(find.byKey(Key(key)));
-      await tester.tap(find.byKey(Key(key)));
-      await tester.pumpAndSettle();
-      final rewardDialog = find.byKey(const Key('premium-reward-dialog'));
-      expect(rewardDialog, findsOneWidget);
-      expect(calendarCalls, 0);
-      expect(captured, isEmpty);
-      await tester.tap(find.byKey(const Key('premium-reward-decline')));
-      await tester.pumpAndSettle();
-    }
-    premium.allowed = true;
+    await tester
+        .ensureVisible(find.byKey(const Key('calendar_note_btn_gated')));
     await tester.tap(find.byKey(const Key('calendar_note_btn_gated')));
     await tester.pumpAndSettle();
     expect(calendarCalls, 1);

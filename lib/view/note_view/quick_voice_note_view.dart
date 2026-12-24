@@ -3,6 +3,8 @@ import 'dart:io';
 import 'package:audioplayers/audioplayers.dart';
 import 'package:clock_analog/model/note_model.dart';
 import 'package:clock_analog/services/audio_record_service.dart';
+import 'package:clock_analog/services/premium_service.dart';
+import 'package:clock_analog/view/common_widget/support_dialog.dart';
 import 'package:clock_analog/services/quick_voice_preferences.dart';
 import 'package:clock_analog/utils/repeat_utils.dart';
 import 'package:clock_analog/view/note_view/alarm_conflict_notice.dart';
@@ -13,14 +15,16 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_neumorphic_plus/flutter_neumorphic.dart';
 
 class QuickVoiceNoteView extends StatefulWidget {
-  const QuickVoiceNoteView({super.key});
+  const QuickVoiceNoteView({super.key, this.premiumService, this.recorder});
+  final PremiumService? premiumService;
+  final AudioRecordService? recorder;
   @override
   State<QuickVoiceNoteView> createState() => _QuickVoiceNoteViewState();
 }
 
 class _QuickVoiceNoteViewState extends State<QuickVoiceNoteView>
     with WidgetsBindingObserver {
-  final _recorder = AudioRecordService();
+  late final _recorder = widget.recorder ?? AudioRecordService();
   final _player = AudioPlayer();
   final _paths = <String>[];
   StreamSubscription<void>? _complete;
@@ -66,7 +70,7 @@ class _QuickVoiceNoteViewState extends State<QuickVoiceNoteView>
   }
 
   Future<void> _stop() async {
-    await _player.stop();
+    if (_playing != null) await _player.stop();
     _resetPlayer();
   }
 
@@ -146,8 +150,8 @@ class _QuickVoiceNoteViewState extends State<QuickVoiceNoteView>
     final now = DateTime.now();
     var time = DateTime(now.year, now.month, now.day, _time.hour, _time.minute);
     if (!time.isAfter(now)) {
-      time = DateTime(
-          now.year, now.month, now.day + 1, _time.hour, _time.minute);
+      time =
+          DateTime(now.year, now.month, now.day + 1, _time.hour, _time.minute);
     }
     return time;
   }
@@ -158,6 +162,9 @@ class _QuickVoiceNoteViewState extends State<QuickVoiceNoteView>
     try {
       await _stop();
       if (!mounted) return;
+      final service = widget.premiumService ?? PremiumService.instance;
+      final choice = await chooseSupport(context, service);
+      if (!mounted || choice == null) return;
       final time = _nextAlarmTime();
       final note = await context.read<NoteCubit>().createNote(
             title: 'quickVoice.title'.tr(),
@@ -171,7 +178,7 @@ class _QuickVoiceNoteViewState extends State<QuickVoiceNoteView>
           );
       if (note != null) {
         _paths.clear();
-        if (mounted) Navigator.pop<NoteModel>(context, note);
+        if (mounted) await finishSupportedSave(context, service, choice, note);
       } else {
         _message('quickVoice.saveError');
       }
@@ -351,6 +358,7 @@ class _QuickVoiceNoteViewState extends State<QuickVoiceNoteView>
               SizedBox(
                   width: double.infinity,
                   child: NeumorphicButton(
+                    key: const Key('quick_voice_save'),
                     onPressed:
                         editing && _loaded && _paths.isNotEmpty ? _save : null,
                     style: NeumorphicStyle(

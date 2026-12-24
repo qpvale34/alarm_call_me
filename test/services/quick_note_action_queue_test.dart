@@ -1,11 +1,11 @@
 import 'dart:async';
-import 'package:clock_analog/services/premium_action_queue.dart';
+import 'package:clock_analog/services/quick_note_action_queue.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
   test('duplicate incoming share resumes once and distinct payload waits',
       () async {
-    final queue = PremiumActionQueue();
+    final queue = QuickNoteActionQueue();
     final upgrade = Completer<void>();
     final drafts = <String>[];
     var attempts = 0;
@@ -31,7 +31,7 @@ void main() {
 
   test('canceled capture can be retried and errors do not block next payload',
       () async {
-    final queue = PremiumActionQueue();
+    final queue = QuickNoteActionQueue();
     var attempts = 0;
     await queue.run('share', () async {
       attempts++;

@@ -24,8 +24,6 @@ import 'package:clock_analog/services/voice_customization_service.dart';
 import 'package:clock_analog/view/common_widget/attachment_source_sheet.dart';
 import 'package:clock_analog/view/common_widget/neumorphic_pickers.dart';
 import 'package:clock_analog/view/common_widget/neumorphic_controls.dart';
-import 'package:clock_analog/view/common_widget/premium_badge.dart';
-import 'package:clock_analog/view/common_widget/premium_feature_gate.dart';
 import 'package:clock_analog/view/common_widget/support_dialog.dart';
 import 'package:clock_analog/view/common_widget/ringtone_picker_widget.dart';
 import 'package:clock_analog/view/note_view/widgets/caller_avatar_calibration_dialog.dart';
@@ -128,7 +126,7 @@ class _NoteEditorViewState extends State<NoteEditorView> {
   bool _isDeleting = false;
   String _initialCallerName = '';
   String?
-  _audioFilePath; // For picked audio files (separate from voice recording)
+      _audioFilePath; // For picked audio files (separate from voice recording)
   bool _isPlayingVoice = false; // Track voice note playback
   bool _isPlayingAudio = false; // Track audio file playback
   bool _isContentExpanded = false; // Expanded writing canvas height toggle
@@ -151,8 +149,7 @@ class _NoteEditorViewState extends State<NoteEditorView> {
     });
 
     final userPrefs = VoiceCustomizationService().current;
-    _selectedContact =
-        TemplateContacts.getById(userPrefs.defaultContactId) ??
+    _selectedContact = TemplateContacts.getById(userPrefs.defaultContactId) ??
         TemplateContacts.defaultContact;
     _callerNameController.text = _selectedContact?.name.tr() ?? '';
     _initialCallerName = _callerNameController.text;
@@ -414,13 +411,6 @@ class _NoteEditorViewState extends State<NoteEditorView> {
   }
 
   Future<void> _pickCustomContactImage() async {
-    if (!await ensurePremiumAccess(
-          Navigator.of(context),
-          service: widget.premiumService,
-        ) ||
-        !mounted) {
-      return;
-    }
     final source = await _sourceSheet(
       trOrFallback('note.selectPhotoTitle', 'Fotoğraf Seç'),
       trOrFallback('note.takePhoto', 'Resim Çek'),
@@ -489,13 +479,6 @@ class _NoteEditorViewState extends State<NoteEditorView> {
   }
 
   Future<void> _recalibrateCurrentCustomImage() async {
-    if (!await ensurePremiumAccess(
-          Navigator.of(context),
-          service: widget.premiumService,
-        ) ||
-        !mounted) {
-      return;
-    }
     final currentPath = _customImagePath;
     if (currentPath == null || !mounted) return;
     final calibratedPath = await CallerAvatarCalibrationDialog.show(
@@ -754,14 +737,7 @@ class _NoteEditorViewState extends State<NoteEditorView> {
       final savedId = await _persistNote();
       if (savedId != null) {
         if (!mounted) return;
-        final editor = ModalRoute.of(context);
-        await performSupport(context, service, choice);
-        if (!mounted) return;
-        if (editor != null && editor.isActive && !editor.isCurrent) {
-          Navigator.of(context).removeRoute(editor, savedId);
-        } else if (editor?.isCurrent == true) {
-          Navigator.pop(context, savedId);
-        }
+        await finishSupportedSave(context, service, choice, savedId);
         return;
       }
     } catch (error, stackTrace) {
@@ -965,19 +941,11 @@ class _NoteEditorViewState extends State<NoteEditorView> {
             children: [
               NeumorphicIconButton(
                 key: const Key('editor_title_color_default'),
-                isPremium: true,
                 icon: Icons.auto_awesome_rounded,
                 iconColor: Theme.of(context).iconTheme.color,
                 tooltip: trOrFallback('noteColor.useDefault', 'Varsayılan'),
                 depth: _titleColorPalette == null ? -2 : 2,
-                onPressed: () async {
-                  if (!await ensurePremiumAccess(
-                        Navigator.of(context),
-                        service: widget.premiumService,
-                      ) ||
-                      !mounted) {
-                    return;
-                  }
+                onPressed: () {
                   setState(() => _titleColorPalette = null);
                 },
               ),
@@ -991,14 +959,7 @@ class _NoteEditorViewState extends State<NoteEditorView> {
                     palette.labelKey,
                     palette.fallbackLabel,
                   ),
-                  onTap: () async {
-                    if (!await ensurePremiumAccess(
-                          Navigator.of(context),
-                          service: widget.premiumService,
-                        ) ||
-                        !mounted) {
-                      return;
-                    }
+                  onTap: () {
                     setState(() => _titleColorPalette = palette.storageValue);
                   },
                 ),
@@ -1092,18 +1053,15 @@ class _NoteEditorViewState extends State<NoteEditorView> {
                               ),
                             ),
                           const SizedBox(height: 8),
-                          PremiumLabel(
-                            service: widget.premiumService,
-                            child: Text(
-                              'contact.customLabel'.tr(),
-                              style: const TextStyle(
-                                fontSize: 13,
-                                fontWeight: FontWeight.w500,
-                              ),
-                              textAlign: TextAlign.center,
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
+                          Text(
+                            'contact.customLabel'.tr(),
+                            style: const TextStyle(
+                              fontSize: 13,
+                              fontWeight: FontWeight.w500,
                             ),
+                            textAlign: TextAlign.center,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
                           ),
                         ],
                       ),
@@ -1120,8 +1078,7 @@ class _NoteEditorViewState extends State<NoteEditorView> {
                       setState(() {
                         // Auto-update title if it matches any contact name or is empty
                         final currentTitle = _titleController.text.trim();
-                        final isContactName =
-                            currentTitle.isEmpty ||
+                        final isContactName = currentTitle.isEmpty ||
                             TemplateContacts.all.any(
                               (c) => c.name == currentTitle,
                             );
@@ -1132,8 +1089,8 @@ class _NoteEditorViewState extends State<NoteEditorView> {
 
                         _selectedContact = contact;
                         _customImagePath = null;
-                        _callerNameController.text = contact.name
-                            .tr(); // Auto-fill name
+                        _callerNameController.text =
+                            contact.name.tr(); // Auto-fill name
                       });
                     },
                     child: Neumorphic(
@@ -1394,108 +1351,109 @@ class _NoteEditorViewState extends State<NoteEditorView> {
               scrollDirection: Axis.horizontal,
               children: [
                 ..._imagePaths.asMap().entries.map(
-                  (entry) => Stack(
-                    children: [
-                      Neumorphic(
-                        style: NeumorphicStyle(
-                          depth: 4,
-                          boxShape: NeumorphicBoxShape.roundRect(
-                            BorderRadius.circular(8),
-                          ),
-                        ),
-                        child: ClipRRect(
-                          borderRadius: BorderRadius.circular(8),
-                          child: Image.file(
-                            File(entry.value),
-                            width: 80,
-                            height: 80,
-                            fit: BoxFit.cover,
-                            cacheWidth: 160,
-                          ),
-                        ),
-                      ),
-                      Positioned(
-                        top: 4,
-                        right: 12,
-                        child: GestureDetector(
-                          onTap: () => _removeImage(entry.key),
-                          child: Container(
-                            padding: const EdgeInsets.all(4),
-                            decoration: const BoxDecoration(
-                              color: Colors.red,
-                              shape: BoxShape.circle,
+                      (entry) => Stack(
+                        children: [
+                          Neumorphic(
+                            style: NeumorphicStyle(
+                              depth: 4,
+                              boxShape: NeumorphicBoxShape.roundRect(
+                                BorderRadius.circular(8),
+                              ),
                             ),
-                            child: const Icon(
-                              Icons.close,
-                              size: 12,
-                              color: Colors.white,
+                            child: ClipRRect(
+                              borderRadius: BorderRadius.circular(8),
+                              child: Image.file(
+                                File(entry.value),
+                                width: 80,
+                                height: 80,
+                                fit: BoxFit.cover,
+                                cacheWidth: 160,
+                              ),
                             ),
                           ),
-                        ),
+                          Positioned(
+                            top: 4,
+                            right: 12,
+                            child: GestureDetector(
+                              onTap: () => _removeImage(entry.key),
+                              child: Container(
+                                padding: const EdgeInsets.all(4),
+                                decoration: const BoxDecoration(
+                                  color: Colors.red,
+                                  shape: BoxShape.circle,
+                                ),
+                                child: const Icon(
+                                  Icons.close,
+                                  size: 12,
+                                  color: Colors.white,
+                                ),
+                              ),
+                            ),
+                          ),
+                        ],
                       ),
-                    ],
-                  ),
-                ),
+                    ),
                 ..._videoPaths.asMap().entries.map(
-                  (entry) => Stack(
-                    children: [
-                      Neumorphic(
-                        style: NeumorphicStyle(
-                          depth: 4,
-                          boxShape: NeumorphicBoxShape.roundRect(
-                            BorderRadius.circular(8),
-                          ),
-                        ),
-                        child: ClipRRect(
-                          borderRadius: BorderRadius.circular(8),
-                          child: Container(
-                            width: 80,
-                            height: 80,
-                            color: Colors.grey.shade300,
-                            child: FutureBuilder<Uint8List?>(
-                              future: _generateThumbnail(entry.value),
-                              builder: (context, snapshot) {
-                                if (snapshot.hasData && snapshot.data != null) {
-                                  return Image.memory(
-                                    snapshot.data!,
-                                    width: 80,
-                                    height: 80,
-                                    fit: BoxFit.cover,
-                                    cacheWidth: 160,
-                                  );
-                                }
-                                return const Icon(
-                                  Icons.videocam,
-                                  size: 40,
-                                  color: Colors.grey,
-                                );
-                              },
+                      (entry) => Stack(
+                        children: [
+                          Neumorphic(
+                            style: NeumorphicStyle(
+                              depth: 4,
+                              boxShape: NeumorphicBoxShape.roundRect(
+                                BorderRadius.circular(8),
+                              ),
+                            ),
+                            child: ClipRRect(
+                              borderRadius: BorderRadius.circular(8),
+                              child: Container(
+                                width: 80,
+                                height: 80,
+                                color: Colors.grey.shade300,
+                                child: FutureBuilder<Uint8List?>(
+                                  future: _generateThumbnail(entry.value),
+                                  builder: (context, snapshot) {
+                                    if (snapshot.hasData &&
+                                        snapshot.data != null) {
+                                      return Image.memory(
+                                        snapshot.data!,
+                                        width: 80,
+                                        height: 80,
+                                        fit: BoxFit.cover,
+                                        cacheWidth: 160,
+                                      );
+                                    }
+                                    return const Icon(
+                                      Icons.videocam,
+                                      size: 40,
+                                      color: Colors.grey,
+                                    );
+                                  },
+                                ),
+                              ),
                             ),
                           ),
-                        ),
+                          Positioned(
+                            top: 4,
+                            right: 12,
+                            child: GestureDetector(
+                              onTap: () => _removeVideo(entry.key),
+                              child: Container(
+                                padding: const EdgeInsets.all(4),
+                                decoration: const BoxDecoration(
+                                  color: Colors.red,
+                                  shape: BoxShape.circle,
+                                ),
+                                child: const Icon(
+                                  Icons.close,
+                                  size: 12,
+                                  color: Colors.white,
+                                ),
+                              ),
+                            ),
+                          ),
+                        ],
                       ),
-                      Positioned(
-                        top: 4,
-                        right: 12,
-                        child: GestureDetector(
-                          onTap: () => _removeVideo(entry.key),
-                          child: Container(
-                            padding: const EdgeInsets.all(4),
-                            decoration: const BoxDecoration(
-                              color: Colors.red,
-                              shape: BoxShape.circle,
-                            ),
-                            child: const Icon(
-                              Icons.close,
-                              size: 12,
-                              color: Colors.white,
-                            ),
-                          ),
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
+                    ),
               ],
             ),
           ),
@@ -1709,8 +1667,11 @@ class _NoteEditorViewState extends State<NoteEditorView> {
                           style: TextStyle(
                             color: isSelected
                                 ? Colors.pinkAccent
-                                : Theme.of(context).textTheme.bodyLarge?.color
-                                      ?.withValues(alpha: 0.7),
+                                : Theme.of(context)
+                                    .textTheme
+                                    .bodyLarge
+                                    ?.color
+                                    ?.withValues(alpha: 0.7),
                             fontWeight: isSelected
                                 ? FontWeight.w600
                                 : FontWeight.normal,
@@ -1797,11 +1758,11 @@ class _NoteEditorViewState extends State<NoteEditorView> {
       NumberFormat.decimalPattern(context.locale.toString()).format(day);
 
   List<int>? get _repeatDays => switch (_repeatType) {
-    'monthly' => const [RepeatUtils.monthlySentinel],
-    'daily' => const [RepeatUtils.dailySentinel],
-    'weekly' when _selectedWeekDays.isNotEmpty => [..._selectedWeekDays],
-    _ => null,
-  };
+        'monthly' => const [RepeatUtils.monthlySentinel],
+        'daily' => const [RepeatUtils.dailySentinel],
+        'weekly' when _selectedWeekDays.isNotEmpty => [..._selectedWeekDays],
+        _ => null,
+      };
 
   Future<void> _showContentToolsDialog(NoteTextColorPalette palette) async {
     final surface = Theme.of(context).scaffoldBackgroundColor;
@@ -1843,8 +1804,7 @@ class _NoteEditorViewState extends State<NoteEditorView> {
                   style: TextStyle(
                     fontSize: 13.5,
                     fontWeight: FontWeight.w600,
-                    color:
-                        Theme.of(dialogCtx).textTheme.bodyLarge?.color ??
+                    color: Theme.of(dialogCtx).textTheme.bodyLarge?.color ??
                         Colors.black87,
                   ),
                 ),
@@ -2120,13 +2080,12 @@ class _NoteEditorViewState extends State<NoteEditorView> {
       final selection = previous.selection;
       final start = selection.isValid ? selection.start : previous.text.length;
       final end = selection.isValid ? selection.end : start;
-      final prefix = start > 0 && previous.text[start - 1].trim().isNotEmpty
-          ? ' '
-          : '';
+      final prefix =
+          start > 0 && previous.text[start - 1].trim().isNotEmpty ? ' ' : '';
       final suffix =
           end < previous.text.length && previous.text[end].trim().isNotEmpty
-          ? ' '
-          : '';
+              ? ' '
+              : '';
       final insertion = '$prefix${words.trim()}$suffix';
       final value = previous.text.replaceRange(start, end, insertion);
       _textContentController.value = TextEditingValue(
@@ -2259,9 +2218,9 @@ class _NoteEditorViewState extends State<NoteEditorView> {
                           Expanded(
                             child: Text(
                               trOrFallback(
-                                    'noteInteractive.charWordStats',
-                                    '{words} kelime • {chars} karakter',
-                                  )
+                                'noteInteractive.charWordStats',
+                                '{words} kelime • {chars} karakter',
+                              )
                                   .replaceAll('{words}', '$words')
                                   .replaceAll('{chars}', '$chars'),
                               maxLines: 1,
@@ -2335,14 +2294,7 @@ class _NoteEditorViewState extends State<NoteEditorView> {
                     iconColor: prefs.noteTextColorPalette.swatch,
                     tooltip: trOrFallback('noteColor.useDefault', 'Varsayılan'),
                     depth: _noteColorPalette == null ? -2 : 2,
-                    onPressed: () async {
-                      if (!await ensurePremiumAccess(
-                            Navigator.of(context),
-                            service: widget.premiumService,
-                          ) ||
-                          !mounted) {
-                        return;
-                      }
+                    onPressed: () {
                       setState(() => _noteColorPalette = null);
                     },
                   ),
@@ -2358,14 +2310,7 @@ class _NoteEditorViewState extends State<NoteEditorView> {
                         colorOption.labelKey,
                         colorOption.fallbackLabel,
                       ),
-                      onTap: () async {
-                        if (!await ensurePremiumAccess(
-                              Navigator.of(context),
-                              service: widget.premiumService,
-                            ) ||
-                            !mounted) {
-                          return;
-                        }
+                      onTap: () {
                         setState(
                           () => _noteColorPalette = colorOption.storageValue,
                         );
@@ -2422,11 +2367,10 @@ class _NoteEditorViewState extends State<NoteEditorView> {
                 ? Icons.phone_in_talk_rounded
                 : Icons.notifications_outlined,
             label: modeLabel,
-            detail:
-                (isCall
-                        ? 'note.deliveryCallHelp'
-                        : 'note.deliveryNotificationHelp')
-                    .tr(),
+            detail: (isCall
+                    ? 'note.deliveryCallHelp'
+                    : 'note.deliveryNotificationHelp')
+                .tr(),
             selected: isCall,
             onPressed: () => setState(
               () => _deliveryMode = isCall
@@ -2546,9 +2490,9 @@ class _NoteEditorViewState extends State<NoteEditorView> {
           key: const Key('editor-schedule-summary'),
           textAlign: TextAlign.center,
           style: Theme.of(context).textTheme.bodySmall?.copyWith(
-            fontWeight: FontWeight.w600,
-            color: _isRecording ? Colors.pinkAccent : null,
-          ),
+                fontWeight: FontWeight.w600,
+                color: _isRecording ? Colors.pinkAccent : null,
+              ),
         ),
       ],
     );
@@ -2635,9 +2579,8 @@ class _NoteEditorViewState extends State<NoteEditorView> {
                   width: 40,
                   height: 40,
                 ),
-                onPressed: (_isSaving || _isDeleting)
-                    ? null
-                    : _confirmAndDeleteNote,
+                onPressed:
+                    (_isSaving || _isDeleting) ? null : _confirmAndDeleteNote,
                 tooltip: 'note.deleteTitle'.tr(),
                 icon: Neumorphic(
                   key: const Key('note_editor_delete_surface'),
@@ -2688,9 +2631,8 @@ class _NoteEditorViewState extends State<NoteEditorView> {
                         widget.existingNote!,
                         alarmTime: _alarmTime,
                         repeatDays: _repeatDays,
-                        monthlyDay: _repeatType == 'monthly'
-                            ? _monthlyDay
-                            : null,
+                        monthlyDay:
+                            _repeatType == 'monthly' ? _monthlyDay : null,
                       )))
                 AlarmConflictNotice(
                   alarmTime: _alarmTime,

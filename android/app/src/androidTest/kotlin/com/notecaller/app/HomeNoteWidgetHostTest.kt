@@ -49,7 +49,7 @@ class HomeNoteWidgetHostTest {
         }
         var granted = false
         try {
-            check(prefs.edit().putBoolean("premium_unlocked", true)
+            check(prefs.edit().putBoolean("premium_unlocked", false)
                 .putString(PrivacyWidgetRedactor.KEY_MODE, PrivacyWidgetRedactor.FULL).commit())
             WidgetItemRenderer.setCurrentTab(context, "active")
             save("First")
@@ -225,7 +225,7 @@ class HomeNoteWidgetHostTest {
         val original = prefs.all
         val futureMs = System.currentTimeMillis() + 86_400_000L
         try {
-            check(prefs.edit().putBoolean("premium_unlocked", true)
+            check(prefs.edit().putBoolean("premium_unlocked", false)
                 .putString(PrivacyWidgetRedactor.KEY_MODE, PrivacyWidgetRedactor.FULL)
                 .putString(WidgetItemRenderer.KEY_WIDGET_TAB, "active")
                 .commit())
