@@ -193,6 +193,70 @@ void main() {
     VoiceCustomizationService().resetForTesting();
   });
 
+  testWidgets('free editor offers support on every save and skip persists',
+      (tester) async {
+    SharedPreferences.setMockInitialValues({});
+    final service = PremiumService(
+      ownerCode: 'fixture',
+      purchaseProductId: '',
+      publishEntitlement: (_) async {},
+    );
+    addTearDown(service.dispose);
+    await service.initialize();
+    final db = _FakeNoteDb();
+    final existing = NoteModel(
+      id: 'free-save',
+      title: 'Polis',
+      textContent: 'Başlangıç',
+      contactId: 'police',
+      contactName: 'Polis',
+      contactImagePath: 'assets/images/police.webp',
+      alarmTime: DateTime(2099, 7, 10, 9, 30),
+      alarmId: 42,
+    );
+    db.store[existing.id] = existing;
+    final cubit = _TrackingNoteCubit(
+      dbHelper: db,
+      alarmCoordinator: _FakeAlarmCoordinator(),
+      widgetSyncHelper: _NoOpWidgetSync(),
+    );
+    addTearDown(cubit.close);
+    await cubit.loadNotes();
+    final navKey = GlobalKey<NavigatorState>();
+    await tester.pumpWidget(_buildLocalizedApp(
+      cubit: cubit,
+      navKey: navKey,
+      home: const Scaffold(body: Text('Root')),
+    ));
+    await tester.pumpAndSettle();
+    for (final content in ['İlk kayıt', 'İkinci kayıt']) {
+      final before = db.store[existing.id]!;
+      final result = navKey.currentState!.push(MaterialPageRoute<String>(
+        builder: (_) =>
+            NoteEditorView(existingNote: before, premiumService: service),
+      ));
+      await tester.pumpAndSettle();
+      await tester.enterText(
+          find.byKey(const Key('note_editor_content_field')), content);
+      final save = find.byKey(const Key('note_editor_save_button'));
+      await tester.ensureVisible(save);
+      await tester.pumpAndSettle();
+      await tester.tap(save);
+      await tester.pumpAndSettle();
+      expect(find.byKey(const Key('support_ad')), findsOneWidget);
+      expect(find.byKey(const Key('support_premium')), findsOneWidget);
+      expect(db.store[existing.id]!.textContent, before.textContent);
+      final skip = find.byKey(const Key('support_skip'));
+      await tester.ensureVisible(skip);
+      await tester.tap(skip);
+      await tester.pumpAndSettle();
+      expect(find.byType(NoteEditorView), findsNothing);
+      expect(await result, existing.id);
+      expect(db.store[existing.id]!.textContent, content);
+      expect(service.unlocked, isFalse);
+    }
+  });
+
   testWidgets(
     'Add mode: delete button visible and empty draft pops directly without dialog',
     (tester) async {

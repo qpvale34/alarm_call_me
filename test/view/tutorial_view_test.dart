@@ -134,7 +134,7 @@ void main() {
   });
 
   for (final locale in const [Locale('en'), Locale('tr')]) {
-    testWidgets('all fifteen practice stages in order (${locale.languageCode})',
+    testWidgets('all sixteen practice stages in order (${locale.languageCode})',
         (
       tester,
     ) async {

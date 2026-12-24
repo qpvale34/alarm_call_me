@@ -95,7 +95,8 @@ class _AttachmentPreviewPracticeState extends State<AttachmentPreviewPractice> {
             title: Row(children: [
               Icon(past ? Icons.edit_note : kind.icon),
               const SizedBox(width: 8),
-              Expanded(child: Text((past ? 'note.edit' : kind.label).tr())),
+              Expanded(
+                  child: Text((past ? 'note.editTitle' : kind.label).tr())),
               CloseButton(
                 key: const Key('practice_previews_close'),
                 onPressed: () => Navigator.of(context).pop(),

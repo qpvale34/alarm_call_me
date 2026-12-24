@@ -4,6 +4,7 @@ import 'dart:io';
 import 'package:clock_analog/model/note_model.dart';
 import 'package:clock_analog/services/alarm_coordinator.dart';
 import 'package:clock_analog/services/home_widget_sync_helper.dart';
+import 'package:clock_analog/services/premium_service.dart';
 import 'package:clock_analog/view/home_view/home_view.dart';
 import 'package:clock_analog/view/note_view/note_editor_view.dart';
 import 'package:clock_analog/view/note_view/note_reveal.dart';
@@ -71,7 +72,13 @@ void main() {
   for (final grid in [false, true]) {
     testWidgets('reveals offscreen note in ${grid ? 'grid' : 'list'} layout',
         (tester) async {
-      SharedPreferences.setMockInitialValues({'note_list_grid': grid});
+      SharedPreferences.setMockInitialValues({
+        'note_list_grid': grid,
+        'premium_unlocked': true,
+      });
+      tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+          const MethodChannel('home_widget'), (_) async => true);
+      await PremiumService.instance.initialize();
       const updates = MethodChannel('com.notecaller.app/app_updates');
       tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
           updates, (_) async => {'status': 'unavailable'});
@@ -190,9 +197,8 @@ void main() {
         tester.binding.defaultBinaryMessenger
             .setMockMessageHandler('flutter/assets', (_) async => null);
         await tester.tap(save);
-        await tester.pumpAndSettle();
-        await tester.tap(find.byKey(const Key('support_skip')));
         await waitForReturn();
+        expect(find.byKey(const Key('support_dialog')), findsNothing);
         tester.binding.defaultBinaryMessenger
             .setMockMessageHandler('flutter/assets', null);
         expect(db.store['n29']!.textContent, 'Updated content');
