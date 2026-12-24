@@ -912,6 +912,11 @@ class HomeNoteWidgetProvider : AppWidgetProvider() {
                         snapshot = snap,
                     )
                     candidate.setRemoteAdapter(R.id.widget_notes_grid, items)
+                    // Some launchers reuse the previous grid before AdapterView
+                    // recalculates its empty view. Publish both states together.
+                    val empty = snap.items.isEmpty()
+                    candidate.setViewVisibility(R.id.widget_grid_empty, if (empty) View.VISIBLE else View.GONE)
+                    candidate.setViewVisibility(R.id.widget_notes_grid, if (empty) View.GONE else View.VISIBLE)
                     val parcelBytes = WidgetItemRenderer.measureRemoteViewsBytes(candidate)
                     traceWidgetFlow { "W4 inline id=$id items=${snap.items.size} bytes=$parcelBytes" }
                     if (parcelBytes <= WidgetItemRenderer.INLINE_BUDGET_BYTES) {

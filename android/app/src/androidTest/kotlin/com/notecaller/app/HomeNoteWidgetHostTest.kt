@@ -73,17 +73,20 @@ class HomeNoteWidgetHostTest {
                 }
                 return null
             }
+            // This host lives outside an Activity. Drive a layout pass for
+            // every update, including the transition to an empty collection.
+            fun layoutHost() {
+                val size = (340 * context.resources.displayMetrics.density).toInt()
+                val spec = View.MeasureSpec.makeMeasureSpec(size, View.MeasureSpec.EXACTLY)
+                view.measure(spec, spec)
+                view.layout(0, 0, size, size)
+            }
             fun awaitTitle(expected: String) {
                 val deadline = SystemClock.elapsedRealtime() + 8000
                 var actual: String? = null
                 do {
                     instrumentation.runOnMainSync {
-                        // A collection only requests visible children after a layout
-                        // pass. This host is constructed outside an Activity.
-                        val size = (340 * context.resources.displayMetrics.density).toInt()
-                        val spec = View.MeasureSpec.makeMeasureSpec(size, View.MeasureSpec.EXACTLY)
-                        view.measure(spec, spec)
-                        view.layout(0, 0, size, size)
+                        layoutHost()
                         actual = firstTitle(view)
                     }
                     if (actual == expected) return
@@ -155,15 +158,19 @@ class HomeNoteWidgetHostTest {
             syncGrid("""{"active":[],"past":[]}""", 1007)
             val emptyUntil = SystemClock.elapsedRealtime() + 8000
             var empty = false
+            var state = ""
             do {
                 instrumentation.runOnMainSync {
+                    layoutHost()
                     val grid = view.findViewById<android.widget.GridView>(R.id.widget_notes_grid)
-                    empty = grid?.adapter?.count == 0 &&
-                        view.findViewById<View>(R.id.widget_grid_empty)?.visibility == View.VISIBLE
+                    val count = grid?.adapter?.count
+                    val visibility = view.findViewById<View>(R.id.widget_grid_empty)?.visibility
+                    state = "count=$count, emptyVisibility=$visibility, gridVisibility=${grid?.visibility}"
+                    empty = count == 0 && visibility == View.VISIBLE
                 }
                 if (!empty) SystemClock.sleep(50)
             } while (!empty && SystemClock.elapsedRealtime() < emptyUntil)
-            assertTrue("Last deletion must show the empty state", empty)
+            assertTrue("Last deletion must show the empty state: $state", empty)
             syncGrid("""{"active":[],"past":[{"id":"hist","title":"History","alarmEpochMs":1000}]}""", 1008)
             awaitTitle("History")
             syncGrid("""{"active":[{"id":"new","title":"Live","alarmEpochMs":4102444800000}],"past":[{"id":"hist","title":"History","alarmEpochMs":1000}]}""", 1009)
