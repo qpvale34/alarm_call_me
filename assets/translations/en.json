@@ -899,7 +899,9 @@
       "schedule": "Call selected. At 09:00 the app rings like an incoming call.",
       "attach": "Voice notes play after the text. You can also attach an audio file.",
       "incoming": "If auto-read is off, tap Repeat. Snooze reminds you again after the time you choose.",
-      "previews": "You practised opening images, playing video and audio, and following a saved link."
+      "previews": "You practised opening images, playing video and audio, and following a saved link.",
+      "calendar": "You practised adding an event. Tap Save in your calendar app to keep a real event.",
+      "shareNote": "Sharing includes the note text, time and links. Photos, videos and audio files stay out of the message."
     },
     "tools": "Try dictation, then add a checklist item.",
     "extras": "Explore the icons. Pin the note to the top.",
@@ -926,6 +928,23 @@
       "pin": "Pinned notes stay at the top of the list."
     },
     "previews": "Preview attachments",
+    "calendar": "Add a note to your calendar",
+    "shareNote": "Share a note",
+    "actions": {
+      "calendarHint": "Practice · No event will be added to your calendar.",
+      "shareHint": "Practice · No message will be sent.",
+      "openCalendar": "Tap the calendar icon under the active note.",
+      "openShare": "Tap Share under the note. You can also share past notes.",
+      "event": "New event",
+      "eventTime": "Tomorrow 09:00–09:05",
+      "reviewEvent": "Check the date and time in the calendar, then tap Save.",
+      "chooseApp": "Choose Messages from the share menu.",
+      "messages": "Messages",
+      "chooseRecipient": "Choose Alex as your sample recipient.",
+      "recipient": "Alex",
+      "reviewMessage": "Check the recipient and message, then tap Send.",
+      "send": "Send"
+    },
     "previewPractice": {
       "image": "Tap the image icon on the Active note, then close the preview.",
       "video": "Tap the video icon. Play, pause, and close the preview.",

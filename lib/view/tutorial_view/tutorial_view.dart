@@ -5,6 +5,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'attachment_preview_practice.dart';
 import 'call_practice.dart';
 import 'editor_practice.dart';
+import 'note_action_practice.dart';
 import 'note_practice.dart';
 import 'widget_practice.dart';
 
@@ -24,7 +25,9 @@ enum _Step {
   grid,
   quick,
   voice,
-  previews
+  previews,
+  calendar,
+  shareNote
 }
 
 class TutorialView extends StatefulWidget {
@@ -99,6 +102,12 @@ class _TutorialViewState extends State<TutorialView> {
         return CallPractice(onComplete: _complete);
       case _Step.previews:
         return AttachmentPreviewPractice(onComplete: _complete);
+      case _Step.calendar:
+      case _Step.shareNote:
+        return NoteActionPractice(
+          calendar: step == _Step.calendar,
+          onComplete: _complete,
+        );
       case _Step.hold:
       case _Step.picker:
       case _Step.grid:
@@ -186,6 +195,8 @@ class _TutorialViewState extends State<TutorialView> {
                         Text(
                             (switch (step) {
                               _Step.incoming => 'tutorial.audioHint',
+                              _Step.calendar => 'tutorial.actions.calendarHint',
+                              _Step.shareNote => 'tutorial.actions.shareHint',
                               _ => 'tutorial.practice',
                             })
                                 .tr(),

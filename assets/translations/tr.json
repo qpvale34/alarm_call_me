@@ -899,7 +899,9 @@
       "schedule": "Saat 09.00’da telefonun çalar. Arayan, Not Asistanı!",
       "attach": "Sesli not, yazıdan sonra çalınır. Ses dosyası da seçebilirsin.",
       "incoming": "Otomatik okuma kapalıysa Tekrar’a dokun. Ertele, seçtiğin süre sonra yeniden hatırlatır.",
-      "previews": "Görsel açmayı, video ve ses oynatmayı, kayıtlı bağlantıyı açmayı denedin."
+      "previews": "Görsel açmayı, video ve ses oynatmayı, kayıtlı bağlantıyı açmayı denedin.",
+      "calendar": "İşte bu! Gerçek etkinliği kaydetmek için takvim uygulamasında Kaydet’e dokun.",
+      "shareNote": "Paylaşmayı denedin. Metin, zaman ve bağlantılar paylaşılır. Fotoğraf, video ve ses dosyaları eklenmez."
     },
     "tools": "Sesle yazmayı dene. Sonra bir görev ekle.",
     "extras": "Simgelere dokun. Notu üste sabitle.",
@@ -926,6 +928,23 @@
       "pin": "Sabitlenen not, listenin üstünde kalır."
     },
     "previews": "Ekleri önizle",
+    "calendar": "Notu takvime ekle",
+    "shareNote": "Notunu paylaş",
+    "actions": {
+      "calendarHint": "Deneme · Takvimine etkinlik eklenmez.",
+      "shareHint": "Deneme · Kimseye mesaj gönderilmez.",
+      "openCalendar": "Aktif notun altındaki takvim simgesine dokun.",
+      "openShare": "Notun altındaki Paylaş simgesine dokun. Geçmiş’teki notları da paylaşabilirsin.",
+      "event": "Yeni etkinlik",
+      "eventTime": "Yarın 09:00–09:05",
+      "reviewEvent": "Takvim açıldı. Tarih ve saati kontrol et, sonra Kaydet’e dokun.",
+      "chooseApp": "Paylaşım menüsünden Mesajlar’ı seç.",
+      "messages": "Mesajlar",
+      "chooseRecipient": "Örnek alıcı olarak Deniz’i seç.",
+      "recipient": "Deniz",
+      "reviewMessage": "Alıcıyı ve mesajı kontrol et. Sonra Gönder’e dokun.",
+      "send": "Gönder"
+    },
     "previewPractice": {
       "image": "Aktif nottaki görsel simgesine dokun, ardından önizlemeyi kapat.",
       "video": "Video simgesine dokun. Önizlemeyi oynat, duraklat ve kapat.",

@@ -134,8 +134,8 @@ void main() {
   });
 
   for (final locale in const [Locale('en'), Locale('tr')]) {
-    testWidgets('all sixteen practice stages in order (${locale.languageCode})',
-        (
+    testWidgets(
+        'all eighteen practice stages in order (${locale.languageCode})', (
       tester,
     ) async {
       if (locale.languageCode == 'tr') {
@@ -234,6 +234,16 @@ void main() {
           ('practice_previews_open_link', false),
           ('practice_previews_close', false),
         ],
+        [
+          ('practice_calendar', false),
+          ('practice_calendar_save', false),
+        ],
+        [
+          ('practice_share_note', false),
+          ('practice_share_messages', false),
+          ('practice_share_recipient', false),
+          ('practice_share_send', false),
+        ],
       ];
       for (var i = 0; i < stages.length; i++) {
         expect(find.text(locale.languageCode == 'tr' ? 'Atla' : 'Skip'),
@@ -279,6 +289,19 @@ void main() {
             await tester.pumpAndSettle();
           } else {
             await action(key, hold: hold);
+            if (key == 'practice_calendar') {
+              expect(
+                  find.text('tutorial.actions.eventTime'.tr()), findsOneWidget);
+              expect(find.byKey(const Key('tutorial_next')), findsNothing);
+            }
+            if (key == 'practice_share_recipient') {
+              expect(
+                  find.text('tutorial.actions.recipient'.tr()), findsOneWidget);
+              expect(find.textContaining('tutorial.url'.tr()), findsOneWidget);
+              expect(find.textContaining('tutorial.sentence'.tr()),
+                  findsOneWidget);
+              expect(find.byKey(const Key('tutorial_next')), findsNothing);
+            }
           }
         }
         expect(find.byKey(const Key('tutorial_next')), findsOneWidget);
@@ -305,6 +328,34 @@ void main() {
       expect(tester.takeException(), isNull);
     });
   }
+
+  testWidgets('calendar and share cancellations keep practice stage open',
+      (tester) async {
+    SharedPreferences.setMockInitialValues({'tutorial_step_v3': 16});
+    await tester.pumpWidget(_app());
+    await tester.pumpAndSettle();
+
+    expect(find.byKey(const Key('practice_calendar')), findsOneWidget);
+    await _tap(tester, 'practice_calendar');
+    await _tap(tester, 'practice_action_cancel');
+    expect(find.byKey(const Key('practice_calendar')), findsOneWidget);
+    expect(find.byKey(const Key('tutorial_next')), findsNothing);
+    expect(
+        (await SharedPreferences.getInstance()).getInt('tutorial_step_v3'), 16);
+
+    await _tap(tester, 'practice_calendar');
+    await _tap(tester, 'practice_calendar_save');
+    await _tap(tester, 'tutorial_next');
+    expect(find.byKey(const Key('practice_share_note')), findsOneWidget);
+    await _tap(tester, 'practice_share_note');
+    await _tap(tester, 'practice_share_messages');
+    await _tap(tester, 'practice_action_cancel');
+    expect(find.byKey(const Key('practice_share_note')), findsOneWidget);
+    expect(find.byKey(const Key('tutorial_next')), findsNothing);
+    expect(
+        (await SharedPreferences.getInstance()).getInt('tutorial_step_v3'), 17);
+    expect(tester.takeException(), isNull);
+  });
 
   testWidgets('resume, back, and narrow layout persist safely', (tester) async {
     SharedPreferences.setMockInitialValues({'tutorial_step_v2': 3});
