@@ -46,8 +46,11 @@ Future<void> performSupport(
           current() &&
           WidgetsBinding.instance.lifecycleState == AppLifecycleState.resumed,
     );
-    if (!context.mounted || !current() || status == PremiumRewardStatus.ignored)
+    if (!context.mounted ||
+        !current() ||
+        status == PremiumRewardStatus.ignored) {
       return;
+    }
     final message = switch (status) {
       PremiumRewardStatus.granted => 'support.thanks',
       PremiumRewardStatus.dismissed => 'support.dismissed',
@@ -122,8 +125,9 @@ class _SupportDialog extends StatelessWidget {
                   ListenableBuilder(
                       listenable: service,
                       builder: (context, _) {
-                        if (service.unlocked)
+                        if (service.unlocked) {
                           return Text('premium.activeStatusTitle'.tr());
+                        }
                         return IntrinsicHeight(
                             child: Row(
                                 crossAxisAlignment: CrossAxisAlignment.stretch,
