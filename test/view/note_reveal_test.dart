@@ -63,8 +63,12 @@ class _Sync extends HomeWidgetSyncHelper {
 
 void main() {
   setUpAll(() async {
-    TestWidgetsFlutterBinding.ensureInitialized();
-    SharedPreferences.setMockInitialValues({});
+    final binding = TestWidgetsFlutterBinding.ensureInitialized();
+    SharedPreferences.setMockInitialValues({'premium_unlocked': true});
+    binding.defaultBinaryMessenger.setMockMethodCallHandler(
+        const MethodChannel('home_widget'), (_) async => true);
+    await PremiumService.instance.initialize();
+    expect(PremiumService.instance.unlocked, isTrue);
     await initializeDateFormatting('tr');
     await EasyLocalization.ensureInitialized();
   });
@@ -76,9 +80,6 @@ void main() {
         'note_list_grid': grid,
         'premium_unlocked': true,
       });
-      tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
-          const MethodChannel('home_widget'), (_) async => true);
-      await PremiumService.instance.initialize();
       const updates = MethodChannel('com.notecaller.app/app_updates');
       tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
           updates, (_) async => {'status': 'unavailable'});

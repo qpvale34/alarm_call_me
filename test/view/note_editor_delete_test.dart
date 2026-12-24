@@ -231,10 +231,13 @@ void main() {
     await tester.pumpAndSettle();
     for (final content in ['İlk kayıt', 'İkinci kayıt']) {
       final before = db.store[existing.id]!;
-      final result = navKey.currentState!.push(MaterialPageRoute<String>(
-        builder: (_) =>
-            NoteEditorView(existingNote: before, premiumService: service),
-      ));
+      String? savedId;
+      navKey.currentState!
+          .push(MaterialPageRoute<String>(
+            builder: (_) =>
+                NoteEditorView(existingNote: before, premiumService: service),
+          ))
+          .then((id) => savedId = id);
       await tester.pumpAndSettle();
       await tester.enterText(
           find.byKey(const Key('note_editor_content_field')), content);
@@ -251,7 +254,7 @@ void main() {
       await tester.tap(skip);
       await tester.pumpAndSettle();
       expect(find.byType(NoteEditorView), findsNothing);
-      expect(await result, existing.id);
+      expect(savedId, existing.id);
       expect(db.store[existing.id]!.textContent, content);
       expect(service.unlocked, isFalse);
     }
