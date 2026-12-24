@@ -26,6 +26,7 @@ import 'package:clock_analog/view/common_widget/neumorphic_pickers.dart';
 import 'package:clock_analog/view/common_widget/neumorphic_controls.dart';
 import 'package:clock_analog/view/common_widget/premium_badge.dart';
 import 'package:clock_analog/view/common_widget/premium_feature_gate.dart';
+import 'package:clock_analog/view/common_widget/support_dialog.dart';
 import 'package:clock_analog/view/common_widget/ringtone_picker_widget.dart';
 import 'package:clock_analog/view/note_view/widgets/caller_avatar_calibration_dialog.dart';
 import 'package:clock_analog/view_model/bloc/note_bloc/note_cubit.dart';
@@ -123,6 +124,7 @@ class _NoteEditorViewState extends State<NoteEditorView> {
   bool _isRecording = false;
   bool _isEditing = false;
   bool _isSaving = false;
+  bool _choosingSupport = false;
   bool _isDeleting = false;
   String _initialCallerName = '';
   String?
@@ -740,17 +742,37 @@ class _NoteEditorViewState extends State<NoteEditorView> {
       return;
     }
 
-    setState(() => _isSaving = true);
+    setState(() {
+      _isSaving = true;
+      _choosingSupport = true;
+    });
     try {
+      final service = widget.premiumService ?? PremiumService.instance;
+      final choice = await chooseSupport(context, service);
+      if (!mounted || choice == null) return;
+      setState(() => _choosingSupport = false);
       final savedId = await _persistNote();
       if (savedId != null) {
-        if (mounted) Navigator.pop(context, savedId);
+        if (!mounted) return;
+        final editor = ModalRoute.of(context);
+        await performSupport(context, service, choice);
+        if (!mounted) return;
+        if (editor != null && editor.isActive && !editor.isCurrent) {
+          Navigator.of(context).removeRoute(editor, savedId);
+        } else if (editor?.isCurrent == true) {
+          Navigator.pop(context, savedId);
+        }
         return;
       }
     } catch (error, stackTrace) {
       AppLogger.error('Editor save failed', error, stackTrace);
     } finally {
-      if (mounted) setState(() => _isSaving = false);
+      if (mounted) {
+        setState(() {
+          _isSaving = false;
+          _choosingSupport = false;
+        });
+      }
     }
     if (mounted) {
       ScaffoldMessenger.of(context).showSnackBar(
@@ -769,10 +791,12 @@ class _NoteEditorViewState extends State<NoteEditorView> {
     final contactName = _callerNameController.text.isNotEmpty
         ? _callerNameController.text
         : (_selectedContact?.name.tr() ?? 'contact.custom'.tr());
-    final selectedImagePath = _selectedContact?.imagePath ?? _customImagePath;
+    final selectedContact = _selectedContact;
+    final selectedImagePath = selectedContact?.imagePath ?? _customImagePath;
+    final hasLocalizedAvatar = selectedContact?.englishImagePath != null;
     final existing = widget.existingNote;
     final savedAvatarPath = existing?.notificationAvatarPath;
-    final canReuseAvatar =
+    final canReuseAvatar = !hasLocalizedAvatar &&
         existing != null &&
         existing.contactId == contactId &&
         existing.contactImagePath == selectedImagePath &&
@@ -782,10 +806,11 @@ class _NoteEditorViewState extends State<NoteEditorView> {
         (selectedImagePath == null ||
             selectedImagePath.startsWith('assets/') ||
             await File(selectedImagePath).exists());
-    final preparedAvatar = canReuseAvatar
+    final preparedAvatar = hasLocalizedAvatar || canReuseAvatar
         ? PreparedCallerAvatar(
             displayImagePath: selectedImagePath,
-            notificationImagePath: savedAvatarPath,
+            notificationImagePath:
+                hasLocalizedAvatar ? selectedImagePath : savedAvatarPath,
           )
         : await _callerAvatarService.prepare(selectedImagePath);
     if (!mounted) return null;
@@ -1136,7 +1161,9 @@ class _NoteEditorViewState extends State<NoteEditorView> {
                             ClipRRect(
                               borderRadius: BorderRadius.circular(35),
                               child: Image.asset(
-                                contact.imagePath,
+                                contact.imagePathForLanguage(
+                                  Localizations.localeOf(context).languageCode,
+                                ),
                                 width: 70,
                                 height: 70,
                                 fit: BoxFit.cover,
@@ -2547,7 +2574,7 @@ class _NoteEditorViewState extends State<NoteEditorView> {
           child: Row(
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
-              if (_isSaving)
+              if (_isSaving && !_choosingSupport)
                 const SizedBox.square(
                   dimension: 22,
                   child: CircularProgressIndicator(

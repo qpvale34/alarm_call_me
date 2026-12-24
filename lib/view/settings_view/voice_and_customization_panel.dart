@@ -1046,7 +1046,9 @@ class _VoiceAndCustomizationPanelState extends State<VoiceAndCustomizationPanel>
                         ),
                         child: ClipOval(
                           child: Image.asset(
-                            contact.imagePath,
+                            contact.imagePathForLanguage(
+                              Localizations.localeOf(context).languageCode,
+                            ),
                             fit: BoxFit.cover,
                             cacheWidth: 96,
                             cacheHeight: 96,

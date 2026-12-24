@@ -31,27 +31,23 @@ void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
   const expiryKey = 'premium_reward_expires_at';
-  late DateTime now;
+  const futureExpiry = 4102444800000;
   late _RewardAd ad;
   late List<bool> widgetUpdates;
 
   PremiumService makeService() => PremiumService(
         purchaseProductId: '',
-        ownerCode: 'owner-code-test-fixture',
         rewardAd: ad,
-        now: () => now,
         publishEntitlement: (unlocked) async => widgetUpdates.add(unlocked),
       );
 
   setUp(() {
     SharedPreferences.setMockInitialValues({});
-    now = DateTime.utc(2026, 12, 14, 14);
     ad = _RewardAd();
     widgetUpdates = [];
   });
 
-  test('one earned ad persists 30 minutes of Premium across service restarts',
-      () async {
+  test('completed support ads can repeat without unlocking Premium', () async {
     final premium = makeService();
     addTearDown(premium.dispose);
     await premium.initialize();
@@ -67,46 +63,32 @@ void main() {
     ad.result.complete(PremiumRewardAdResult.dismissed);
     expect(await claim, PremiumRewardStatus.granted);
     expect(premium.rewardAdBusy, isFalse);
-    expect(premium.unlocked, isTrue);
+    expect(premium.unlocked, isFalse);
     expect(premium.permanentlyUnlocked, isFalse);
-    expect(await premium.watchRewardAd(), PremiumRewardStatus.ignored);
     expect(ad.shows, 1);
 
-    final expiry = now.add(const Duration(minutes: 30));
-    final prefs = await SharedPreferences.getInstance();
-    expect(prefs.getInt(expiryKey), expiry.millisecondsSinceEpoch);
-    expect(prefs.getBool('premium_unlocked'), isNull);
+    final repeat = premium.watchRewardAd();
+    await Future<void>.delayed(Duration.zero);
+    expect(ad.shows, 2);
+    ad.earn();
+    ad.result.complete(PremiumRewardAdResult.dismissed);
+    expect(await repeat, PremiumRewardStatus.granted);
+    expect(premium.unlocked, isFalse);
+    expect(widgetUpdates, [false]);
+    expect((await SharedPreferences.getInstance()).getKeys(), isEmpty);
     final restarted = makeService();
     addTearDown(restarted.dispose);
     await restarted.initialize();
-    expect(restarted.rewardExpiry, expiry);
-    expect(restarted.unlocked, isTrue);
+    expect(restarted.unlocked, isFalse);
   });
 
-  test('reopening stays active just before and locks at 30-minute expiry',
-      () async {
+  test('legacy reward expiry does not grant access', () async {
+    SharedPreferences.setMockInitialValues({expiryKey: futureExpiry});
     final premium = makeService();
     addTearDown(premium.dispose);
     await premium.initialize();
-
-    final claim = premium.watchRewardAd();
-    await Future<void>.delayed(Duration.zero);
-    ad.earn();
-    ad.result.complete(PremiumRewardAdResult.dismissed);
-    expect(await claim, PremiumRewardStatus.granted);
-
-    now = now.add(const Duration(minutes: 29, seconds: 59));
-    final justBefore = makeService();
-    addTearDown(justBefore.dispose);
-    await justBefore.initialize();
-    expect(justBefore.unlocked, isTrue);
-
-    now = now.add(const Duration(seconds: 1));
-    final atExpiry = makeService();
-    addTearDown(atExpiry.dispose);
-    await atExpiry.initialize();
-    expect(atExpiry.unlocked, isFalse);
-    expect(atExpiry.rewardExpiry, isNull);
+    expect(premium.unlocked, isFalse);
+    expect(widgetUpdates, [false]);
   });
 
   test('unavailable and closed ads grant nothing and allow retry', () async {
@@ -132,35 +114,7 @@ void main() {
     expect((await SharedPreferences.getInstance()).getInt(expiryKey), isNull);
   });
 
-  testWidgets('an open app removes reward access exactly at expiry',
-      (tester) async {
-    const remaining = Duration(seconds: 5);
-    SharedPreferences.setMockInitialValues({
-      expiryKey: now.add(remaining).millisecondsSinceEpoch,
-    });
-    final premium = makeService();
-    var expiryNotified = false;
-    premium
-        .addListener(() => expiryNotified = premium.ready && !premium.unlocked);
-    await premium.initialize();
-    expect(premium.unlocked, isTrue);
-    expect(widgetUpdates, [true]);
-
-    now = now.add(remaining);
-    await tester.pump(remaining);
-    expect(expiryNotified, isTrue);
-    expect(premium.unlocked, isFalse);
-    expect(premium.rewardExpiry, isNull);
-    expect(widgetUpdates, [true, false]);
-    premium.dispose();
-
-    final restarted = makeService();
-    await restarted.initialize();
-    expect(restarted.unlocked, isFalse);
-    restarted.dispose();
-  });
-
-  test('leaving Premium invalidates a reward ad still loading', () async {
+  test('leaving Premium invalidates a support ad still loading', () async {
     final premium = makeService();
     addTearDown(premium.dispose);
     await premium.initialize();
@@ -175,22 +129,18 @@ void main() {
     expect(premium.unlocked, isFalse);
   });
 
-  testWidgets('permanent access stays active when an existing reward expires',
-      (tester) async {
-    const remaining = Duration(seconds: 5);
+  test('permanent access survives a legacy reward expiry', () async {
     SharedPreferences.setMockInitialValues({
-      expiryKey: now.add(remaining).millisecondsSinceEpoch,
+      'premium_unlocked': true,
+      expiryKey: futureExpiry,
     });
     final premium = makeService();
-    expect(
-        await premium.unlockWithOwnerCode('owner-code-test-fixture'), isTrue);
+    addTearDown(premium.dispose);
+    await premium.initialize();
     expect(premium.permanentlyUnlocked, isTrue);
-
-    now = now.add(remaining);
-    await tester.pump(remaining);
-    expect(premium.rewardExpiry, isNull);
     expect(premium.unlocked, isTrue);
-    expect(widgetUpdates, [true, true, true]);
-    premium.dispose();
+    expect(await premium.watchRewardAd(), PremiumRewardStatus.ignored);
+    expect(ad.shows, 0);
+    expect(widgetUpdates, [true]);
   });
 }

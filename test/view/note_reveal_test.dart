@@ -190,6 +190,8 @@ void main() {
         tester.binding.defaultBinaryMessenger
             .setMockMessageHandler('flutter/assets', (_) async => null);
         await tester.tap(save);
+        await tester.pumpAndSettle();
+        await tester.tap(find.byKey(const Key('support_skip')));
         await waitForReturn();
         tester.binding.defaultBinaryMessenger
             .setMockMessageHandler('flutter/assets', null);

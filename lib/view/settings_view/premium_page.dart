@@ -1,7 +1,6 @@
 import 'dart:async';
 
 import 'package:clock_analog/services/ad_consent_service.dart';
-import 'package:clock_analog/services/ad_policy.dart';
 import 'package:clock_analog/services/premium_service.dart';
 import 'package:clock_analog/view/common_widget/premium_badge.dart';
 import 'package:clock_analog/view/common_widget/neumorphic_controls.dart';
@@ -38,7 +37,6 @@ class _PremiumPageState extends State<PremiumPage> {
   bool _wasUnlocked = false;
   bool _celebrationOpen = false;
   String? _codeError;
-  String? _rewardMessage;
 
   @override
   void initState() {
@@ -90,25 +88,6 @@ class _PremiumPageState extends State<PremiumPage> {
         SnackBar(content: Text('premium.privacyFailed'.tr())),
       );
     }
-  }
-
-  Future<void> _watchRewardAd() async {
-    setState(() => _rewardMessage = null);
-    final status = await _premium.watchRewardAd(
-      canShow: () =>
-          mounted &&
-          WidgetsBinding.instance.lifecycleState == AppLifecycleState.resumed &&
-          ModalRoute.of(context)?.isCurrent == true,
-    );
-    if (!mounted) return;
-    setState(() {
-      _rewardMessage = switch (status) {
-        PremiumRewardStatus.unavailable => 'premium.rewardUnavailable',
-        PremiumRewardStatus.dismissed => 'premium.rewardDismissed',
-        PremiumRewardStatus.failed => 'premium.rewardFailed',
-        PremiumRewardStatus.granted || PremiumRewardStatus.ignored => null,
-      };
-    });
   }
 
   void _onPremiumChanged() {
@@ -227,9 +206,6 @@ class _PremiumPageState extends State<PremiumPage> {
           builder: (context, _) {
             final price = _premium.price;
             final billingMessage = _billingMessage;
-            final rewardExpiry = _premium.rewardExpiry;
-            final temporary =
-                !_premium.permanentlyUnlocked && rewardExpiry != null;
             return ListView(
               padding: const EdgeInsets.fromLTRB(20, 12, 20, 28),
               children: [
@@ -264,47 +240,7 @@ class _PremiumPageState extends State<PremiumPage> {
                           ],
                         ),
                         const SizedBox(height: 12),
-                        Text(temporary
-                            ? 'premium.rewardActive'.tr(args: [
-                                DateFormat.yMMMd(
-                                  Localizations.localeOf(context).toString(),
-                                ).add_jm().format(rewardExpiry.toLocal()),
-                              ])
-                            : 'premium.activeStatusMessage'.tr()),
-                      ],
-                    ),
-                  ),
-                  const SizedBox(height: 16),
-                ],
-                if (_premium.ready &&
-                    !_premium.unlocked &&
-                    _premium.rewardAdAvailable) ...[
-                  _card(
-                    Column(
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      children: [
-                        Text('premium.rewardDescription'.tr()),
-                        const SizedBox(height: 8),
-                        _action(
-                          'premium.rewardAction'.tr(),
-                          _premium.rewardAdBusy || _openingPrivacyOptions
-                              ? null
-                              : _watchRewardAd,
-                          primary: true,
-                        ),
-                        if (_premium.rewardAdBusy)
-                          const LinearProgressIndicator(),
-                        if (AdPolicy.usingTestAds)
-                          Text(
-                            'premium.testAdDescription'.tr(),
-                            textAlign: TextAlign.center,
-                            style: theme.bodySmall,
-                          ),
-                        if (_rewardMessage case final message?)
-                          Semantics(
-                            liveRegion: true,
-                            child: Text(message.tr()),
-                          ),
+                        Text('premium.activeStatusMessage'.tr()),
                       ],
                     ),
                   ),

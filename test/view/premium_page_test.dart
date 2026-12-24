@@ -150,40 +150,39 @@ void main() {
     expect(find.byType(TextField, skipOffstage: false), findsNothing);
   });
 
-  testWidgets('offers an opt-in ad and reopens the offer at reward expiry',
+  testWidgets('support ad is repeatable from Settings without granting Premium',
       (tester) async {
     tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
     SharedPreferences.setMockInitialValues({});
-    var now = DateTime.utc(2026, 12, 14);
     final ad = _EarnedRewardAd();
     final service = PremiumService(
       purchaseProductId: '',
       ownerCode: '',
       rewardAd: ad,
-      now: () => now,
       publishEntitlement: (_) async {},
     );
     addTearDown(service.dispose);
-    await tester.pumpWidget(MaterialApp(home: PremiumPage(service: service)));
+    await service.initialize();
+    await tester.pumpWidget(MaterialApp(
+        home: Scaffold(body: SettingsView(premiumService: service))));
     await tester.pumpAndSettle();
-
-    final offer = find.text('premium.rewardAction'.tr());
-    final active = find.byKey(const Key('premium_active_status'));
-    expect(offer, findsOneWidget);
-    expect(ad.shows, 0);
-    await tester.tap(offer);
+    final support = find.byKey(const Key('settings_tab_support'));
+    for (var i = 1; i <= 2; i++) {
+      await tester.ensureVisible(support);
+      await tester.tap(support);
+      await tester.pumpAndSettle();
+      expect(find.byKey(const Key('support_dialog')), findsOneWidget);
+      await tester.tap(find.byKey(const Key('support_ad')));
+      await tester.pumpAndSettle();
+      expect(service.unlocked, isFalse);
+      expect(ad.shows, i);
+    }
+    await tester.tap(support);
     await tester.pumpAndSettle();
-    expect(ad.shows, 1);
-    await tester.tap(find.byKey(const Key('premium_unlock_celebration_close')));
+    await tester.tap(find.byKey(const Key('support_premium')));
     await tester.pumpAndSettle();
-    expect(active, findsOneWidget);
-    expect(offer, findsNothing);
-
-    now = now.add(const Duration(minutes: 30));
-    await tester.pump(const Duration(minutes: 30));
-    expect(active, findsNothing);
-    expect(offer, findsOneWidget);
-    expect(ad.shows, 1);
+    expect(find.byType(PremiumPage), findsOneWidget);
+    expect(ad.shows, 2);
   });
 
   testWidgets(

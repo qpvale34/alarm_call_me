@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:clock_analog/view/common_widget/premium_badge.dart';
+import 'package:clock_analog/view/common_widget/support_dialog.dart';
 import 'package:clock_analog/services/permission_service.dart';
 import 'package:clock_analog/services/app_update_service.dart';
 import 'package:clock_analog/services/premium_service.dart';
@@ -482,6 +483,20 @@ class _SettingsViewState extends State<SettingsView> {
                   service: _premiumService,
                 ),
               ),
+            ),
+            ListenableBuilder(
+              listenable: _premiumService,
+              builder: (context, _) => _premiumService.unlocked
+                  ? const SizedBox.shrink()
+                  : _buildCategoryTile(
+                      key: const Key('settings_tab_support'),
+                      icon: Icons.favorite_rounded,
+                      accentColor: Colors.pinkAccent,
+                      title: 'support.title'.tr(),
+                      subtitle: 'support.summary'.tr(),
+                      onTap: () =>
+                          openSupportSettings(context, _premiumService),
+                    ),
             ),
             _buildCategoryTile(
               key: const Key('settings_tab_tutorial'),

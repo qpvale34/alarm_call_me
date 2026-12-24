@@ -210,7 +210,9 @@ class _IncomingCallScreenState extends State<IncomingCallScreen>
   }
 
   Widget _buildCallerImage() {
-    final imagePath = widget.note.callerDisplayImagePath;
+    final imagePath = widget.note.callerDisplayImagePathForLanguage(
+      Localizations.localeOf(context).languageCode,
+    );
     final isAsset = imagePath?.startsWith('assets/') ?? true;
     final portraitDecodeSize =
         (250 * MediaQuery.devicePixelRatioOf(context)).ceil().clamp(500, 2048);
@@ -361,7 +363,9 @@ class _IncomingCallScreenState extends State<IncomingCallScreen>
 
   @override
   Widget build(BuildContext context) {
-    final imagePath = widget.note.callerDisplayImagePath;
+    final imagePath = widget.note.callerDisplayImagePathForLanguage(
+      Localizations.localeOf(context).languageCode,
+    );
     final isAsset = imagePath?.startsWith('assets/') ?? true;
 
     return KeyboardListener(

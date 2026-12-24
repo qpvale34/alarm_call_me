@@ -279,7 +279,10 @@ class NotificationHandler @JvmOverloads constructor(
 
     private fun resolveAvatar(path: String?): Bitmap? {
         val decoded = try {
-            val requestedPath = path?.takeIf { it.isNotBlank() }
+            val requestedPath = CallerAvatarLocale.resolve(
+                path?.takeIf { it.isNotBlank() },
+                NotificationLocale.languageCode(context),
+            )
             when {
                 // Already scheduled alarms can still reference the original PNG portraits.
                 requestedPath?.startsWith("assets/images/") == true && requestedPath.endsWith(".png") ->

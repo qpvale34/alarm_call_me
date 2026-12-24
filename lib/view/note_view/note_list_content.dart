@@ -444,7 +444,10 @@ class _NoteListContentState extends State<NoteListContent>
         note.colorPalette != null && note.colorPalette!.trim().isNotEmpty;
     final paletteAccent =
         isDark ? resolvedPalette.darkAccent : resolvedPalette.lightAccent;
-    final isAsset = note.contactImagePath?.startsWith('assets/') ?? true;
+    final avatarPath = note.localizedTemplateAvatar(
+            Localizations.localeOf(context).languageCode) ??
+        note.contactImagePath;
+    final isAsset = avatarPath?.startsWith('assets/') ?? true;
     final displayTime = note.hasPendingSnooze
         ? note.snoozeUntil!
         : note.isRepeating
@@ -662,15 +665,15 @@ class _NoteListContentState extends State<NoteListContent>
                           ),
                           child: ClipRRect(
                             borderRadius: BorderRadius.circular(12),
-                            child: note.contactImagePath != null
+                            child: avatarPath != null
                                 ? (isAsset
                                     ? Image.asset(
-                                        note.contactImagePath!,
+                                        avatarPath,
                                         fit: BoxFit.cover,
                                         cacheWidth: avatarDecodeSize,
                                       )
                                     : Image.file(
-                                        File(note.contactImagePath!),
+                                        File(avatarPath),
                                         fit: BoxFit.cover,
                                         cacheWidth: avatarDecodeSize,
                                       ))

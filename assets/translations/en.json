@@ -705,23 +705,28 @@
     "codeFailed": "Premium access could not be saved.",
     "adPrivacy": "Ad privacy options",
     "privacyFailed": "Ad privacy options could not be opened.",
-    "rewardQuestion": "Would you like to watch an ad to unlock Premium for 30 minutes?",
-    "rewardAccept": "Yes, watch ad",
     "rewardDecline": "Not now",
     "options": "Premium options",
-    "rewardDescription": "Finish one ad to enjoy all Premium features ad-free for 30 minutes.",
-    "rewardAction": "Watch ad · 30 min of Premium",
     "rewardUnavailable": "An ad is unavailable right now. Try again later.",
-    "rewardDismissed": "Complete the rewarded ad to unlock 30 minutes of Premium.",
-    "rewardFailed": "Your 30 minutes of Premium could not be saved.",
-    "rewardActive": "Premium features and ad-free use are active until {}.",
     "noteTools": "Calendar, sharing and colors",
     "noteToolsDescription": "Choose a custom caller photo, personalize note colors, share notes, and add them to your calendar.",
     "badgeLabel": "Premium feature",
     "playComingSoon": "One-time purchase coming soon. You won’t be charged.",
     "playPlaceholderTitle": "Premium on Google Play",
     "testAdLabel": "Test ad",
-    "testAdDescription": "This version uses Google test ads."
+    "testAdDescription": "This version uses Google test ads.",
+    "required": "This feature requires Premium."
+  },
+  "support": {
+    "title": "Support us",
+    "summary": "Get Premium or watch an ad to support us.",
+    "saveHint": "Saving is free. Would you like to support us?",
+    "ad": "Watch a rewarded ad",
+    "upgrade": "Get Premium",
+    "skip": "No thanks, save without supporting",
+    "disclosure": "Watching an ad does not unlock Premium.",
+    "thanks": "Thanks for your support!",
+    "dismissed": "Ad closed."
   },
   "appUpdate": {
     "title": "App update",
@@ -905,7 +910,8 @@
       "extras": "Pinned notes stay on top. Ringtone and reading voice are separate.",
       "schedule": "Call selected. At 09:00 the app rings like an incoming call.",
       "attach": "Voice notes play after the text. You can also attach an audio file.",
-      "incoming": "If auto-read is off, tap Repeat. Snooze reminds you again after the time you choose."
+      "incoming": "If auto-read is off, tap Repeat. Snooze reminds you again after the time you choose.",
+      "previews": "You practised opening images, playing video and audio, and following a saved link."
     },
     "tools": "Try dictation, then add a checklist item.",
     "extras": "Explore the icons. Pin the note to the top.",
@@ -930,6 +936,17 @@
       "video": "Record a video or pick one from your gallery.",
       "link": "Add a web or YouTube link. Open it during the call.",
       "pin": "Pinned notes stay at the top of the list."
+    },
+    "previews": "Preview attachments",
+    "previewPractice": {
+      "image": "Tap the image icon on the Active note, then close the preview.",
+      "video": "Tap the video icon. Play, pause, and close the preview.",
+      "audio": "Tap the Past note to open its editor. Play and pause the sample recording.",
+      "link": "Tap the link icon on the search result, then tap the address.",
+      "switchSource": "Switch to {} to continue.",
+      "file": "Sample recording",
+      "silent": "Playback controls practice",
+      "linkOpened": "The saved address opens in your browser."
     }
   }
 }

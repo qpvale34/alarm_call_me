@@ -2,6 +2,7 @@ import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import 'attachment_preview_practice.dart';
 import 'call_practice.dart';
 import 'editor_practice.dart';
 import 'note_practice.dart';
@@ -22,7 +23,8 @@ enum _Step {
   picker,
   grid,
   quick,
-  voice
+  voice,
+  previews
 }
 
 class TutorialView extends StatefulWidget {
@@ -95,6 +97,8 @@ class _TutorialViewState extends State<TutorialView> {
         );
       case _Step.incoming:
         return CallPractice(onComplete: _complete);
+      case _Step.previews:
+        return AttachmentPreviewPractice(onComplete: _complete);
       case _Step.hold:
       case _Step.picker:
       case _Step.grid:
@@ -180,11 +184,13 @@ class _TutorialViewState extends State<TutorialView> {
                                 ?.copyWith(fontWeight: FontWeight.bold)),
                         const SizedBox(height: 10),
                         Text(
-                            (step == _Step.incoming
-                                    ? 'tutorial.audioHint'
-                                    : step.index >= _Step.selection.index
-                                        ? 'tutorial.premium'
-                                        : 'tutorial.practice')
+                            (switch (step) {
+                              _Step.incoming => 'tutorial.audioHint',
+                              _Step.previews => 'tutorial.practice',
+                              _ when step.index >= _Step.selection.index =>
+                                'tutorial.premium',
+                              _ => 'tutorial.practice',
+                            })
                                 .tr(),
                             style: theme.textTheme.bodySmall),
                         const SizedBox(height: 20),

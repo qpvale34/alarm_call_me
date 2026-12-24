@@ -385,8 +385,6 @@ class HomeNoteWidgetRenderingTest {
             assertFalse(WidgetPremiumGate.isUnlocked(context))
             val now = System.currentTimeMillis()
             prefs.edit().putString("premium_reward_expires_at", (now + 60_000).toString()).commit()
-            assertTrue(WidgetPremiumGate.isUnlocked(context))
-            prefs.edit().putString("premium_reward_expires_at", now.toString()).commit()
             assertFalse(WidgetPremiumGate.isUnlocked(context))
             prefs.edit().putBoolean("premium_unlocked", true).commit()
             assertTrue(WidgetPremiumGate.isUnlocked(context))

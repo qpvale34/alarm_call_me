@@ -17,9 +17,7 @@ internal object WidgetPremiumGate {
             WidgetItemRenderer.PREFS_NAME,
             Context.MODE_PRIVATE,
         ).all
-        if (data[KEY] == true) return true
-        val expiration = (data["premium_reward_expires_at"] as? String)?.toLongOrNull() ?: return false
-        return expiration > System.currentTimeMillis()
+        return data[KEY] == true
     }
 
     fun lockedViews(context: Context, compact: Boolean = false): RemoteViews = RemoteViews(

@@ -3,15 +3,20 @@ class TemplateContact {
   final String id;
   final String name;
   final String imagePath;
+  final String? englishImagePath;
 
   const TemplateContact({
     required this.id,
     required this.name,
     required this.imagePath,
+    this.englishImagePath,
   });
 
   /// Returns true if the image is an asset (vs custom file path)
   bool get isAssetImage => imagePath.startsWith('assets/');
+
+  String imagePathForLanguage(String languageCode) =>
+      languageCode == 'en' ? englishImagePath ?? imagePath : imagePath;
 }
 
 /// Predefined template contacts using existing assets
@@ -56,11 +61,13 @@ class TemplateContacts {
       id: 'police',
       name: 'contact.police',
       imagePath: 'assets/images/police.webp',
+      englishImagePath: 'assets/images/police_us.webp',
     ),
     TemplateContact(
       id: 'soldier',
       name: 'contact.soldier',
       imagePath: 'assets/images/soldier.webp',
+      englishImagePath: 'assets/images/soldier_us.webp',
     ),
     TemplateContact(
       id: 'teacher',
@@ -95,7 +102,9 @@ class TemplateContacts {
       return path;
     }
     final candidate = '${path.substring(0, path.length - 4)}.webp';
-    return all.any((contact) => contact.imagePath == candidate)
+    return all.any((contact) =>
+            contact.imagePath == candidate ||
+            contact.englishImagePath == candidate)
         ? candidate
         : path;
   }

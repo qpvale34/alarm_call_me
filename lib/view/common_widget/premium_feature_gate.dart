@@ -1,5 +1,5 @@
 import 'package:clock_analog/services/premium_service.dart';
-import 'package:clock_analog/view/common_widget/premium_reward_dialog.dart';
+import 'package:clock_analog/view/settings_view/premium_page.dart';
 import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
 
@@ -16,11 +16,30 @@ Future<bool> ensurePremiumAccess(NavigatorState navigator,
   if (overlay == null || !_prompting.add(navigator)) return false;
   try {
     FocusManager.instance.primaryFocus?.unfocus();
-    await showDialog<void>(
+    final upgrade = await showDialog<bool>(
       context: overlay.context,
       useRootNavigator: false,
-      builder: (_) => PremiumRewardDialog(service: premium),
+      builder: (context) => AlertDialog(
+        key: const Key('premium-reward-dialog'),
+        title: Text('premium.title'.tr()),
+        content: Text('premium.required'.tr()),
+        actions: [
+          TextButton(
+            key: const Key('premium-reward-decline'),
+            onPressed: () => Navigator.pop(context, false),
+            child: Text('premium.rewardDecline'.tr()),
+          ),
+          FilledButton(
+            key: const Key('premium-open-options'),
+            onPressed: () => Navigator.pop(context, true),
+            child: Text('premium.options'.tr()),
+          ),
+        ],
+      ),
     );
+    if (upgrade == true && navigator.mounted && !premium.unlocked) {
+      await PremiumPage.open(navigator, service: premium);
+    }
   } finally {
     _prompting.remove(navigator);
   }

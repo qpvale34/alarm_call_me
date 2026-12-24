@@ -705,23 +705,28 @@
     "codeFailed": "Premium erişimi kaydedilemedi.",
     "adPrivacy": "Reklam gizliliği seçenekleri",
     "privacyFailed": "Reklam gizliliği seçenekleri açılamadı.",
-    "rewardQuestion": "Bir reklam izleyerek Premium kilidini 30 dakikalığına açmak ister misin?",
-    "rewardAccept": "Evet, reklamı izle",
     "rewardDecline": "Şimdi değil",
     "options": "Premium seçenekleri",
-    "rewardDescription": "Bir reklamı tamamla, tüm Premium özelliklerini 30 dakika reklamsız kullan.",
-    "rewardAction": "Reklamı izle · 30 dk Premium",
     "rewardUnavailable": "Şu anda reklam yok. Daha sonra tekrar dene.",
-    "rewardDismissed": "30 dakika Premium kullanmak için ödüllü reklamı tamamla.",
-    "rewardFailed": "30 dakikalık Premium erişimin kaydedilemedi.",
-    "rewardActive": "Premium özellikler ve reklamsız kullanım {} tarihine kadar etkin.",
     "noteTools": "Takvim, paylaşım ve renkler",
     "noteToolsDescription": "Özel arayan fotoğrafı seç, not renklerini değiştir, notlarını paylaş ve takvime ekle.",
     "badgeLabel": "Premium özellik",
     "playComingSoon": "Tek seferlik satın alma yakında açılacak. Şu an ödeme alınmaz.",
     "playPlaceholderTitle": "Google Play ile Premium",
     "testAdLabel": "Test reklamı",
-    "testAdDescription": "Bu sürümde Google test reklamları gösterilir."
+    "testAdDescription": "Bu sürümde Google test reklamları gösterilir.",
+    "required": "Bu özellik Premium ile kullanılabilir."
+  },
+  "support": {
+    "title": "Destek ol",
+    "summary": "Premium ol veya reklam izleyerek destek ol.",
+    "saveHint": "Notunu ücretsiz kaydedebilirsin. Destek olmak ister misin?",
+    "ad": "Ödüllü reklam izle",
+    "upgrade": "Premium ol",
+    "skip": "Hayır, destek olmadan kaydet",
+    "disclosure": "Reklam izlemek Premium erişimi vermez.",
+    "thanks": "Desteğin için teşekkürler!",
+    "dismissed": "Reklam kapatıldı."
   },
   "appUpdate": {
     "title": "Uygulama güncellemesi",
@@ -905,7 +910,8 @@
       "extras": "Sabitlenen not üstte kalır. Zil sesi ve okuma sesi ayrı seçilir.",
       "schedule": "Saat 09.00’da telefonun çalar. Arayan, Not Asistanı!",
       "attach": "Sesli not, yazıdan sonra çalınır. Ses dosyası da seçebilirsin.",
-      "incoming": "Otomatik okuma kapalıysa Tekrar’a dokun. Ertele, seçtiğin süre sonra yeniden hatırlatır."
+      "incoming": "Otomatik okuma kapalıysa Tekrar’a dokun. Ertele, seçtiğin süre sonra yeniden hatırlatır.",
+      "previews": "Görsel açmayı, video ve ses oynatmayı, kayıtlı bağlantıyı açmayı denedin."
     },
     "tools": "Sesle yazmayı dene. Sonra bir görev ekle.",
     "extras": "Simgelere dokun. Notu üste sabitle.",
@@ -930,6 +936,17 @@
       "video": "Video çek veya galeriden seç.",
       "link": "Web veya YouTube bağlantısı ekle. Aramada açabilirsin.",
       "pin": "Sabitlenen not, listenin üstünde kalır."
+    },
+    "previews": "Ekleri önizle",
+    "previewPractice": {
+      "image": "Aktif nottaki görsel simgesine dokun, ardından önizlemeyi kapat.",
+      "video": "Video simgesine dokun. Önizlemeyi oynat, duraklat ve kapat.",
+      "audio": "Düzenleyiciyi açmak için Geçmiş notuna dokun. Örnek kaydı oynat ve duraklat.",
+      "link": "Arama sonucundaki bağlantı simgesine, ardından adrese dokun.",
+      "switchSource": "Devam etmek için {} bölümüne geç.",
+      "file": "Örnek ses kaydı",
+      "silent": "Oynatma denetimi alıştırması",
+      "linkOpened": "Kayıtlı adres tarayıcında açılır."
     }
   }
 }

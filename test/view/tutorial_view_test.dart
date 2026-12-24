@@ -217,6 +217,23 @@ void main() {
           ('practice_stop', false),
           ('practice_voice_save', false),
         ],
+        [
+          ('practice_previews_image', false),
+          ('practice_previews_close', false),
+          ('practice_previews_video', false),
+          ('practice_previews_playback', false),
+          ('practice_previews_playback', false),
+          ('practice_previews_close', false),
+          ('practice_previews_past', false),
+          ('practice_previews_note', false),
+          ('practice_previews_playback', false),
+          ('practice_previews_playback', false),
+          ('practice_previews_close', false),
+          ('practice_previews_search', false),
+          ('practice_previews_link', false),
+          ('practice_previews_open_link', false),
+          ('practice_previews_close', false),
+        ],
       ];
       for (var i = 0; i < stages.length; i++) {
         expect(find.text(locale.languageCode == 'tr' ? 'Atla' : 'Skip'),
@@ -245,6 +262,12 @@ void main() {
           await _tap(tester, 'practice_close_card');
           await tester.drag(find.byType(GridView), const Offset(0, -110));
           await tester.pumpAndSettle();
+        }
+        if (i == 15) {
+          expect(find.text('tutorial.premium'.tr()), findsNothing);
+          await _tap(tester, 'practice_previews_video');
+          await _tap(tester, 'practice_previews_close');
+          expect(find.byKey(const Key('tutorial_next')), findsNothing);
         }
         for (final (key, hold) in stages[i]) {
           if (key == 'practice_text') {

@@ -181,8 +181,25 @@ class NoteModel {
   String? get callerDisplayImagePath =>
       contactImagePath ?? notificationAvatarPath;
 
+  String? localizedTemplateAvatar(String languageCode) {
+    final template = TemplateContacts.getById(contactId);
+    if (template == null || template.englishImagePath == null) return null;
+    final path = TemplateContacts.resolveImagePath(callerDisplayImagePath);
+    if (path != null &&
+        path != template.imagePath &&
+        path != template.englishImagePath) {
+      return null;
+    }
+    return template.imagePathForLanguage(languageCode);
+  }
+
+  String? callerDisplayImagePathForLanguage(String languageCode) =>
+      localizedTemplateAvatar(languageCode) ?? callerDisplayImagePath;
+
   String? get callerNotificationImagePath =>
-      notificationAvatarPath ?? contactImagePath;
+      localizedTemplateAvatar('tr') ??
+      notificationAvatarPath ??
+      contactImagePath;
 
   /// Calculate the next alarm occurrence for repeating or snoozed notes.
   /// Returns null if the note has no future occurrence.

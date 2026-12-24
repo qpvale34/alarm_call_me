@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:clock_analog/services/premium_reward_ad.dart';
 import 'package:clock_analog/services/premium_service.dart';
 import 'package:clock_analog/view/common_widget/premium_feature_gate.dart';
+import 'package:clock_analog/view/common_widget/support_dialog.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -29,19 +30,16 @@ class _RewardAd extends PremiumRewardAd {
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
-  late DateTime now;
   late _RewardAd ad;
   late PremiumService premium;
 
   Future<GlobalKey<NavigatorState>> pumpNavigator(WidgetTester tester) async {
     SharedPreferences.setMockInitialValues({});
-    now = DateTime.utc(2026, 12, 14, 14);
     ad = _RewardAd();
     premium = PremiumService(
       purchaseProductId: '',
-      ownerCode: '',
+      ownerCode: 'fixture',
       rewardAd: ad,
-      now: () => now,
       publishEntitlement: (_) async {},
     );
     addTearDown(premium.dispose);
@@ -75,8 +73,7 @@ void main() {
     expect(ad.shows, 0);
   });
 
-  testWidgets(
-      'dismiss then retry grants exactly 30 minutes and runs action once',
+  testWidgets('duplicate premium gates do not offer a temporary unlock',
       (tester) async {
     final navigator = await pumpNavigator(tester);
     var actionRuns = 0;
@@ -101,56 +98,31 @@ void main() {
     expect(await duplicateAttempt, isFalse);
     expect(actionRuns, 0);
 
-    final retry = request();
-    await tester.pumpAndSettle();
-    expect(find.byKey(const Key('premium-reward-dialog')), findsOneWidget);
-    await tester.tap(find.byKey(const Key('premium-reward-accept')));
-    await tester.pump();
-    expect(ad.shows, 1);
-    expect(premium.unlocked, isFalse);
-
-    ad.result.complete(PremiumRewardAdResult.dismissed);
-    await tester.pumpAndSettle();
-    expect(premium.unlocked, isFalse);
-    expect(actionRuns, 0);
-
-    expect(find.byKey(const Key('premium-reward-dialog')), findsOneWidget);
-    await tester.tap(find.byKey(const Key('premium-reward-accept')));
-    await tester.pump();
-    await tester.pump();
-    expect(ad.shows, 2);
-    ad.earn();
-    ad.result.complete(PremiumRewardAdResult.dismissed);
-    await tester.pumpAndSettle();
-    expect(await retry, isTrue);
-    expect(premium.rewardExpiry, now.add(const Duration(minutes: 30)));
-    expect(premium.permanentlyUnlocked, isFalse);
-    expect(actionRuns, 1);
-    expect(ad.shows, 2);
-
-    now = now.add(const Duration(minutes: 30));
-    await tester.pump(const Duration(minutes: 30));
-    expect(premium.unlocked, isFalse);
-    expect(premium.rewardExpiry, isNull);
+    expect(ad.shows, 0);
   });
 
-  testWidgets('unavailable ad leaves access locked and can be retried',
+  testWidgets(
+      'every free save offers ad left, Premium right and free save below',
       (tester) async {
     final navigator = await pumpNavigator(tester);
-    ad.available = false;
-    final unavailable = ensurePremiumAccess(
-      navigator.currentState!,
-      service: premium,
-    );
+    final context = navigator.currentState!.overlay!.context;
+    for (final choice in SupportChoice.values) {
+      final result = chooseSupport(context, premium);
+      await tester.pumpAndSettle();
+      final left = tester.getCenter(find.byKey(const Key('support_ad')));
+      final right = tester.getCenter(find.byKey(const Key('support_premium')));
+      final below = tester.getCenter(find.byKey(const Key('support_skip')));
+      expect(left.dx, lessThan(right.dx));
+      expect(left.dy, closeTo(right.dy, 1));
+      expect(below.dy, greaterThan(left.dy));
+      await tester.tap(find.byKey(Key('support_${choice.name}')));
+      await tester.pumpAndSettle();
+      expect(await result, choice);
+    }
+    expect(await premium.unlockWithOwnerCode('fixture'), isTrue);
+    expect(await chooseSupport(context, premium), SupportChoice.skip);
     await tester.pumpAndSettle();
-    expect(find.byKey(const Key('premium-reward-dialog')), findsOneWidget);
-    await tester.tap(find.byKey(const Key('premium-reward-accept')));
-    await tester.pumpAndSettle();
-    expect(find.byKey(const Key('premium-reward-dialog')), findsOneWidget);
-    await tester.tap(find.byKey(const Key('premium-reward-decline')));
-    await tester.pumpAndSettle();
-    expect(await unavailable, isFalse);
-    expect(premium.unlocked, isFalse);
+    expect(find.byKey(const Key('support_dialog')), findsNothing);
     expect(ad.shows, 0);
   });
 }

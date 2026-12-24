@@ -197,6 +197,9 @@ void main() {
     final purchased = _purchase(PurchaseStatus.purchased);
     await emit(purchased);
     expect(premium.unlocked, isTrue);
+    expect(premium.permanentlyUnlocked, isTrue);
+    final prefs = await SharedPreferences.getInstance();
+    expect(prefs.getBool('premium_unlocked'), isTrue);
     expect(widgetUpdates, [false, true]);
     expect(billing.completed, [purchased]);
   });
@@ -218,6 +221,9 @@ void main() {
     billing.restoration = _purchase(PurchaseStatus.restored);
     await premium.restore();
     expect(premium.unlocked, isTrue);
+    expect(premium.permanentlyUnlocked, isTrue);
+    final prefs = await SharedPreferences.getInstance();
+    expect(prefs.getBool('premium_unlocked'), isTrue);
     expect(billing.completed, [billing.restoration]);
     expect(widgetUpdates, [false, true]);
   });

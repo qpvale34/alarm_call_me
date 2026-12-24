@@ -8,6 +8,7 @@ import android.net.Uri
 import android.widget.ImageView
 import android.widget.TextView
 import androidx.test.platform.app.InstrumentationRegistry
+import com.gdelataillade.alarm.services.CallerAvatarLocale
 import com.gdelataillade.alarm.services.NotificationHandler
 import com.gdelataillade.alarm.services.NotificationLocale
 import org.junit.Assert.assertEquals
@@ -16,6 +17,27 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class AppLanguageTest {
+    @Test
+    fun scheduledCallerPortraitsFollowCurrentAppLanguage() {
+        val english = NotificationLocale.resolveLanguage(null, "US")
+        val turkish = NotificationLocale.resolveLanguage("tr", "US")
+
+        assertEquals("assets/images/police_us.webp",
+            CallerAvatarLocale.resolve("assets/images/police.webp", english))
+        assertEquals("assets/images/soldier_us.webp",
+            CallerAvatarLocale.resolve("assets/images/soldier.png", english))
+        assertEquals("assets/images/police_us.webp",
+            CallerAvatarLocale.resolve("/private/call_avatars/7290bc83.avatar.png", english))
+        assertEquals("assets/images/soldier_us.webp",
+            CallerAvatarLocale.resolve("/private/call_avatars/1baa5fb5.avatar.png", english))
+        assertEquals("assets/images/police.webp",
+            CallerAvatarLocale.resolve("assets/images/police_us.webp", turkish))
+        assertEquals("/private/photos/7290bc83.avatar.png",
+            CallerAvatarLocale.resolve("/private/photos/7290bc83.avatar.png", english))
+        assertEquals("/private/call_avatars/custom.avatar.png",
+            CallerAvatarLocale.resolve("/private/call_avatars/custom.avatar.png", english))
+    }
+
     @Test
     fun regionOnlyAppliesBeforeAnExplicitLanguageChoice() {
         assertEquals("tr", NotificationLocale.resolveLanguage(null, "TR"))
