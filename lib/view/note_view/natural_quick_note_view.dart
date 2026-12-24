@@ -180,8 +180,9 @@ class _NaturalQuickNoteViewState extends State<NaturalQuickNoteView> {
 
   Future<void> _save() async {
     final raw = _textController.text.trim();
-    if ((raw.isEmpty && _imagePaths.isEmpty) || _saving || _choosingSupport)
+    if ((raw.isEmpty && _imagePaths.isEmpty) || _saving || _choosingSupport) {
       return;
+    }
     // Save always parses current controller text synchronously, even if the
     // debounced preview has not caught up yet.
     final parsed = _parseDraft(raw) ??
@@ -230,15 +231,17 @@ class _NaturalQuickNoteViewState extends State<NaturalQuickNoteView> {
         return;
       }
     } finally {
-      if (mounted)
+      if (mounted) {
         setState(() {
           _saving = false;
           _choosingSupport = false;
         });
+      }
     }
-    if (mounted)
+    if (mounted) {
       ScaffoldMessenger.of(context)
           .showSnackBar(SnackBar(content: Text('quickNote.saveError'.tr())));
+    }
   }
 
   @override
