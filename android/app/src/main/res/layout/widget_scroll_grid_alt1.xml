@@ -18,7 +18,7 @@
         android:scrollbars="none" />
 
     <TextView
-        android:id="@+id/widget_empty_text"
+        android:id="@+id/widget_grid_empty"
         android:layout_width="match_parent"
         android:layout_height="match_parent"
         android:gravity="center"

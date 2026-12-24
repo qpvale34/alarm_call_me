@@ -336,9 +336,10 @@ class HomeNoteWidgetHostTest {
             assertEquals(4, layoutIds.toSet().size)
             instrumentation.runOnMainSync {
                 val parent = AppWidgetHostView(context)
-                for (layoutId in layoutIds.drop(1)) {
+                for (layoutId in layoutIds) {
                     val inflated = android.widget.RemoteViews(context.packageName, layoutId).apply(context, parent)
                     assertTrue(inflated.findViewById<GridView>(R.id.widget_notes_grid) != null)
+                    assertTrue(inflated.findViewById<TextView>(R.id.widget_grid_empty) != null)
                 }
             }
             val slotBefore = WidgetItemRenderer.gridSlot(context)
