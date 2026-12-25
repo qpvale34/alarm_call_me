@@ -239,7 +239,20 @@ void main() {
     });
   }
 
-  testWidgets('link icon reveals input and retains the attached URL',
+  void expectOceanLinkField(WidgetTester tester) {
+    const palette = NoteTextColorPalette.ocean;
+    final surface = find.byKey(const Key('editor_link_surface'));
+    final field = tester.widget<TextField>(
+      find.descendant(of: surface, matching: find.byType(TextField)),
+    );
+    expect(tester.widget<Neumorphic>(surface).style!.color, palette.lightBg);
+    expect(field.style!.color, palette.lightText);
+    expect(field.cursorColor, palette.lightAccent);
+    expect(field.decoration!.hintStyle!.color, palette.lightText);
+  }
+
+  testWidgets(
+      'editing a note shows the ocean field and retains the attached URL',
       (tester) async {
     await openLongNote(tester);
     final link = find.byKey(const Key('editor-add-link'));
@@ -250,6 +263,7 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(link);
     await tester.pumpAndSettle();
+    expectOceanLinkField(tester);
     expect(tester.testTextInput.isVisible, isFalse);
     expect(tester.widget<TextField>(input).focusNode!.hasFocus, isFalse);
     await tester.tap(input);
@@ -259,7 +273,10 @@ void main() {
     await tester.testTextInput.receiveAction(TextInputAction.done);
     await tester.pumpAndSettle();
     expect(input, findsNothing);
-    expect(find.text('https://example.com/page'), findsOneWidget);
+    final savedLink = find.text('https://example.com/page');
+    expect(savedLink, findsOneWidget);
+    expect(tester.widget<Text>(savedLink).style!.color,
+        NoteTextColorPalette.ocean.lightText);
     expect(tester.widget<NeumorphicToolButton>(link).count, 1);
   });
 
@@ -556,7 +573,8 @@ void main() {
     expect(find.byKey(const Key('note_editor_tools_dialog')), findsNothing);
   });
 
-  testWidgets('editor colors are free before saving', (tester) async {
+  testWidgets('new note colors are free and keep the URL field ocean blue',
+      (tester) async {
     SharedPreferences.setMockInitialValues({});
     final premium = PremiumService(
       ownerCode: _testOwnerCode,
@@ -586,6 +604,12 @@ void main() {
     expect(premium.unlocked, isFalse);
     expect(find.byKey(const Key('premium-reward-dialog')), findsNothing);
     expect(tester.widget<NeumorphicColorSwatch>(contentColor).selected, isTrue);
+    final link = find.byKey(const Key('editor-add-link'));
+    await tester.ensureVisible(link);
+    await tester.pumpAndSettle();
+    await tester.tap(link);
+    await tester.pumpAndSettle();
+    expectOceanLinkField(tester);
   });
 
   testWidgets('custom photo selection is free', (tester) async {

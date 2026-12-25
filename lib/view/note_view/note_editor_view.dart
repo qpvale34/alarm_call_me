@@ -1463,6 +1463,12 @@ class _NoteEditorViewState extends State<NoteEditorView> {
   }
 
   Widget _buildLinksSection() {
+    const palette = NoteTextColorPalette.ocean;
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final background = isDark ? palette.darkBg : palette.lightBg;
+    final foreground = isDark ? palette.darkText : palette.lightText;
+    final accent = isDark ? palette.darkAccent : palette.lightAccent;
+
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -1472,10 +1478,15 @@ class _NoteEditorViewState extends State<NoteEditorView> {
             children: [
               Expanded(
                 child: Neumorphic(
+                  key: const Key('editor_link_surface'),
                   style: NeumorphicStyle(
                     depth: -4,
-                    intensity: 0.6,
-                    color: Theme.of(context).scaffoldBackgroundColor,
+                    intensity: 0.75,
+                    color: background,
+                    border: NeumorphicBorder(
+                      color: isDark ? palette.darkBorder : palette.lightBorder,
+                      width: 1.2,
+                    ),
                     boxShape: NeumorphicBoxShape.roundRect(
                       BorderRadius.circular(12),
                     ),
@@ -1489,8 +1500,19 @@ class _NoteEditorViewState extends State<NoteEditorView> {
                     textInputAction: TextInputAction.done,
                     onSubmitted: (_) => _addLink(),
                     controller: _linkController,
+                    cursorColor: accent,
+                    style: TextStyle(
+                      fontSize: 15.5,
+                      fontWeight: FontWeight.w500,
+                      color: foreground,
+                    ),
                     decoration: InputDecoration(
                       hintText: 'note.linkHint'.tr(),
+                      hintStyle: TextStyle(
+                        fontSize: 14,
+                        fontWeight: FontWeight.w400,
+                        color: foreground,
+                      ),
                       border: InputBorder.none,
                       contentPadding: const EdgeInsets.symmetric(vertical: 12),
                     ),
@@ -1524,7 +1546,7 @@ class _NoteEditorViewState extends State<NoteEditorView> {
               style: NeumorphicStyle(
                 depth: 2,
                 intensity: 0.6,
-                color: Colors.blue.shade50,
+                color: background,
                 boxShape: NeumorphicBoxShape.roundRect(
                   BorderRadius.circular(8),
                 ),
@@ -1532,24 +1554,24 @@ class _NoteEditorViewState extends State<NoteEditorView> {
               padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
               child: Row(
                 children: [
-                  const Icon(Icons.link, size: 16, color: Colors.blue),
+                  Icon(Icons.link, size: 16, color: accent),
                   const SizedBox(width: 8),
                   Expanded(
                     child: InkWell(
                       onTap: () => _openSavedLink(_links[index]),
                       child: Text(
                         _links[index],
-                        style: const TextStyle(color: Colors.blue),
+                        style: TextStyle(color: foreground),
                         overflow: TextOverflow.ellipsis,
                       ),
                     ),
                   ),
                   GestureDetector(
                     onTap: () => _removeLink(index),
-                    child: const Icon(
+                    child: Icon(
                       Icons.close,
                       size: 16,
-                      color: Colors.grey,
+                      color: foreground,
                     ),
                   ),
                 ],
